@@ -44,8 +44,15 @@ assessment for the 4 January checkpoint, not an exhaustion decision.
 | A map heading can alter punctuation inside a quotation. | 1 of 190 recorded heading snippets differed after whitespace normalization. | #4437, PR #4438 | **Fixable:** review the repair and read a new report; replay matched 203/203 emitted snippets but did not validate historical positions or budgets. |
 | A modal lens may claim a verdict without a modal formula. | No such sentence among nine modality mentions in ten c30 reports; other cross-class conflicts remain. | #4301 | **Fixable:** remove modal and its dependent solver from the main workflow under the coordinator's decision; address cross-class questions separately. |
 | The interactive page cannot form the intended fallacy-exclusion argument set. | c30 distinct-document count not established; none of 453 recorded sets in the wider census was the intended set. | #4370 | **Fixable:** resolve targets by identifier and recheck the restored reader; the page section is withheld meanwhile. |
-| The debate page can claim completion without an exchange; a missing semantic lens can look completed. | One browser visit each; not panel-wide counts. | #4419, #4420; PR #4433 | **Fixable:** review the proposed extraction and unavailable-status changes; test both success and failure paths. |
-| A browser displays raw markup, internal codes, stored notation, unmarked cuts or the full input as an argument. | One browser visit; panel-wide counts not established. | #4421–#4425 | **Fixable:** repair each named rendering or selection path and browser-test it against the issue's controls. |
+| The debate page reports completion although no exchange was held. | One browser visit; panel-wide count not measured. | #4419, PR #4433 | **Fixable:** review extraction before debate and honest no-exchange status. |
+| A failed semantic lens appears completed. | One browser run: all 18 embedding requests refused. | #4420, PR #4433 | **Fixable:** propagate unavailable status and cause; test refused and working states. |
+| Annexes appear as source markup. | One visit: 338 entities, HTML blocks and pipe-table rows. | #4421 | **Fixable:** use a shared renderer and browser-test readable, safe output. |
+| The readability verdict exposes internal codes. | One gate block included issue references and criterion codes. | #4422 | **Fixable:** express failures in reader language and test the complete report. |
+| A tab prints stored notation and cut echoes. | One tab response: 15 quote notations and 15 of 17 echoes cut. | #4423 | **Fixable:** render statements and names and count full answers. |
+| A displayed passage ends without a cut sign. | Five of 14 passages in one visit ended at 100 characters. | #4424 | **Fixable:** resolve the sentence or signal the cut; test other readers. |
+| The whole input is displayed as an extracted argument. | One visit: the full input was one of 15 displayed units. | #4425 | **Fixable:** reject a document-sized unit while retaining shorter passages. |
+| The report heading shows when the page was viewed instead of when the run completed. | One run read in two browsers showed two different times; panel-wide count not measured. | #4395 | **Fixable:** bind the report heading to run timestamps and the classic result to its arrival time; test redraws. |
+| A dossier can fail to resolve document names and report only a generic error. | One seat's real-corpus test fails; panel-wide extent not measured. | #4449, PR #4450 | **Fixable, validation blocked:** pass the configured existing salt to the child and report its absence; rerun the real-seat test once the matching salt is securely provisioned. |
 | A demand may conflict with an asserted impossibility without a lens asking the question. | Six earlier conflicts found again across four c30 documents; the cross-class screen missed them. | #4427 | **Undecided:** run the predeclared trial and zero-shot comparison; no new lens before the inventory reading. |
 
 ## 2. Repaired on main since the c30 draw; next draw not yet read
@@ -87,7 +94,85 @@ The limits and reopening events are stated in full below: [ASPIC+ contribution](
 | A cached weighted-attack average disagrees with the weights. | No weighted-distribution finding emitted on ten states. | #4443, PR #4445 | **Fixable:** review distribution computed from individual weights. |
 | A contest is attributed to a shared unit with one target missing. | 341/341 recorded pairs have matching target IDs in ten states. | #4451, PR #4452 | **Fixable:** require both targets; synthetic witness only, not a measured panel occurrence. |
 
-## Annex: detailed evidence and attempted remedies
+## Annex: attempts and their results
+
+**#4301.** The non-modal-base guard removed the original false modal finding. The c30 same-class conflict screen missed its preset bar; the coordinator chose to remove the phase from the main workflow. The separate cross-class question is #4427.
+
+**#4288.** An outside-fact field, label and selection change were applied; the c30 reading found four outside-fact objections, all labelled. Labelling does not verify the facts.
+
+**#4391.** Giving the writer 600 characters on each side failed the preset bars; that version was not kept. A separate post-writing check is under test.
+
+**#4271.** Source-language and map-identifier changes were prepared separately; historical map reconstruction required readings absent from the received archive.
+
+**#4368.** The repair checks source scripts, requests one rewrite and withdraws a sentence that remains unrepaired.
+
+**#4224.** A shape-specific guard suppresses disjoint-pair belief-revision findings while retaining the appendix; a linked-unit positive control remains.
+
+**#4284.** The earlier change named unplaced findings; #4384 and #4387 add names and passages. A one-document analysis is not the next ten-document draw.
+
+**#4309.** Definitions reached the writer but were often dropped; #4401 moves contests and vote to the appendix. A recorded-state replay is not a reading of rewritten acts.
+
+**#4138.** The opening passage section met one reader's count bars; the first judge's paired comparison met its no-loss rule. The second judge is still needed.
+
+**#3748.** Speaker and place checks were connected to both acts. A blind-spot replay withdrew two false content-absence sentences but also removed three remarks judged valid.
+
+**#3556.** A replay withheld the known wrong quotation but also two of twelve previously judged correct. The next draw must count both preservation and loss.
+
+**#4322.** An earlier withdrawal reduced instrument text but missed a false-statement bar; later code-only withdrawals missed their character-count bars. The current unmerged trial must be judged on all its bars, not concision alone.
+
+**#3560.** The c30 review separated substantive findings from instrument descriptions and redundant tallies. #4383 adds passage labels to collective attacks; a new act still needs reading.
+
+**#3572 / #4398.** A guard removes the role's independent-confirmation line when the same fallacy lowered its quality score. A general writing-fidelity checker missed its joint bars, and the title subclass remains undecided.
+
+**#4397.** The question bound was raised while retaining a runaway-paragraph limit; the next report must be read for truncation.
+
+**Zero-attack graph / #4322.** This graph was removed from writer material. A new draw must establish whether the two historical weakness statements recur from another source.
+
+**#3544 / #4389.** Reader-side support rendering and unreliable counts were addressed separately; the solver call was removed when its attack count missed the bar. A missing solver result is not an empty extension.
+
+**#3511.** The map improved recovery for two readers, but a second-family comparison missed its floor. The second c30 judge is needed for the same-floor comparison.
+
+**#4081.** Priority selection preserved the original choices in a replay but enlarged some gaps; the subsequent five-document draw missed its preset bar and stayed off.
+
+**#4037.** A passage-check trial found three of seven known false records in each draw, below its bar; no general check was adopted.
+
+**#3741.** Scope and editorial-attribution fixes are separate from an evasion subclass paused until its resume event. A whole-document absence search failed to distinguish evidence from the claim itself.
+
+**#4430.** The standalone-synthesis repair locates an actual document passage or withholds it. A withheld passage does not itself make the diagnosis false.
+
+**#4437.** The proposed heading fix uses document words at an aligned location or a uniquely verified snippet. Its high-budget replay is not a reconstruction of historical report budgets.
+
+**#4400.** Independent component checks now cover selected roles, formal findings, coverage, arbitration and writer inputs. The template inventory and full-claim verdicts remain incomplete.
+
+**#4441.** The proposed repair reconstructs named passages and supplies their recorded reasons. Its first blinded rewrite met the fallacy and false-sentence bars but missed claim recovery; a second draw is required by the predeclared rule.
+
+**#4442.** A second look asks independent questions about factual details. It must meet both false-fact retention and true-fact preservation bars; consistent repeated errors can still escape it.
+
+**#4444.** Two alternatives will be compared against today's page and a no-paragraph control; if neither meets the rule, the internal-table note still leaves the prompt.
+
+**#4435.** The proposed multi-voice reader detects labels at turn starts and propagates them to the writers. The prescribed blinded trial must check wrong attributions and claim recovery.
+
+**#4431.** The proposed debate joins usable objections and findings by argument, with position-only and defence-reply arms. Its predeclared tests separate specificity, false claims and reader effect.
+
+**#4439.** The repair reads the convergence gate before objections are set aside and restores missing targets; a new prompt and act remain to be checked.
+
+**#4030.** Three-draw per-argument probing was not launched after differing labels failed to explain four verdict moves. A reader display needs its own evaluation.
+
+**#4176.** The local-model reply trial found 19 correct, four borderline and nine wrong among 32 declared replies, below the 80% precision bar; the setting stayed off.
+
+**#4370.** The page section is withheld while its producer's identifier-to-text mismatch is repaired; the reader and trip-wire remain.
+
+**#4395 / #4449.** The page-clock defect has a run-timestamp repair path. The dossier's salt forwarding has a draft repair, but its real-seat test needs the existing matching salt.
+
+**#4419–#4425.** The browser visit exposed independent completion-status and rendering defects; the individual issues define their respective success and failure controls.
+
+**#4427.** The c30 same-class screen did not discover the cross-class conflicts found by hand. Its proposed trial has explicit known-pair, precision and zero-shot bars.
+
+**#4406–#4408.** Synthetic controls established the extension/graph confusion, repeated SETAF member and unsupported external-anchor claim. #4416 repairs these three cases; the recorded-state screens were narrower than full claim validation.
+
+**#4415 / #4443 / #4451.** Synthetic controls expose, respectively, conflated appendix extension states, stale weighted statistics and an unestablished shared arbitration unit. Draft repairs are separate; an occurrence on the panel is not inferred.
+
+### Preserved detailed evidence
 
 The following original working rows retain the evidence and attempted remedies.
 Their classification and PR status reflect when each row was first written;
