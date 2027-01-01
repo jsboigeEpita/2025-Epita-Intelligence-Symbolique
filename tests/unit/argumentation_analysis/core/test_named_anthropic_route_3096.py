@@ -117,9 +117,9 @@ def test_the_log_names_the_anthropic_provider(monkeypatch, caplog):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-sentinel")
     monkeypatch.setenv("ANTHROPIC_CHAT_MODEL_ID", "claude-haiku-5-5")
 
-    with caplog.at_level(
-        logging.INFO, logger="argumentation_analysis.core.llm_service"
-    ):
+    # The module writes to its own logger (#4404): the level is set on the
+    # logger it uses, so the line is captured whatever ran before this test.
+    with caplog.at_level(logging.INFO, logger=llm_service.logger.name):
         resolve_chat_endpoint()
 
     config_lines = [
