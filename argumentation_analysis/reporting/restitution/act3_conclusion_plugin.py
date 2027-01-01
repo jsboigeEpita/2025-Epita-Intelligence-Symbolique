@@ -6243,6 +6243,13 @@ async def build_act3_conclusion(
                     f"Acte III : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
                 ),
                 **({cut_code("act3_conclusion"): _cut_motif} if _cut_motif else {}),
+                **(
+                    {
+                        "act3_retry_refused": "La relance du rédacteur a refusé ; le premier texte a été retiré."
+                    }
+                    if _retry_refused
+                    else {}
+                ),
             },
         )
     _bound_removal = _dressed.bound_removal

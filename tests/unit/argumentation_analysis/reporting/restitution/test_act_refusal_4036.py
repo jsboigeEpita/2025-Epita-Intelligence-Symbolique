@@ -260,11 +260,39 @@ def test_act3_letter_retry_refusal_records_cause_and_keeps_first_draft():
             return "Pour γ, cette conclusion reste à examiner."
         return "Je ne peux pas vous aider avec cette demande."
 
-    result = asyncio.run(build_act3_conclusion(_rich_state(), writer))
+    state = _rich_state()
+    state.raw_text += " Le document emploie γ."
+    result = asyncio.run(build_act3_conclusion(state, writer))
     assert len(calls) == 2
     assert result.status == "woven"
     assert "Je ne peux pas" not in result.narrative
     assert "refusé" in result.degraded["act3_retry_refused"]
+
+
+def test_act3_refused_retry_and_withdrawal_record_both_causes():
+    import asyncio
+
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        build_act3_conclusion,
+    )
+    from tests.unit.argumentation_analysis.reporting.restitution.test_act3_conclusion_plugin import (
+        _rich_state,
+    )
+
+    calls = []
+
+    async def writer(prompt):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return "Pour γ, cette conclusion reste à examiner."
+        return "Je ne peux pas vous aider avec cette demande."
+
+    result = asyncio.run(build_act3_conclusion(_rich_state(), writer))
+    assert len(calls) == 2
+    assert result.status == "unavailable"
+    assert result.narrative == ""
+    assert "refusé" in result.degraded["act3_retry_refused"]
+    assert "act3_unrelated_script_withdrawal" in result.degraded
 
 
 def test_act3_refusal_retry_and_state_health():
