@@ -199,6 +199,28 @@ def global_counter_presence_verdict(state: Mapping[str, Any], argument: str) -> 
     return "false"
 
 
+def global_counter_sample_verdict(state: Mapping[str, Any], argument: str) -> str:
+    """Check recorded printable targets and sample coverage, not independence."""
+    counters = state.get("counter_arguments")
+    coverage = state.get("analysis_coverage")
+    entry = coverage.get("counter") if isinstance(coverage, dict) else None
+    sample = entry.get("unit_ids") if isinstance(entry, dict) else None
+    if not isinstance(counters, list) or not isinstance(sample, list) or not sample:
+        return "unknown"
+    targets = {
+        c.get("target_arg_id")
+        for c in counters
+        if isinstance(c, dict)
+        and isinstance(c.get("target_arg_id"), str)
+        and c.get("objection_aim") not in ("defence", "reported", "other")
+    }
+    return (
+        "true"
+        if argument in targets and any(str(unit) not in targets for unit in sample)
+        else "false"
+    )
+
+
 def global_quality_fraction_verdict(state: Mapping[str, Any], argument: str) -> str:
     """Check weak-score threshold and a population above it, not independence."""
     quality = state.get("argument_quality_scores")
@@ -425,6 +447,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts["global_counter_said"] += 1
             verdict = global_counter_presence_verdict(state, global_finding.cites[0])
             counts[f"global_counter_{verdict}"] += 1
+            verdict = global_counter_sample_verdict(state, global_finding.cites[0])
+            counts[f"global_counter_sample_{verdict}"] += 1
         if len(global_finding.cites) > 1 and "sophisme" in global_finding.cites[1:]:
             counts["global_fallacy_said"] += 1
             verdict = global_fallacy_verdict(state, global_finding.cites[0])
@@ -497,6 +521,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"true={totals[f'{component}_true']} false={totals[f'{component}_false']} "
             f"unknown={totals[f'{component}_unknown']}"
         )
+    print(
+        f"global_convergence.counter_sample said={totals['global_counter_said']} "
+        f"true={totals['global_counter_sample_true']} false={totals['global_counter_sample_false']} "
+        f"unknown={totals['global_counter_sample_unknown']}"
+    )
     print(
         f"global_convergence.quality_fraction said={totals['global_quality_said']} "
         f"true={totals['global_quality_fraction_true']} false={totals['global_quality_fraction_false']} "

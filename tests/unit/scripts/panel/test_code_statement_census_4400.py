@@ -202,6 +202,21 @@ def test_counter_presence_is_not_evidence_of_discrimination():
     assert check({"counter_arguments": [{"target_arg_id": "a"}]}, "a") == "unknown"
 
 
+def test_counter_sample_checks_recorded_coverage_not_independence():
+    state = {
+        "counter_arguments": [{"target_arg_id": "a"}],
+        "analysis_coverage": {"counter": {"unit_ids": ["a", "b"]}},
+    }
+    check = census.global_counter_sample_verdict
+    assert check(state, "a") == "true"
+    state["counter_arguments"].append({"target_arg_id": "b"})
+    assert check(state, "a") == "false"
+    state["counter_arguments"][1]["objection_aim"] = "reported"
+    assert check(state, "a") == "true"
+    state["analysis_coverage"] = {}
+    assert check(state, "a") == "unknown"
+
+
 def test_structured_findings_are_counted_but_not_certified(monkeypatch):
     monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [])
     monkeypatch.setattr(census, "project_global_findings", lambda state: [])
