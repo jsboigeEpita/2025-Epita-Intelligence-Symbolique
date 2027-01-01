@@ -379,16 +379,22 @@ class LoggingHttpTransport(httpx.AsyncBaseTransport):
         # Reading with ``aread()`` is what hands the body back to the next
         # transport: httpx replaces a consumed stream with a ``ByteStream``
         # it can iterate again (httpx 0.28.1, épinglé par conda-lock).
-        try:
-            content_bytes = await request.aread()
-            if content_bytes:
-                json_content = json.loads(content_bytes.decode("utf-8"))
-                pretty_json_content = json.dumps(
-                    json_content, indent=2, ensure_ascii=False
-                )
-                self.logger.debug(f"  Body (JSON):\n{pretty_json_content}")
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            self.logger.debug(f"  Body: (Contenu non-JSON ou binaire)")
+        #
+        # Review of #4413 — the body is read, parsed and laid out only when
+        # the line is going to be written. Since #4392 that line is DEBUG,
+        # and the transport was still doing all of it on every call, at
+        # INFO, for a line nobody printed.
+        if self.logger.isEnabledFor(logging.DEBUG):
+            try:
+                content_bytes = await request.aread()
+                if content_bytes:
+                    json_content = json.loads(content_bytes.decode("utf-8"))
+                    pretty_json_content = json.dumps(
+                        json_content, indent=2, ensure_ascii=False
+                    )
+                    self.logger.debug(f"  Body (JSON):\n{pretty_json_content}")
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                self.logger.debug(f"  Body: (Contenu non-JSON ou binaire)")
 
         response = await self._wrapped_transport.handle_async_request(request)
 
