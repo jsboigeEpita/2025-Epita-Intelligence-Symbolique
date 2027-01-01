@@ -4325,6 +4325,14 @@ def _write_historical_context_to_state(
     # state and nothing downstream has to read an empty dict as a finding.
     if output.get("place"):
         payload["place"] = output["place"]
+    # #4442 — the country and the decade or the century, when the model gave
+    # them in that form and the document's own dates allow them.
+    if output.get("setting"):
+        payload["setting"] = output["setting"]
+    # #4442 — same convention: which fields lost a statement, and the details
+    # the document does not hold. Never the withdrawn sentence.
+    if output.get("withdrawn"):
+        payload["withdrawn"] = output["withdrawn"]
     # #3576 — same convention for the second chance and the parse cause: each
     # key is written only when it carries something, so a first-try success
     # persists the pre-#3576 shape byte for byte.
