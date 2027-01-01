@@ -1025,6 +1025,29 @@ def taxonomy_definition_note(entry: Any) -> str:
     return f"définition : {definition}"
 
 
+# --- #4271 — the reason of a detection, as a reader or a writer reads it ------
+
+#: What the recorder appends to a finding's reason, for us: the descent's own
+#: trace (the reason again, under an English heading) and the taxonomy key.
+_TRACE_MARKS = re.compile(r"\s*\[(?:taxonomy|trace):[^\]]*\]")
+
+
+def reason_of(text: Any) -> str:
+    """The reason of a finding, without the trace the recorder adds to it.
+
+    #4271 — on the ten c30 reports the map printed ``[taxonomy:N]`` ten times
+    and the descent's English trace once, and it cut 79 reasons of 91
+    because the trace counted in their length.
+
+    #4417 — the writers of Acts II and III read the raw field, cut at 200
+    characters with the last sentence added back: that last sentence is the
+    trace's, so they read the start of the reason, the end of its copy and
+    our keys. One reason in 165 reached them whole.
+    """
+    said = str(text or "").split("| Reasoning path")[0]
+    return re.sub(r"\s+", " ", _TRACE_MARKS.sub("", said)).strip()
+
+
 # --- #3231 — how firmly the detector itself holds the detection --------------
 
 

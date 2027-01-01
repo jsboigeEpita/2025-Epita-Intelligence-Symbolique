@@ -1538,6 +1538,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # into the analysed text, never its content. The budget selector reads
         # them as a priority hint (``select_for_budget(priority_spans=...)``).
         self.semantic_priority_spans: List[Tuple[int, int]] = []
+        # #4420 — what the semantic lens did: ``ran``, or ``skipped`` with the
+        # cause. The visit of row 409 refused every embedding and the phase
+        # was logged a success; the state now keeps the lens's own outcome, so
+        # a reader can be told that the lens was not pointed at the text.
+        self.semantic_index_status: Dict[str, Any] = {}
         # Neural fallacy detection scores (2.3.2 CamemBERT)
         self.neural_fallacy_scores: List[Dict[str, Any]] = []
         self.neural_finish_reason_events: List[Dict[str, Any]] = []
@@ -2688,6 +2693,19 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                 "Semantic priority spans recorded: %d (offsets only)", len(clean)
             )
         return list(self.semantic_priority_spans)
+
+    def record_semantic_index_status(self, status: str, cause: str = "") -> None:
+        """Record what the semantic lens did (#4420).
+
+        ``status`` is ``ran`` or ``skipped``; ``cause`` is the CODE of the
+        closed list (``skip_causes.SKIP_CAUSE_SENTENCES``) that says why it
+        was skipped, or ``not_declared`` — never the provider's message, which
+        may carry an address or a key. A lens that was refused is not a lens
+        that was silent: the state keeps the difference, and the report's
+        provenance annex reads it.
+        """
+        self.semantic_index_status = {"status": str(status), "cause": str(cause)}
+        state_logger.info("Semantic index status recorded: %s", status)
 
     def add_semantic_index_ref(
         self,

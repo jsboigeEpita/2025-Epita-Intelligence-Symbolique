@@ -319,9 +319,7 @@ class TestSpectacularWorkflowGolden:
         "hierarchical_fallacy",
         "pl",
         "fol",
-        "modal",
         "fol_solver",
-        "modal_solver",
         "dung_extensions",
         # #2928: the arbitration stage — a statement on contested
         # detections, never a filter.
@@ -398,7 +396,10 @@ class TestSpectacularWorkflowGolden:
         # #4183 removes aba_reasoning: its frames record no attack. 47 → 46.
         wf = build_spectacular_workflow()
         # #4277 removes weighted_reasoning. 46 → 45.
-        assert len(wf.phases) == 45
+        # #4301 removes modal and modal_solver: the modal question had no
+        # conflict to decide on the panel texts (the count and its table on
+        # the issue). 45 → 43.
+        assert len(wf.phases) == 43
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -506,7 +507,7 @@ class TestSpectacularWorkflowGolden:
             "hierarchical_fallacy",
             "nl_to_logic",
         }.issubset(set(levels[2]))
-        assert {"fol", "modal", "pl", "quality"}.issubset(set(levels[3]))
+        assert {"fol", "pl", "quality"}.issubset(set(levels[3]))
         assert "counter" in levels[4]
         assert "jtms" in levels[6]
         assert "dialogue_reasoning" in levels[6]
@@ -568,7 +569,6 @@ class TestSpectacularWorkflowGolden:
         wf = build_spectacular_workflow()
         synth = wf.get_phase("formal_synthesis")
         assert "fol" in synth.depends_on
-        assert "modal" in synth.depends_on
         assert "aspic_analysis" in synth.depends_on
         levels = wf.get_execution_order()
         # formal_synthesis runs in the formal-aggregation level (6 of 0..8
@@ -690,10 +690,18 @@ class TestSpectacularWorkflowGolden:
         assert len(state.fol_analysis_results) >= 1
 
     @pytest.mark.asyncio
-    async def test_state_populated_modal(self):
+    async def test_no_modal_result_comes_from_this_workflow(self):
+        """#4301 — the modal phase leaves the spectacular workflow.
+
+        The state therefore holds no modal result produced by this workflow:
+        the lens that re-checked propositional sentences is gone. The modal
+        route that does work — the coverage review's own translation of the
+        passages it selected — keeps its verdicts in the coverage review's
+        own record, not in ``modal_analysis_results``.
+        """
         wf = build_spectacular_workflow()
         _, state = await _execute_workflow(wf)
-        assert len(state.modal_analysis_results) >= 1
+        assert state.modal_analysis_results == []
 
     @pytest.mark.asyncio
     async def test_state_populated_nl_to_logic(self):
@@ -710,15 +718,22 @@ class TestSpectacularWorkflowGolden:
         assert state.neural_fallacy_scores == []
 
     @pytest.mark.asyncio
-    async def test_state_field_coverage_minimum_15(self):
-        """At least 15 distinct state fields should be populated."""
+    async def test_state_field_coverage_minimum_14(self):
+        """At least 14 distinct state fields should be populated.
+
+        #4301: the modal phase leaves the workflow, so the state holds one
+        field fewer. Measured on the same mock run, 15 → 14, and the field
+        that disappears is ``modal_analysis_count`` — the modal phase was
+        its only writer here (the coverage review's route writes the
+        state's modal results, not this counter).
+        """
         wf = build_spectacular_workflow()
         _, state = await _execute_workflow(wf)
         snapshot = state.get_state_snapshot(summarize=True)
         populated = sum(
             1 for k, v in snapshot.items() if isinstance(v, (int, float)) and v > 0
         )
-        assert populated >= 15
+        assert populated >= 14
 
     @pytest.mark.asyncio
     async def test_workflow_results_stored_in_state(self):
@@ -883,7 +898,9 @@ class TestWorkflowCatalogGolden:
         # first; off by default). 47 → 48. #4040 removes neural_detect.
         # 48 → 47. #4183 removes aba_reasoning. 47 → 46.
         # #4277 removes weighted_reasoning. 46 → 45.
-        assert len(catalog["spectacular"].phases) == 45
+        # #4301 removes modal and modal_solver (the modal question had no
+        # conflict to decide on the panel texts). 45 → 43.
+        assert len(catalog["spectacular"].phases) == 43
 
     def test_catalog_includes_sherlock_modern(self):
         catalog = get_workflow_catalog()

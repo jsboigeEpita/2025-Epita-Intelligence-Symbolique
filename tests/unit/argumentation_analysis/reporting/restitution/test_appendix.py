@@ -274,7 +274,7 @@ class TestRenderAppendix:
         assert out.startswith("\n<details>")
         assert "<summary>" in out
         assert "</details>" in out
-        assert "arguments_extraits" in out
+        assert "arguments extraits" in out
 
     def test_no_corpus_plaintext_by_default(self):
         out = render_appendix(_sample_state())

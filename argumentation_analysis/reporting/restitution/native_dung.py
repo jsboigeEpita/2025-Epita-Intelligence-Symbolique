@@ -498,7 +498,9 @@ def dung_reading(
 _ARBITRATION_UNIT_CAP = 8
 
 
-def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
+def arbitration_note(
+    state: Any, *, decided_only: bool = False, appendix: bool = False
+) -> str:
     """#2928 — the Dung-arbitration statement, rendered by its one reader.
 
     Reads the ``dung_arbitration`` framework the state writer files
@@ -622,6 +624,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
     seen_pairs: Set[FrozenSet[str]] = set()
     contests: Dict[Tuple[str, str, str], Dict[str, List[str]]] = {}
     omitted = 0
+    missing_unit = 0
     identical = 0
     for a, b in attacks:
         pair = frozenset((a, b))
@@ -629,12 +632,13 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             continue
         seen_pairs.add(pair)
         unit_a, unit_b = _unit(a), _unit(b)
-        unit = unit_a or unit_b
+        if not unit_a or not unit_b or unit_a != unit_b:
+            missing_unit += 1
+            continue
+        unit = unit_a
         names = (_fault(a), _fault(b))
-        if (
-            (unit_a and unit_b and unit_a != unit_b)
-            or not all(names)
-            or any(cid not in surviving and cid not in eliminated for cid in (a, b))
+        if not all(names) or any(
+            cid not in surviving and cid not in eliminated for cid in (a, b)
         ):
             omitted += 1
             continue
@@ -654,7 +658,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
                 slot["kept"].append(name)
 
     if not attacks:
-        if decided_only:
+        if decided_only or appendix:
             return ""
         return (
             "ARBITRAGE DUNG ENTRE FAMILLES RIVALES — l'étage a tourné : aucune "
@@ -678,7 +682,10 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         except ValueError:
             return (unit, 0)
 
-    from argumentation_analysis.utils.taxonomy_loader import taxonomy_definition
+    from argumentation_analysis.utils.taxonomy_loader import (
+        taxonomy_definition,
+        taxonomy_definition_choices,
+    )
 
     defined_names: Set[str] = set()
 
@@ -688,7 +695,16 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             return name
         defined_names.add(key)
         definition = taxonomy_definition(name, path or None)
-        return f"{definition} ({name})" if definition else name
+        if definition:
+            return f"{definition} ({name})"
+        if appendix:
+            choices = taxonomy_definition_choices(name)
+            if choices:
+                return (
+                    f"{name} (sens possibles, non départagés : {' / '.join(choices)})"
+                )
+            return f"{name} (définition indisponible)"
+        return name
 
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
@@ -701,7 +717,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             if slot["aside"] and slot["kept"]
         }
         ordered_units = [u for u in ordered_units if any(k[0] == u for k in won)]
-    for unit in ordered_units[:_ARBITRATION_UNIT_CAP]:
+    for unit in ordered_units if appendix else ordered_units[:_ARBITRATION_UNIT_CAP]:
         argument = arguments.get(unit, {}) if isinstance(arguments, dict) else {}
         raw_text = (
             str(argument.get("text") or "")
@@ -739,6 +755,8 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             if key[0] != unit:
                 continue
             slot = contests[key]
+            if appendix:
+                defined_names.clear()
             fams = _fr_list(
                 [
                     _defined_name(name, path)
@@ -753,10 +771,17 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
                     # Another candidate of this unit may nevertheless survive.
                     benefit = "sans maintenir l'autre lecture de ce concours"
                 outcome = f"écarte {aside} {benefit}"
+            elif appendix and len(slot["kept"]) == 2:
+                outcome = "les deux lectures sont maintenues"
             else:
                 outcome = "concours INDÉCIDÉ"
-            details.append(f"{fams} se contestent sur la même unité : {outcome}")
-        lines.append(f"  • {where} : {' ; '.join(details)}.")
+            detail = f"{fams} se contestent sur la même unité : {outcome}"
+            if appendix:
+                lines.append(f"  • {where} : {detail}.")
+            else:
+                details.append(detail)
+        if not appendix:
+            lines.append(f"  • {where} : {' ; '.join(details)}.")
     if decided_only:
         if not lines:
             return ""
@@ -765,13 +790,16 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             "passage, l'un résiste à l'autre ; aucun n'est retiré) :\n"
             + "\n".join(lines)
         )
-    overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
+    overflow = 0 if appendix else max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
     overflow_parts = []
     if overflow:
         noun = "unité" if overflow == 1 else "unités"
         overflow_parts.append(f"{overflow} {noun} au-delà de la limite")
     if omitted:
-        overflow_parts.append(f"{omitted} concours sans noms résolus")
+        reason = "sans provenance complète" if appendix else "sans noms résolus"
+        overflow_parts.append(f"{omitted} concours {reason}")
+    if missing_unit:
+        overflow_parts.append(f"{missing_unit} concours sans unité commune établie")
     overflow_line = (
         f"  • {' et '.join(overflow_parts)}, non détaillés ici."
         if overflow_parts

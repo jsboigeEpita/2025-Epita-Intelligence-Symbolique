@@ -644,7 +644,10 @@ async def run_unified_analysis(
             - phases: Dict[str, PhaseResult] — per-phase results
             - summary: Dict with completed/failed/skipped counts
             - capabilities_used: List of capabilities that were successfully resolved
-            - capabilities_missing: List of capabilities with no provider
+            - capabilities_missing: List of capabilities with no provider, or
+              whose phase did nothing (#4419): it failed, it declared in its
+              output that it had nothing to do, or it waited on a phase that
+              did not complete
             - auto_routing_error: present only when ``workflow_name="auto"``
               fell back to the standard workflow; the error that caused it
             - unified_state: UnifiedAnalysisState (if state tracking enabled)

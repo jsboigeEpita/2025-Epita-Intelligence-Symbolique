@@ -371,6 +371,10 @@ def run() -> SimpleNamespace:
     state_writers._write_act3_conclusion_to_state(
         {"act3_conclusion": ACT_III}, state, {}
     )
+    # #4420 — the semantic lens ran: the tab names it, with what it found.
+    state_writers._write_semantic_index_to_state(
+        {"status": "ran", "priority_spans": [(0, 20)]}, state, {}
+    )
 
     return SimpleNamespace(
         state=state, reservoir=reservoir, etude=etude, travaux=travaux
@@ -427,10 +431,13 @@ class TestExtraction:
     def test_an_argument_is_shown_with_the_passage_beside_it(
         self, run: SimpleNamespace
     ) -> None:
+        # #4424 — the passage is the document's words to the END of the
+        # sentence: the quote the extractor carried stops before the mark,
+        # and a passage that stops there reads as the end of the sentence.
         items = _items(run.state, "extraction", "arguments")
         assert items == [
-            {"Argument": ARG_RESERVOIR, "Passage": QUOTE_RESERVOIR},
-            {"Argument": ARG_ETUDE, "Passage": QUOTE_ETUDE},
+            {"Argument": ARG_RESERVOIR, "Passage": QUOTE_RESERVOIR + "."},
+            {"Argument": ARG_ETUDE, "Passage": QUOTE_ETUDE + "."},
             {"Argument": ARG_TRAVAUX},
         ]
 

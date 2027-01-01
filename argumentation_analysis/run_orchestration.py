@@ -264,7 +264,13 @@ async def run_modern_analysis(
 
     caps_missing = results.get("capabilities_missing", [])
     if caps_missing:
-        print(f"\n  Capabilities manquantes ({len(caps_missing)}):")
+        # #4419 — the list holds a capability with no provider AND one whose
+        # phase did nothing (it failed, declared a skip, or waited on a phase
+        # that did not complete): the heading says both.
+        print(
+            f"\n  Capabilities manquantes ({len(caps_missing)}) — sans "
+            "fournisseur, ou dont la phase n'a rien fait :"
+        )
         for cap in caps_missing:
             print(f"    - {cap}")
 

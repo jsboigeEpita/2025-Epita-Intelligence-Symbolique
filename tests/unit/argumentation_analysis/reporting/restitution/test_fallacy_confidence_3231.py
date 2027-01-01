@@ -33,6 +33,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.cited_units import OWN_SENTENCE_CAP
 
 _DESC_A = "Première unité : une revendication causale explicite, développée."
 
@@ -43,6 +44,8 @@ _LONG_SETUP = (
     "The reasoning leans on the similarity of one feature. "
     "The comparison carries the weight of the whole claim. "
 ) * 3
+#: Past the guard of #4417: a reason of ordinary length is no longer cut.
+_RUNAWAY_SETUP = _LONG_SETUP * (1 + OWN_SENTENCE_CAP // len(_LONG_SETUP))
 
 
 def _fallacy(**over: Any) -> Dict[str, Any]:
@@ -86,7 +89,8 @@ class TestAct3CarriesTheStanding:
         assert any("confiance du détecteur : 0,4" in ln for ln in wp)
 
     def test_the_hedge_survives_the_cap(self):
-        prompt = _act3(_act3_state({"fallacy_1": _fallacy()}))
+        runaway = _fallacy(justification=_RUNAWAY_SETUP + _HEDGE)
+        prompt = _act3(_act3_state({"fallacy_1": runaway}))
         assert _HEDGE in prompt
         assert "[…]" in prompt
 
@@ -170,7 +174,7 @@ class TestAct2CarriesTheStanding:
         )
 
     def test_the_hedge_survives_the_cap(self):
-        prompt = _act2({"fallacy_1": _fallacy()})
+        prompt = _act2({"fallacy_1": _fallacy(justification=_RUNAWAY_SETUP + _HEDGE)})
         assert _HEDGE in prompt
         assert "[…]" in prompt
 

@@ -1245,6 +1245,9 @@ async def _invoke_quality_evaluator(
         # sequential LLM detector calls, so units in flight = LLM streams in
         # flight. The bound is a wiring parameter, not a benchmark default.
         _unit_sem = asyncio.Semaphore(_AGENTIC_QUALITY_MAX_WORKERS)
+        # #4426 — the passage each unit was marked on: the appreciation reads
+        # the same object as the marks.
+        passages_by_id: Dict[str, str] = {}
 
         async def _eval_unit(
             i: int, arg: Any
@@ -1272,6 +1275,8 @@ async def _invoke_quality_evaluator(
             else:
                 judged = arg_text
                 declared_level = None
+            if span is not None and passage:
+                passages_by_id[arg_id] = passage
             async with _unit_sem:
                 result, reason = await _evaluate_unit(judged, declared_level)
             if isinstance(result, dict):
@@ -1320,7 +1325,7 @@ async def _invoke_quality_evaluator(
 
             # LLM enrichment pass (#290): deeper qualitative analysis with fallacy context
             llm_enrichment = await _llm_enrich_quality(
-                results, raw_args, detected_fallacies
+                results, raw_args, detected_fallacies, passages=passages_by_id
             )
 
             # (#290) Merge per-argument LLM assessments back into results
@@ -1468,16 +1473,15 @@ def _quality_trace_summary(n_evaluated: int, output: Any) -> str:
                 f" {n_deg} unité(s) dégradée(s) en lexical après échec de "
                 "chaîne agentic (#2331)."
             )
-    # #2850 lot 5 — the LLM enrichment pass reads each unit through a
-    # 200-char excerpt and shows the first 6 fallacies; the trace says what
-    # the model was shown (counts only, #2908).
+    # #2850 lot 5 — the trace says what the enrichment model was shown:
+    # whole units (#4426), and the first 6 fallacies (counts only, #2908).
     enrichment = output.get("llm_enrichment") if isinstance(output, dict) else None
     if isinstance(enrichment, dict) and isinstance(enrichment.get("basis"), dict):
         eb = enrichment["basis"]
         shown = eb.get("fallacies_in_prompt", 0)
         clause = (
-            f" Enrichissement LLM : extraits de "
-            f"{eb.get('unit_excerpt_chars')} caractères par unité"
+            f" Enrichissement LLM : {eb.get('units_in_prompt', 0)} unité(s) "
+            f"lues en entier, {eb.get('units_with_passage', 0)} avec leur passage"
         )
         if eb.get("fallacies_available"):
             clause += f", {shown} de {eb.get('fallacies_available')} sophismes montrés"
@@ -1502,10 +1506,23 @@ def _aggregate_virtue_scores(per_arg_results: Dict[str, Any]) -> Dict[str, float
     }
 
 
+#: #4426 — the appreciation is printed beside the mark, on a French page. It is
+#: asked for that reader, in the form of #4271 and #4284: the language is
+#: decided when the finding is recorded, never translated at print.
+ASSESSMENT_ASK_FR = (
+    "Rédige llm_assessment en français, en deux phrases au plus, pour un "
+    "lecteur qui n'a que le texte sous les yeux : ce que l'argument établit "
+    "et ce qu'il laisse sans appui, sans un mot de la note, du nom d'une "
+    "vertu ni d'une pénalité. Chaque texte est tiré d'un document plus long : "
+    "ne lui reproche pas d'être un extrait."
+)
+
+
 async def _llm_enrich_quality(
     heuristic_results: Dict[str, Any],
     raw_args: List[Any],
     detected_fallacies: Optional[List[Any]] = None,
+    passages: Optional[Dict[str, str]] = None,
 ) -> Optional[Dict[str, Any]]:
     """LLM enrichment pass for quality evaluation (#290).
 
@@ -1513,6 +1530,11 @@ async def _llm_enrich_quality(
     deeper qualitative analysis: implicit assumptions, reasoning strength,
     evidence quality, bias indicators.
     The LLM enriches — it does NOT replace heuristic scores.
+
+    ``passages`` maps a unit id to the passage its marks were given on (#4426):
+    the appreciation reads the same object as the marks, whole. Cut at 200
+    characters, 50 of the 67 units of a cycle reached the model amputated, and
+    14 of their appreciations reproached the speaker for our cut.
 
     Returns None if LLM is unavailable or fails.
     """
@@ -1542,6 +1564,7 @@ async def _llm_enrich_quality(
         # cap predates the budget-bounded selection and left half of it —
         # unrecorded — without a narrative.
         score_summary = []
+        units_with_passage = 0
         for arg_id, scores in heuristic_results.items():
             if not isinstance(scores, dict):
                 continue
@@ -1560,9 +1583,16 @@ async def _llm_enrich_quality(
                     f"\n  FALLACY PENALTY: {fallacy_penalty.get('fallacies', [])}, "
                     f"penalty={fallacy_penalty.get('penalty_factor', 0):.0%}"
                 )
+            passage = (passages or {}).get(arg_id, "")
+            units_with_passage += bool(passage)
+            shown = f"  Text: {arg_text}"
+            if passage and str(arg_text).strip() in passage:
+                shown = f"  Text: {passage}"
+            elif passage:
+                shown += f"\n  Passage of the document: {passage}"
             score_summary.append(
                 f"[{arg_id}] score={note:.1f}/9, weakest={weakest}\n"
-                f"  Text: {arg_text[:200]}{penalty_info}"
+                f"{shown}{penalty_info}"
             )
 
         if not score_summary:
@@ -1602,15 +1632,19 @@ async def _llm_enrich_quality(
                         "3. Evaluate evidence quality\n"
                         "4. Note any bias indicators\n"
                         "5. Suggest how the weakest virtue could be improved\n"
-                        "6. Write a brief qualitative assessment (2-3 sentences)\n\n"
-                        "Respond with ONLY a JSON object:\n"
+                        "6. Write a brief qualitative assessment\n\n"
+                        "When an argument carries a passage of the document, "
+                        "assess what the passage says: the text above it is the "
+                        "analyst's own summary.\n"
+                        + ASSESSMENT_ASK_FR
+                        + "\n\nRespond with ONLY a JSON object:\n"
                         '{"enrichments": [{"arg_id": "arg_1", '
                         '"implicit_assumptions": ["..."], '
                         '"reasoning_assessment": "strong/moderate/weak", '
                         '"evidence_quality": "strong/moderate/weak/none", '
                         '"bias_indicators": ["..."], '
                         '"improvement_suggestion": "...", '
-                        '"llm_assessment": "Brief qualitative narrative..."}]}'
+                        '"llm_assessment": "..."}]}'
                     ),
                 },
                 {
@@ -1630,16 +1664,15 @@ async def _llm_enrich_quality(
         end = text_content.rfind("}") + 1
         if start >= 0 and end > start:
             parsed = json.loads(text_content[start:end])
-            # #2850 lot 5 — the enrichment prompt is built from excerpts: a
-            # 200-char head per unit (:1068) and the first 6 fallacies
-            # (:1078). The parsed dict rides the quality payload (lot 4's
-            # ``llm_enrichment`` key), so the basis rides WITH it — the
-            # reader of an llm_assessment learns what the model was shown.
-            # Counts only; the prompt itself is byte-identical.
+            # #2850 lot 5 — the prompt carries whole units (#4426) and the
+            # first 6 fallacies. The parsed dict rides the quality payload
+            # (lot 4's ``llm_enrichment`` key), so the basis rides WITH it —
+            # the reader of an llm_assessment learns what the model was shown.
+            # Counts only.
             if isinstance(parsed, dict):
                 parsed["basis"] = {
-                    "unit_excerpt_chars": 200,
                     "units_in_prompt": len(score_summary),
+                    "units_with_passage": units_with_passage,
                     "fallacies_in_prompt": (
                         len(fallacy_lines) if detected_fallacies else 0
                     ),
@@ -3003,6 +3036,10 @@ async def _invoke_debate_analysis(
     if not raw_arguments:
         base_scores["debate_degraded"] = True
         base_scores["debate_degraded_reason"] = "no_arguments_upstream"
+        # #4419 — the phase takes the status its callable declares: a debate
+        # that was not held is SKIPPED with its cause, never COMPLETED.
+        base_scores["status"] = "skipped: no_arguments_upstream"
+        base_scores["reason"] = "no_arguments_upstream"
         base_scores["debate_quality"] = None
         base_scores["debate_quality_source"] = "unscored"
         _state = context.get("_state_object")
@@ -9378,9 +9415,7 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         }
         dropped -= sum(len(lst) for lst in translated.values())
         beliefs = {
-            agent: lst
-            for agent, lst in translated.items()
-            if lst or not beliefs[agent]
+            agent: lst for agent, lst in translated.items() if lst or not beliefs[agent]
         } or None
     identity_payload["dropped_unresolved"] = dropped
     semantics = context.get("semantics", "grounded")
@@ -9765,7 +9800,9 @@ def _asp_cross_check_from_dung(
     attacks = attacks if isinstance(attacks, list) else []
     if not arguments:
         return {
-            "status": "skipped",
+            # #4419 — the cause is declared in the status: the executor keeps
+            # that code, never ``reason``.
+            "status": "skipped: no_argumentation_framework",
             "reason": "no_argumentation_framework",
             "note": (
                 "asp_reasoning cross-checks the run's Dung AF; the upstream "
@@ -9776,7 +9813,7 @@ def _asp_cross_check_from_dung(
     tweety_stable = _tweety_stable_extensions(dung_output)
     if tweety_stable is None:
         return {
-            "status": "skipped",
+            "status": "skipped: no_tweety_stable_extensions",
             "reason": "no_tweety_stable_extensions",
             "note": (
                 "the Dung phase computed no stable semantics (degraded or "
@@ -15390,8 +15427,12 @@ async def _invoke_modal_logic(
     so the #1212 ``SimpleMlReasoner`` fix — proven in unit tests
     (``test_fp11_modal_kb_roundtrip``) — was **never reached in the
     pipeline**: every spectacular ``modal`` phase fell through to the
-    no-solver path (``valid=None``). The force-set was the bug; subtracting
-    it lets the configured ``TWEETY`` default decide. ``ModalSolverChoice``
+    no-solver path (``valid=None``). That phase has since left the spectacular
+    workflow (#4301 — the modal question had no conflict to decide on the
+    panel texts); the workflows that still request this callable
+    (``formal_extended``) run the configured solver. The force-set was the
+    bug; subtracting it lets the configured ``TWEETY`` default decide.
+    ``ModalSolverChoice``
     is no longer imported here (no per-call override → config is the single
     source of truth, mirroring ``ModalHandler``'s own design).
 

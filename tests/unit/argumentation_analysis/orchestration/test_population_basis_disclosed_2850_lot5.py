@@ -10,9 +10,10 @@ files of the dispatch (re-measured on 63ab4db40, 25 pure rows in scope):
   ``source_length = len(raw_text)`` reflects it), one is the counter
   evaluator's default target (a real read the payload must name), and the
   ``_extract_arguments_from_context`` caps narrow the population every
-  stateless arm translates. The quality-enrichment prompt excerpts
-  (``arg_text[:200]``, ``detected_fallacies[:6]``) ride a persisted reader
-  since lot 4 named ``llm_enrichment`` — they now say what they showed.
+  stateless arm translates. The quality-enrichment prompt excerpt
+  (``detected_fallacies[:6]``) rides a persisted reader since lot 4 named
+  ``llm_enrichment`` — it now says what it showed (the units themselves
+  travel whole since #4426).
 - ``nl_to_logic`` 5 — the batch cap and the heuristic translator's atom
   budgets: the reader of a heuristic formula sees N atoms but never learns
   how many sentences the document had.
@@ -434,10 +435,10 @@ class TestHeuristicAtomCounts:
 
 
 class TestQualityEnrichmentBasis:
-    """Rows ``arg_text[…:200]#1`` (:1068) and ``detected_fallacies[…:6]#2``
-    (:1078): lot 4 left the fallacy row silent because no persisted reader
-    existed — lot 4's own ``llm_enrichment`` payload key became that reader,
-    so both excerpts now disclose what the prompt showed."""
+    """Row ``detected_fallacies[…:6]#2``: lot 4 left the fallacy row silent
+    because no persisted reader existed — lot 4's own ``llm_enrichment``
+    payload key became that reader, so it discloses what the prompt showed.
+    The units themselves travel whole since #4426."""
 
     @staticmethod
     def _run(fallacies: List[Dict[str, Any]], state: Any) -> Dict[str, Any]:
@@ -473,7 +474,8 @@ class TestQualityEnrichmentBasis:
             [dict(FALLACY, type=f"fallacy_{i}") for i in range(8)], _Recorder()
         )
         basis = out["llm_enrichment"]["basis"]
-        assert basis["unit_excerpt_chars"] == 200
+        assert basis["units_in_prompt"] == 3
+        assert "unit_excerpt_chars" not in basis
         assert basis["fallacies_in_prompt"] == 6
         assert basis["fallacies_available"] == 8
         cross = out["fallacy_cross_reference"]
@@ -484,7 +486,7 @@ class TestQualityEnrichmentBasis:
         state = _Recorder()
         self._run([dict(FALLACY, type=f"fallacy_{i}") for i in range(8)], state)
         summary = state.entry_for("quality")["summary"]
-        assert "200 caractères" in summary, summary
+        assert "3 unité(s) lues en entier" in summary, summary
         assert "6 de 8" in summary, summary
 
     def test_control_no_fallacies_no_prompt_clause(self) -> None:
@@ -753,7 +755,8 @@ class TestSilentRowsGraduated:
         (
             "argumentation_analysis/orchestration/invoke_callables.py",
             [
-                ("arg_text", "200", 1),
+                # #4426 removed the 200-character cut of the enrichment prompt,
+                # and its row with it: the units travel whole.
                 ("args", "40", 1),
                 ("arguments", "expr", 1),
                 ("claims", "8", 1),

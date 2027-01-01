@@ -153,3 +153,35 @@ class TestDungMachinerySectionUnavailable:
         rendered = self._render(_undecodable_state())
         assert "#### Annexe Dung[preferred]" in rendered
         assert "forme non décodable" in rendered
+        assert "absents de l'extension" not in rendered
+        assert "entrée brute" not in rendered
+
+    def test_empty_and_nonempty_readable_extensions_are_distinct(self):
+        def render(extension):
+            state = {
+                "dung_frameworks": {
+                    "verification_grounded": {
+                        "name": "verification_grounded",
+                        "semantics": "grounded",
+                        "arguments": ["arg_1", "arg_2"],
+                        "attacks": [],
+                        "extensions": extension,
+                    }
+                }
+            }
+            return "\n".join(_dung_machinery_section(state, include_full=True))
+
+        empty = render({"all_members": []})
+        assert "extension acceptée : vide (aucun argument accepté)" in empty
+        assert "forme non décodable" not in empty
+        assert "absents de l'extension : arg_1, arg_2" in empty
+
+        nonempty = render({"all_members": ["arg_1"]})
+        assert "extension acceptée : arg_1" in nonempty
+        assert "absents de l'extension : arg_2" in nonempty
+        assert "extension acceptée : vide" not in nonempty
+
+        unreadable = render({})
+        assert "forme non décodable" in unreadable
+        assert "absents de l'extension" not in unreadable
+        assert "entrée brute" not in unreadable

@@ -1,0 +1,251 @@
+"""Contests remain readable in the folded appendix, one line per pair."""
+
+from argumentation_analysis.reporting.restitution.appendix import render_appendix
+from argumentation_analysis.utils import taxonomy_loader
+
+
+def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch):
+    meanings = {
+        "one": "First meaning",
+        "two": "Second meaning",
+        "three": "Third meaning",
+    }
+    monkeypatch.setattr(
+        taxonomy_loader,
+        "taxonomy_definition",
+        lambda name, path: meanings.get(name, ""),
+    )
+    state = {
+        "identified_arguments": {"arg_1": {"text": "A <script> invented passage"}},
+        "identified_fallacies": {},
+        "dung_frameworks": {
+            "f": {
+                "name": "dung_arbitration",
+                "attacks": [["a", "b"], ["a", "c"]],
+                "extensions": {
+                    "enabled": True,
+                    "candidates_provenance": [
+                        {"id": "a", "target_argument": "arg_1", "fallacy_type": "one"},
+                        {"id": "b", "target_argument": "arg_1", "fallacy_type": "two"},
+                        {
+                            "id": "c",
+                            "target_argument": "arg_1",
+                            "fallacy_type": "three",
+                        },
+                    ],
+                    "surviving_ids": ["a", "c"],
+                    "eliminated_ids": {"b": "a"},
+                },
+            }
+        },
+    }
+    rendered = render_appendix(state)
+    lines = [
+        line
+        for line in rendered.splitlines()
+        if "se contestent sur la même unité" in line
+    ]
+    assert len(lines) == 2
+    assert "First meaning (one)" in lines[0] and "Second meaning (two)" in lines[0]
+    assert "First meaning (one)" in lines[1] and "Third meaning (three)" in lines[1]
+    assert "les deux lectures sont maintenues" in lines[1]
+    assert "&lt;script&gt;" in rendered and "<script>" not in rendered
+    assert "pas de contenu de corpus" not in rendered
+    monkeypatch.setattr(taxonomy_loader, "taxonomy_definition", lambda name, path: "")
+    unresolved = render_appendix(state)
+    assert unresolved.count("définition indisponible") == 4
+
+
+def test_ambiguous_taxonomy_meanings_are_shown_without_choosing(tmp_path, monkeypatch):
+    csv_path = tmp_path / "taxonomy.csv"
+    csv_path.write_text(
+        "PK,path,text_fr,nom_vulgarisé,desc_fr\n"
+        "1,1,reading one,,First possible meaning\n"
+        "2,2,reading one,,Second possible meaning\n"
+        "3,3,reading two,,Other meaning\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(taxonomy_loader, "get_taxonomy_path", lambda: csv_path)
+    state = {
+        "identified_arguments": {"a": {"text": "Invented passage"}},
+        "dung_frameworks": {
+            "f": {
+                "name": "dung_arbitration",
+                "attacks": [["x", "y"]],
+                "extensions": {
+                    "enabled": True,
+                    "candidates_provenance": [
+                        {
+                            "id": "x",
+                            "target_argument": "a",
+                            "fallacy_type": "reading one",
+                        },
+                        {
+                            "id": "y",
+                            "target_argument": "a",
+                            "fallacy_type": "reading two",
+                        },
+                    ],
+                    "surviving_ids": ["x", "y"],
+                },
+            }
+        },
+    }
+    rendered = render_appendix(state)
+    assert "sens possibles, non départagés" in rendered
+    assert "First possible meaning / Second possible meaning" in rendered
+    assert "Other meaning (reading two)" in rendered
+    assert not taxonomy_loader.taxonomy_definition_choices("reading two")
+    assert not taxonomy_loader.taxonomy_definition_choices("reading")
+    state["dung_frameworks"]["f"]["extensions"]["candidates_provenance"][0][
+        "taxonomy_path"
+    ] = "1"
+    resolved = render_appendix(state)
+    assert "First possible meaning (reading one)" in resolved
+    assert "Second possible meaning" not in resolved
+
+
+def test_contest_without_two_matching_units_is_not_claimed_as_same_passage():
+    state = {
+        "identified_arguments": {"a": {"text": "Invented passage"}},
+        "dung_frameworks": {
+            "f": {
+                "name": "dung_arbitration",
+                "attacks": [["x", "y"]],
+                "extensions": {
+                    "enabled": True,
+                    "candidates_provenance": [
+                        {"id": "x", "target_argument": "a", "fallacy_type": "one"},
+                        {"id": "y", "fallacy_type": "two"},
+                    ],
+                    "surviving_ids": ["x", "y"],
+                },
+            }
+        },
+    }
+    rendered = render_appendix(state)
+    assert "se contestent sur la même unité" not in rendered
+    assert "1 concours" in rendered
+
+
+def test_table_describes_structured_values_without_python_literals():
+    from argumentation_analysis.reporting.restitution.appendix import (
+        _reader_table_value,
+    )
+
+    assert _reader_table_value({"verdict": "décidé", "verifiees": 2}) == (
+        "verdict : décidé; verifiees : 2"
+    )
+    assert _reader_table_value("aspic=disponible; axe_b=absent") == (
+        "aspic : disponible; axe b : absent"
+    )
+
+
+def test_vote_annex_uses_recorded_population_and_divergent_methods():
+    state = {
+        "identified_arguments": {
+            "a": {"text": "First option"},
+            "b": {"text": "Other option"},
+        },
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+                "vote_population": {"k": 2, "N": 8},
+                "n_methods_decided": 3,
+                "support_by_option": {"a": 2, "b": 1},
+                "methods_by_option": {"a": ["majority"], "b": ["borda"]},
+                "consensus_protocols": {"raft": "b"},
+                "manipulability": {"players": ["p"], "winner": "b"},
+            }
+        ],
+    }
+    rendered = render_appendix(state)
+    assert "First option" in rendered
+    assert "2 passages sur 8" in rendered
+    assert "3 méthodes ont décidé" in rendered
+    assert "2 des 3 scrutins" in rendered
+    assert "1 des 3 scrutins" in rendered
+    assert "Other option (borda)" not in rendered  # passage is quoted
+    assert "« Other option » (borda)" in rendered
+    assert "Méthodes pour le passage en tête : « First option » (majority)" in rendered
+    assert "Protocole de consensus raft : « Other option »" in rendered
+    assert "Manipulabilité" in rendered
+    assert "pas de contenu de corpus" not in rendered
+
+
+def test_divergent_winner_survives_invalid_method_names():
+    state = {
+        "identified_arguments": {"a": {"text": "First"}, "b": {"text": "Second"}},
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+                "winners": ["a", "b", "b"],
+                "methods_by_option": {"b": [""]},
+            }
+        ],
+    }
+    rendered = render_appendix(state)
+    assert rendered.count("Autre préférence enregistrée : « Second »") == 1
+
+
+def test_vote_passage_cuts_at_a_word_boundary():
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    text = "word " * 31 + "longword " * 8
+    state = {
+        "identified_arguments": {"a": {"text": text}},
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+            }
+        ],
+    }
+    rendered = " ".join(vote_appendix_section(state))
+    assert "longw […]" not in rendered
+    assert "word […] »" in rendered
+
+
+def test_superseded_vote_is_not_presented_as_current():
+    state = {
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+            },
+            {
+                "method": "mediation",
+                "winner": "compromise",
+                "winner_provenance": "conflict_resolution",
+            },
+        ]
+    }
+    assert "Vote de la délibération" not in render_appendix(state)
+
+
+def test_vote_population_absence_and_outside_options_are_explicit():
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    decision = {
+        "method": "aggregate",
+        "winner": "a",
+        "winner_provenance": "vote_aggregate",
+        "vote_population": {"k": 2, "outside_population": ["x"]},
+    }
+    state = {"governance_decisions": [decision]}
+    rendered = " ".join(vote_appendix_section(state))
+    assert "2 passages (population totale non enregistrée)" in rendered
+    assert "1 option(s) hors population enregistrée" in rendered
+    assert "passage non retrouvé" in rendered
+    decision["vote_population"] = {"k": 9, "N": 2}
+    assert "population absente ou incohérente" in " ".join(vote_appendix_section(state))

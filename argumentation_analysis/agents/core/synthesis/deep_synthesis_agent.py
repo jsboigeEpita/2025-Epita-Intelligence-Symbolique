@@ -30,6 +30,10 @@ from types import SimpleNamespace
 
 from ..abc.agent_bases import BaseAgent
 from ..semantic_setup import prompt_settings
+from argumentation_analysis.core.detection_placement import (
+    document_text,
+    passage_in_document,
+)
 from argumentation_analysis.core.logic_types import canonical_logic_type  # #2970
 from argumentation_analysis.core.modal_axis import (  # #4301
     modal_axis_asked,
@@ -762,12 +766,14 @@ class DeepSynthesisAgent(BaseAgent):
                 # #3493 — the synthesised path is printed by the report, so it
                 # carries the writer-facing name, never an example slogan.
                 taxonomy_path = f"fallacy/{family}/{writer_fallacy_type(fdata)}"
+            passage = passage_in_document(state, fdata.get("problematic_quote"))
+            span = document_text(state)[passage.start : passage.end] if passage else ""
             entries.append(
                 FallacyDiagnosis(
                     fallacy_id=fid,
                     family=family,
                     taxonomy_path=taxonomy_path,
-                    textual_span=fdata.get("justification", "")[:200],
+                    textual_span=span,
                     commentary=fdata.get("justification", ""),
                     impacted_args=(
                         [fdata["target_argument_id"]]
@@ -1333,7 +1339,13 @@ class DeepSynthesisAgent(BaseAgent):
                         f"(« {party} ») — le texte le dénonce ou le cite, "
                         "le locuteur ne le commet pas.\n"
                     )
-                sections.append(f'> **Textual span**: "{f.textual_span}"\n')
+                if f.textual_span:
+                    textual_span = " ".join(f.textual_span.split())
+                    sections.append(f'> **Textual span**: "{textual_span}"\n')
+                else:
+                    sections.append(
+                        "> **Textual span**: _No verified document passage._\n"
+                    )
                 sections.append(f"{f.commentary}\n")
                 if f.impacted_args:
                     sections.append(

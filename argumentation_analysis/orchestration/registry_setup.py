@@ -760,6 +760,10 @@ def setup_registry(
         ),
         (
             "external_modal_solver_service",
+            # #4301 — asked for by the ``modal_solver`` phase, which follows
+            # the ``modal`` phase it routes into ``formal_extended`` (the
+            # workflow that chains every formal extension): the spectacular
+            # workflow no longer has that phase.
             ["external_modal_solving"],
             "Route modal formulas to SPASS with TweetyBridge fallback",
             _invoke_external_modal_solver,

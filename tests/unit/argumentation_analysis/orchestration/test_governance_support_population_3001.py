@@ -10,11 +10,11 @@ methods (tallied from ``winners_per_method``), ``n_methods_decided`` and
 different verdicts that both Acts rendered with the same sentence.
 
 Coordinator arbitration (R1079, issue comment 6079542976): the dead read
-goes, the population gets wired, and ``render_governance_lead`` hands the
-writer a QUALITATIVE robustness band for ``kind == "vote"`` only — never a
-raw counter, never a badge (#1914).
+goes, the population gets wired, and the vote's QUALITATIVE robustness
+band reaches the reader as appendix provenance — never a raw counter,
+never a badge (#1914). The vote has left the Act II/III prompts.
 
-Producer → state → both Acts on the REAL writer (the R1078 lesson: a
+Producer → state → appendix on the REAL writer (the R1078 lesson: a
 hand-built record certifies a shape the producer does not emit).
 
 Born red on ``c14c7f4ec``: main records no support population, renders a
@@ -27,6 +27,8 @@ Privacy: invented filler, opaque ids, no corpus sentence. No JVM, no LLM.
 
 from __future__ import annotations
 
+import html
+
 import pytest
 from rich.console import Console
 
@@ -34,8 +36,12 @@ from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration.state_writers import (
     _write_governance_to_state,
 )
+from argumentation_analysis.reporting.restitution.appendix import render_appendix
 from argumentation_analysis.reporting.restitution.cited_units import (
     qualitative_support_band,
+)
+from argumentation_analysis.reporting.restitution.state_adapter import (
+    state_to_appendix_mapping,
 )
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
@@ -155,6 +161,51 @@ def _gov_line(prompt: str) -> str:
     return text[start : text.find("\n", start)]
 
 
+def _appendix(state: UnifiedAnalysisState) -> str:
+    """The folded appendix for ``state`` through the production mapping.
+
+    The vote section is HTML-escaped by ``render_appendix`` (``&#x27;`` for
+    the apostrophe), so unescape before asserting on the French wording."""
+    return html.unescape(render_appendix(state_to_appendix_mapping(state)))
+
+
+def _vote_section(appendix: str) -> str:
+    """The ``### Vote de la délibération`` section only — the appendix also
+    carries a dimensional table, so negative assertions stay scoped here."""
+    start = appendix.find("### Vote de la délibération")
+    assert start != -1, "the appendix carries no vote section"
+    return appendix[start:]
+
+
+def _support_line(appendix: str, passage_text: str) -> str:
+    """The ``Soutien de « <passage> » : <band>.`` line for one option."""
+    marker = f"Soutien de « {passage_text} »"
+    lines = [line for line in _vote_section(appendix).splitlines() if marker in line]
+    assert len(lines) == 1, (passage_text, lines)
+    return lines[0]
+
+
+def _assert_vote_not_in_prompt(state: UnifiedAnalysisState, act: str) -> None:
+    """The vote leaves the Acts: no governance line, no band, no winner id
+    reaches either prompt — the support is appendix-only now. Scoped to the
+    vote's own markers: the Act III template says « unanimité » in its own
+    instructions, which is not the band."""
+    prompt = _PROMPTS[act](state)
+    for marker in (
+        "GOUVERNANCE",
+        "Vote de la délibération",
+        "Soutien de «",
+        "unanimité des scrutins",
+        "palier de repli",
+        "des 12 scrutins",
+        "12 méthodes ont décidé",
+        "arg_7",
+        "arg_9",
+        "arg_11",
+    ):
+        assert marker not in prompt, (act, marker)
+
+
 class TestTheWriterRecordsTheSupportPopulation:
     """Producer → record: the tally, the count of deciding methods, the tier."""
 
@@ -196,32 +247,38 @@ class TestTheWriterRecordsTheSupportPopulation:
 
 
 @pytest.mark.parametrize("act", ["act2", "act3"])
-class TestTheSupportBandReachesTheActs:
-    """Record → both Acts: a QUALITATIVE band carrying its COUNT (#1914, #3394)."""
+class TestTheSupportBandReachesTheAppendix:
+    """Record → appendix: a QUALITATIVE band carrying its COUNT (#1914, #3394).
+
+    The vote has left the Act II/III prompts: each option's support is
+    rendered via ``state_to_appendix_mapping`` + ``render_appendix`` only,
+    and the prompt for the parametrised act must carry no trace of it."""
 
     def test_a_unanimous_vote_reads_as_unanimous(self, act: str) -> None:
         state = _written_state(_unanimous_output())
-        line = _gov_line(_PROMPTS[act](state))
+        line = _support_line(_appendix(state), _UNIT_TEXTS["arg_7"])
         assert "unanimité des scrutins" in line
         assert "large majorité" not in line
         assert "de justesse" not in line
         assert "palier de repli" not in line
+        _assert_vote_not_in_prompt(state, act)
 
     def test_a_narrow_plurality_vote_reads_as_narrow(self, act: str) -> None:
         state = _written_state(_narrow_output())
-        line = _gov_line(_PROMPTS[act](state))
+        appendix = _appendix(state)
+        line = _support_line(appendix, _UNIT_TEXTS["arg_7"])
         assert "de justesse" in line
         assert "palier de repli" in line
-        assert "unanimité" not in line
-        assert "large majorité" not in line
+        assert "(6 des 12 scrutins" in line
         # R1080: the winner holds exactly half the methods (6/12) — a tie is
-        # not a majority, and the GOUVERNANCE line's BAND must not say one.
-        # #3394 cycle 2: « majorité » now legitimately names the majority
-        # METHOD among the counted support's names — the assertion pins the
-        # band's own words, never the whole line's vocabulary.
-        assert "majorité étroite" not in line
-        assert "large majorité" not in line
-        assert "à l'unanimité" not in line
+        # not a majority, and the appendix band must not say one. « majorité »
+        # names the majority METHOD in the methods list, never the band.
+        section = _vote_section(appendix)
+        assert "unanimité" not in section
+        assert "majorité étroite" not in section
+        assert "large majorité" not in section
+        assert "à l'unanimité" not in section
+        _assert_vote_not_in_prompt(state, act)
 
     def test_the_band_carries_its_count_with_its_word(self, act: str) -> None:
         """#1914 → #3394: the band keeps its qualitative word AND carries the
@@ -231,14 +288,12 @@ class TestTheSupportBandReachesTheActs:
         of 10 cycle-0 renders). The counted phrase rides the band: both sides
         of the fraction, or nothing."""
         state = _written_state(_unanimous_output())
-        line = _gov_line(_PROMPTS[act](state))
-        # #3394 cycle 2 — the counted phrase now continues with the counted
-        # methods' NAMES (« (12 des 12 méthodes : majorité, …) »); the two
-        # sides of the fraction stay the pin.
+        line = _support_line(_appendix(state), _UNIT_TEXTS["arg_7"])
         assert "unanimité des scrutins qui ont décidé (12 des 12 scrutins" in line
         state = _written_state(_narrow_output())
-        line = _gov_line(_PROMPTS[act](state))
-        assert "partie seulement des scrutins (6 des 12 scrutins" in line
+        line = _support_line(_appendix(state), _UNIT_TEXTS["arg_7"])
+        assert "(6 des 12 scrutins" in line
+        _assert_vote_not_in_prompt(state, act)
 
     def test_a_divergent_vote_carries_each_winners_band_next_to_its_text(
         self, act: str
@@ -246,19 +301,19 @@ class TestTheSupportBandReachesTheActs:
         """#2989 + #3001: in a divergence, each winner's support travels
         beside its text, not behind one aggregate number."""
         state = _written_state(_narrow_output())
-        line = _gov_line(_PROMPTS[act](state))
-        assert "Le vote DIVERGE" in line
-        # the winner text and its band share the divergence clause
-        assert "Première position synthétique" in line
-        # R1080: 6/12, 4/12 and 2/12 hold no majority — each winner's band is
-        # the honest no-majority one, and the pinned "majorité étroite" the
-        # pre-rework head rendered for all three is gone
-        assert "partie seulement des scrutins" in line
-        # #3394 cycle 2 — the band's words are what must be majority-free;
-        # « majorité » now legitimately names the majority METHOD in the
-        # counted support's names.
-        assert "majorité étroite" not in line
-        assert "large majorité" not in line
+        appendix = _appendix(state)
+        # each option's support line carries its own passage text + count
+        assert "(6 des 12 scrutins" in _support_line(appendix, _UNIT_TEXTS["arg_7"])
+        assert "(4 des 12 scrutins" in _support_line(appendix, _UNIT_TEXTS["arg_9"])
+        assert "(2 des 12 scrutins" in _support_line(appendix, _UNIT_TEXTS["arg_11"])
+        section = _vote_section(appendix)
+        assert "Méthodes pour le passage en tête" in section
+        assert "Autre préférence" in section
+        # R1080: 6/12, 4/12 and 2/12 hold no majority — each option's band
+        # is majority-free.
+        assert "majorité étroite" not in section
+        assert "large majorité" not in section
+        _assert_vote_not_in_prompt(state, act)
 
     def test_a_lead_winner_below_half_reads_as_no_majority(self, act: str) -> None:
         """R1080: a condorcet-tier winner chosen by fewer than half the
@@ -286,15 +341,24 @@ class TestTheSupportBandReachesTheActs:
             },
         }
         state = _written_state(output)
-        line = _gov_line(_PROMPTS[act](state))
-        assert "partie seulement des scrutins" in line
+        appendix = _appendix(state)
+        # each option's support line carries its passage text + no-majority band
+        assert "partie seulement des scrutins (5 des 12 scrutins" in _support_line(
+            appendix, _UNIT_TEXTS["arg_7"]
+        )
+        assert "partie seulement des scrutins (4 des 12 scrutins" in _support_line(
+            appendix, _UNIT_TEXTS["arg_9"]
+        )
+        assert "partie seulement des scrutins (3 des 12 scrutins" in _support_line(
+            appendix, _UNIT_TEXTS["arg_11"]
+        )
         # no divergent winner holds a majority either (5/4/3) — the BANDS
-        # are majority-free, by measurement not by scoping. #3394 cycle 2:
-        # the counted support now also names the methods (one of which is
-        # named « majorité ») — the pin is on the band's own words.
-        assert "majorité étroite" not in line
-        assert "large majorité" not in line
-        assert "à l'unanimité" not in line
+        # are majority-free.
+        section = _vote_section(appendix)
+        assert "majorité étroite" not in section
+        assert "large majorité" not in section
+        assert "à l'unanimité" not in section
+        _assert_vote_not_in_prompt(state, act)
 
 
 class TestTheBandMatchesTheDefinition:
