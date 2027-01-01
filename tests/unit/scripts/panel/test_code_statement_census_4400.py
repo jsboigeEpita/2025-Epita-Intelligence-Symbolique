@@ -221,6 +221,25 @@ def test_coverage_span_checks_printed_extent_against_recorded_positions():
     }
 
 
+def test_synthesis_population_compares_printed_denominator():
+    state = {
+        "identified_arguments": {"a": "text", "b": "text"},
+        "identified_fallacies": {"f": {}},
+        "analysis_coverage": {
+            "synthesis_args": {"k": 1, "N": 2, "unit_ids": ["a"]},
+            "synthesis_fallacies": {"k": 1, "N": 2, "unit_ids": ["f"]},
+        },
+    }
+    assert census.synthesis_population_screen(state) == {
+        "synthesis_args_said": 1,
+        "synthesis_args_matches": 1,
+        "synthesis_fallacies_said": 1,
+        "synthesis_fallacies_different": 1,
+    }
+    del state["identified_fallacies"]
+    assert census.synthesis_population_screen(state)["synthesis_fallacies_unknown"] == 1
+
+
 def test_per_argument_span_resolves_reconstructed_anchor(monkeypatch):
     from types import SimpleNamespace
 

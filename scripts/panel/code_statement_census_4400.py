@@ -1216,6 +1216,46 @@ def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def synthesis_population_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Compare printed synthesis denominators with current recorded populations."""
+    result: Counter[str] = Counter()
+    table = state.get("analysis_coverage")
+    if not isinstance(table, dict):
+        return result
+    lines = format_coverage_ledger(SimpleNamespace(**state))
+    line = next(
+        (s for s in lines if s.startswith("Unités examinées à chaque étape : ")), ""
+    )
+    entries = [
+        (phase, fig)
+        for phase, fig in sorted(table.items())
+        if phase != "anchor_census" and isinstance(fig, dict) and "k" in fig
+    ]
+    segments = line.partition(": ")[2].split(" ; ") if line else []
+    fields = {
+        "synthesis_args": "identified_arguments",
+        "synthesis_fallacies": "identified_fallacies",
+    }
+    for index, (phase, _) in enumerate(entries):
+        if phase not in fields:
+            continue
+        result[f"{phase}_said"] += 1
+        match = (
+            re.search(r" -?\d+ sur (\d+|\?)(?: |$)", segments[index])
+            if index < len(segments)
+            else None
+        )
+        population = state.get(fields[phase])
+        if match is None or match.group(1) == "?" or not isinstance(population, dict):
+            verdict = "unknown"
+        else:
+            verdict = (
+                "matches" if int(match.group(1)) == len(population) else "different"
+            )
+        result[f"{phase}_{verdict}"] += 1
+    return result
+
+
 def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Compare printed spans to current recorded positions, not historical execution."""
     result: Counter[str] = Counter()
@@ -2068,6 +2108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         totals.update(
             {f"coverage_ids_{k}": v for k, v in coverage_count_screen(state).items()}
         )
+        totals.update(synthesis_population_screen(state))
         totals.update({f"anchor_{k}": v for k, v in anchor_count_screen(state).items()})
         totals.update(
             {f"coverage_span_{k}": v for k, v in coverage_span_screen(state).items()}
@@ -2191,6 +2232,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['coverage_ids_true']} false={totals['coverage_ids_false']} "
         f"unknown={totals['coverage_ids_unknown']}"
     )
+    for phase in ("synthesis_args", "synthesis_fallacies"):
+        print(
+            f"coverage.population.{phase} said={totals[f'{phase}_said']} "
+            f"matches={totals[f'{phase}_matches']} "
+            f"different={totals[f'{phase}_different']} "
+            f"unknown={totals[f'{phase}_unknown']}"
+        )
     for phase in (*COVERAGE_PHASES, "other"):
         prefix = f"coverage_ids_phase_{phase}"
         print(
