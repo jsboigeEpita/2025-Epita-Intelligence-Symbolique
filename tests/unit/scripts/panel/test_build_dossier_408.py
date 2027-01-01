@@ -2134,19 +2134,30 @@ class TestTheProducerIsKeyless:
 _CHILD_HEAD = "import json, os, sys\n"
 
 
-def _key_on_this_seat() -> bool:
-    """Whether this seat holds the key of the corpus — the name is tested,
-    the value is never shown."""
+def _setting_on_this_seat(name: str) -> bool:
+    """Check availability using the child's precedence, without showing values."""
     from dotenv import dotenv_values
 
     env_file = REPO_ROOT / ".env"
-    return bool(
-        os.environ.get("TEXT_CONFIG_PASSPHRASE")
-        or (
-            env_file.is_file()
-            and dotenv_values(str(env_file)).get("TEXT_CONFIG_PASSPHRASE")
-        )
+    values = dotenv_values(str(env_file)) if env_file.is_file() else {}
+    value = os.environ.get(name) or values.get(name)
+    return bool(value and (name != "OPAQUE_ID_SALT" or value.strip()))
+
+
+def test_seat_setting_check_matches_child_precedence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(globals(), "REPO_ROOT", tmp_path)
+    monkeypatch.delenv("OPAQUE_ID_SALT", raising=False)
+    assert not _setting_on_this_seat("OPAQUE_ID_SALT")
+    (tmp_path / ".env").write_text(
+        "OPAQUE_ID_SALT=invented-file-value\n", encoding="utf-8"
     )
+    assert _setting_on_this_seat("OPAQUE_ID_SALT")
+    monkeypatch.setenv("OPAQUE_ID_SALT", "   ")
+    assert not _setting_on_this_seat("OPAQUE_ID_SALT")
+    monkeypatch.setenv("OPAQUE_ID_SALT", "invented-process-value")
+    assert _setting_on_this_seat("OPAQUE_ID_SALT")
 
 
 def _panel_of_this_seat() -> List[str]:
@@ -2444,8 +2455,12 @@ class TestTheNamesOfTheDocuments:
         is never written in this file — it would be one identifier of the
         corpus in a tracked file (#2168): it is checked, not quoted."""
         docs = _panel_of_this_seat()
-        if not docs or not _key_on_this_seat():
-            pytest.skip("this seat holds no panel file or no key of the corpus")
+        if not docs:
+            pytest.skip("this seat holds no panel file")
+        if not _setting_on_this_seat("TEXT_CONFIG_PASSPHRASE"):
+            pytest.skip("this seat holds no corpus passphrase")
+        if not _setting_on_this_seat("OPAQUE_ID_SALT"):
+            pytest.skip("OPAQUE_ID_SALT is not configured on this seat")
 
         names, why = REAL_READ_NAMES(docs[:1])
 

@@ -122,13 +122,13 @@ BUILD_RECORD = "BUILD.json"
 #: name and no path in it.
 NO_KEY = "la clé du corpus n’est pas sur ce siège"
 KEY_REFUSED = "le corpus de ce siège n’a pas été décrypté avec la clé lue"
-NO_OPAQUE_SALT = "le sel des identifiants du panel n’est pas configuré sur ce siège"
+NO_OPAQUE_SALT = "les noms n’ont pas pu être lus (réglage absent : OPAQUE_ID_SALT)"
 #: The line the child that reads the names ends its output with, and what
 #: makes it stop.
 NAMES_PREFIX = "NAMES "
 NAMES_BUDGET = 300.0
 #: The child's own exit codes: ``3`` the key is not there, ``4`` the corpus
-#: refused it.
+#: refused it, ``5`` the opaque-ID salt is missing.
 NAMES_NO_KEY, NAMES_REFUSED, NAMES_NO_SALT = 3, 4, 5
 
 
@@ -1252,9 +1252,7 @@ def _names_command(docs: Sequence[str]) -> List[str]:
 
 
 def _child_env() -> Dict[str, str]:
-    """The environment the child starts with: the boot variables, the path of
-    the checkout, and the passphrase only when the seat's own environment
-    already holds it."""
+    """Pass boot variables, the checkout path and only the two required settings."""
     env = {name: os.environ[name] for name in _BOOT_ENV_KEYS if os.environ.get(name)}
     for name in ("TEXT_CONFIG_PASSPHRASE", "OPAQUE_ID_SALT"):
         if os.environ.get(name):
