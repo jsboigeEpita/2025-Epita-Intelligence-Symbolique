@@ -801,8 +801,6 @@ def _format_strategic_block(
             )
             if quote_names_player or is_speaker:
                 label += f" — le texte dit : « {quote} »"
-            else:
-                label += " — position non vérifiée pour ce joueur"
         elif player.get("anchor") == ANCHOR_UNANCHORED:
             # #3556 (c12) — quote_occurs_in failed on the offered string:
             # the measured fact is "this citation was not found verbatim",

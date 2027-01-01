@@ -19,12 +19,13 @@ def _read(name, quote):
 
 def test_unlocated_opponent_does_not_receive_others_words():
     quote = "Le tribunal a rejeté cette demande."
-    block = _format_strategic_block(
-        _read("Camille Martin", quote), speaker=SpeakerRecord(value="Alex Moreau")
-    )
-    assert "Camille Martin (opponent)" in block
+    read = _read("Camille Martin", quote)
+    read["players"][0]["stance"] = "demande une révision"
+    block = _format_strategic_block(read, speaker=SpeakerRecord(value="Alex Moreau"))
+    assert "Camille Martin (opponent, demande une révision)" in block
     assert quote not in block
-    assert "position non vérifiée" in block
+    assert "position non vérifiée" not in block
+    assert "pour ce joueur" not in block
 
 
 def test_document_speaker_and_named_player_keep_their_quotes():
