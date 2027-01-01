@@ -624,6 +624,7 @@ def arbitration_note(
     seen_pairs: Set[FrozenSet[str]] = set()
     contests: Dict[Tuple[str, str, str], Dict[str, List[str]]] = {}
     omitted = 0
+    missing_unit = 0
     identical = 0
     for a, b in attacks:
         pair = frozenset((a, b))
@@ -631,13 +632,13 @@ def arbitration_note(
             continue
         seen_pairs.add(pair)
         unit_a, unit_b = _unit(a), _unit(b)
-        unit = unit_a or unit_b
+        if not unit_a or not unit_b or unit_a != unit_b:
+            missing_unit += 1
+            continue
+        unit = unit_a
         names = (_fault(a), _fault(b))
-        if (
-            (unit_a and unit_b and unit_a != unit_b)
-            or (appendix and (not unit_a or not unit_b))
-            or not all(names)
-            or any(cid not in surviving and cid not in eliminated for cid in (a, b))
+        if not all(names) or any(
+            cid not in surviving and cid not in eliminated for cid in (a, b)
         ):
             omitted += 1
             continue
@@ -797,6 +798,8 @@ def arbitration_note(
     if omitted:
         reason = "sans provenance complète" if appendix else "sans noms résolus"
         overflow_parts.append(f"{omitted} concours {reason}")
+    if missing_unit:
+        overflow_parts.append(f"{missing_unit} concours sans unité commune établie")
     overflow_line = (
         f"  • {' et '.join(overflow_parts)}, non détaillés ici."
         if overflow_parts
