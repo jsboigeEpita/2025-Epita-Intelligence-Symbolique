@@ -204,6 +204,18 @@ likewise do not automatically constitute defects. Read each item against the
 [full judging grid](../guides/GRILLE_JUGE_2841.md); this inventory cannot yet
 classify every c29 or c30 item.
 
+## Decision checkpoint: 4 January
+
+The second judge's c30 reading is the scheduled evidence for the panel verdict
+and #3511's same-floor comparison; its outcome is not available here. For the
+other undecided rows, that date is a checkpoint, not a promise that missing
+experiments will have run: #4037 needs its stated recurrence or independent
+consistency check; #3741 needs the scope and attribution bars and the separate
+evasion resume event; #3572 needs either further title cases or two readers'
+agreement on the general check. If those events have not occurred, their
+classification remains undecided with that reason; it must not be recast as
+out of reach merely to complete the table.
+
 ## Remaining work before use
 
 - Cross-check all relevant open issues and the judging-grid classes; this table
