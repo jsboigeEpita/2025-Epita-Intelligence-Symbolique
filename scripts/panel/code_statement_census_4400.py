@@ -1242,6 +1242,11 @@ def coverage_population_screen(state: Mapping[str, Any]) -> Counter[str]:
         "governance": "identified_arguments",
         "governance_vote": "identified_arguments",
         "nl_to_logic": "identified_arguments",
+        "quality": "identified_arguments",
+        "stakes": "identified_arguments",
+        "propositional_logic": "identified_arguments",
+        "fol_reasoning": "identified_arguments",
+        "af_family_frame": "identified_arguments",
     }
     for index, (phase, _) in enumerate(entries):
         if phase not in fields:
@@ -2257,6 +2262,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "governance",
         "governance_vote",
         "nl_to_logic",
+        "quality",
+        "stakes",
+        "propositional_logic",
+        "fol_reasoning",
+        "af_family_frame",
     ):
         print(
             f"coverage.population.{phase} said={totals[f'{phase}_said']} "
