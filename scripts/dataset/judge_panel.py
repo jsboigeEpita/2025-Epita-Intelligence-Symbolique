@@ -117,6 +117,7 @@ from argumentation_analysis.reporting.restitution.quote_fidelity import (  # noq
     normalised_quote_in,
 )
 
+from scripts.dataset import act_health  # noqa: E402
 from scripts.dataset import judge_failover  # noqa: E402
 from scripts.dataset.render_campaign_reading_folder import (  # noqa: E402
     SIGNATURES_DIR as _FICHE_SIGNATURES_DIR,
@@ -197,8 +198,10 @@ SEVERITY_MODERATE = "moderate"
 
 # #3458 — the pipeline arm's health, read from each document's state dump.
 # The three act keys the rule reads; all three live at the state's root, the
-# same level the fiche renderer reads them at.
-ACT_KEYS: Tuple[str, ...] = ("act1_framing", "act2_narrative", "act3_conclusion")
+# same level the fiche renderer reads them at. #4367 — they live in
+# ``scripts.dataset.act_health``, which the batch and the runner import too;
+# the name stays bound here for this module's readers.
+ACT_KEYS = act_health.ACT_KEYS
 # Refuse the pass when this many documents carry a degraded pipeline arm.
 # Calibration on the panel runs: c2 = 1 degraded document passes (judged,
 # flagged), c3 = 9 refuses — the boundary is 2 of 10, a named constant so
@@ -690,9 +693,18 @@ def arm_health(
     judge was about to be paid to grade a render of an empty analysis. An
     empty act AND a recorded error is degraded: the error is the only trace
     an act that never ran can leave. ``recorded_errors`` names the count.
+
+    #4367 — the empty-act clause above is ``scripts.dataset.act_health``'s
+    rule, imported rather than repeated: the batch writes the document's
+    outcome from it and the panel's runner decides "finished" by it, so a
+    state cannot be finished for one reader and degraded for this one. The
+    cut and the death record stay this function's own.
     """
     st = state.get("state") or state
-    empty_acts = [key for key in ACT_KEYS if not str(st.get(key) or "").strip()]
+    # #4367 — one rule, three readers: both calls unwrap ``state`` the way
+    # the line above does.
+    finding = act_health.empty_act_finding(state)
+    empty_acts = act_health.empty_act_keys(state)
     reported = bool(st.get("restitution_acts_degraded"))
     # #3658 item 46a — a length-stopped act is a CUT arm: the cap ended the
     # text, so the judge would grade a truncation as a healthy read. The
@@ -729,7 +741,9 @@ def arm_health(
     ]
     return {
         "pipeline_degraded": (
-            (bool(empty_acts) and (reported or bool(recorded_errors)))
+            # #4367 — the finding IS the conjunctive rule (an empty act and
+            # a recorded trace); a state with no finding is not degraded.
+            (finding is not None)
             or bool(cut_acts)
             or upstream_failed
         ),

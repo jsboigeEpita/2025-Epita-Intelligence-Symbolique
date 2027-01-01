@@ -145,18 +145,22 @@ class TestSummarizeBatch:
             "failed": 1,
             "partial_timeout": 1,
             "partial_error": 1,
+            # #4367 — an analysis that ended with an empty act: its own
+            # status, counted with the failures and named apart.
+            "degraded_empty_act": 1,
             "unknown": 1,
         }
         summary = runner.summarize_batch(counts, 7, 3)
         assert summary["argumentative"] == 1
         assert summary["non_argumentative"] == 2
-        assert summary["failed"] == 4
+        assert summary["failed"] == 5
         assert summary["skipped_too_long"] == 7
         assert summary["source_without_extract"] == 3
         assert summary["failed_detail"] == {
             "failed": 1,
             "partial_timeout": 1,
             "partial_error": 1,
+            "degraded_empty_act": 1,
             "unknown": 1,
         }
 
@@ -173,6 +177,7 @@ class TestSummarizeBatch:
                 "failed": 0,
                 "partial_timeout": 0,
                 "partial_error": 0,
+                "degraded_empty_act": 0,
                 "unknown": 0,
             },
         }
