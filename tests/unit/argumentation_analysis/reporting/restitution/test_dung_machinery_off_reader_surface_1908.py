@@ -180,10 +180,14 @@ class TestDungAppendixReconstructs:
         state = _state()
         as_dict = {
             "dung_frameworks": state.dung_frameworks,
+            "identified_arguments": state.identified_arguments,
         }
         html = render_appendix(as_dict)
         assert "Annexe Dung[preferred]" in html
-        assert "arg_1 → arg_3" in html  # decisive edge present
+        assert (
+            "« L'orateur écarte l'opposant par une attaque personnelle. » → « Un procès d'intention sur les motifs de l'opposant. »"
+            in html
+        )
         assert "verification_" in html  # protocol / writer provenance
 
     def test_default_mode_withholds_raw_texts(self):

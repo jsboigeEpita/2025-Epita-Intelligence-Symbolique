@@ -679,7 +679,52 @@ def _dung_machinery_section(
         f"{backend_provenance()}.",
         "",
     ]
+    # Group only when the answer AND the graph and its provenance agree. A
+    # shared answer on different graphs must not silently erase either graph.
+    groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
     for fw in natives:
+        sem = native_semantics_label(fw) or "dung"
+        unavailable = sem.strip().lower() == UNAVAILABLE_STATUS
+        decoded = None if unavailable else decode_accepted_members(fw.get("extensions"))
+        key = (
+            unavailable,
+            None if decoded is None else tuple(sorted(str(x) for x in decoded)),
+            json.dumps(fw.get("arguments"), sort_keys=True, default=str),
+            json.dumps(fw.get("attacks"), sort_keys=True, default=str),
+            json.dumps(fw.get("population_total"), sort_keys=True, default=str),
+            json.dumps(fw.get("dropped_unresolved"), sort_keys=True, default=str),
+        )
+        groups.setdefault(key, []).append(fw)
+
+    arguments = state.get("identified_arguments") or {}
+    arguments = arguments if isinstance(arguments, dict) else {}
+    recorded_ids: Dict[str, int] = {}
+    for fw in natives:
+        for item in fw.get("arguments") or []:
+            recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+        for edge in fw.get("attacks") or []:
+            if isinstance(edge, (list, tuple)):
+                for item in edge[:2]:
+                    recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+        for item in decode_accepted_members(fw.get("extensions")) or []:
+            recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+
+    def argument_words(identifier: Any) -> str:
+        from .cited_units import truncate_at_boundary
+
+        raw = arguments.get(str(identifier))
+        text = raw.get("text") if isinstance(raw, dict) else raw
+        if isinstance(text, str) and text.strip():
+            return f"« {truncate_at_boundary(' '.join(text.split()), 120)} »"
+        number = recorded_ids.get(str(identifier))
+        return (
+            f"passage {number} (texte non retrouvé)"
+            if number
+            else "passage non retrouvé"
+        )
+
+    for group in groups.values():
+        fw = group[0]
         sem = native_semantics_label(fw) or "dung"
         # #3050 (R1093): the compare-mode degraded entry files the STATUS in
         # the semantics slot; appendix_ref folds it to "" (nothing was
@@ -694,10 +739,16 @@ def _dung_machinery_section(
         accepted = (
             None if unavailable else decode_accepted_members(fw.get("extensions"))
         )
-        ref = appendix_ref(sem)
+        refs = list(
+            dict.fromkeys(
+                ref
+                for member in group
+                if (ref := appendix_ref(native_semantics_label(member) or "dung"))
+            )
+        )
         lines.append(
-            f"#### {ref}"
-            if ref
+            f"#### {', '.join(refs)}"
+            if refs
             else "#### Cadre de Dung non évalué (aucune sémantique calculée)"
         )
         lines.append("")
@@ -726,8 +777,15 @@ def _dung_machinery_section(
                 f"- noms d'arguments non résolus, écartés du graphe : {dropped}"
             )
         if accepted:
-            members = ", ".join(sorted(str(m) for m in accepted))
-            lines.append(f"- extension acceptée : {members}")
+            if set(map(str, fw_args)) == set(map(str, accepted)):
+                lines.append(f"- les {len(accepted)} arguments du graphe sont acceptés")
+                if not fw_attacks:
+                    lines.append(
+                        "- Rien n'attaque quoi que ce soit ici : rien n'est rejeté."
+                    )
+            else:
+                members = ", ".join(argument_words(m) for m in sorted(accepted))
+                lines.append(f"- arguments acceptés : {members}")
         elif unavailable:
             # The honest status line (same reader language as Act II) — not
             # the #1912 « non décodable » line, which would claim a form was
@@ -757,7 +815,10 @@ def _dung_machinery_section(
             canonical = []
             raw = []
         if canonical:
-            lines.append(f"- absents de l'extension : {', '.join(sorted(canonical))}")
+            lines.append(
+                "- absents de l'extension : "
+                + ", ".join(argument_words(item) for item in sorted(canonical))
+            )
         if raw:
             if include_full:
                 for entry in raw:
@@ -772,7 +833,7 @@ def _dung_machinery_section(
             # with the separator (« .; » measured 165× on a real render) —
             # each edge drops its final period, the list carries one at the end.
             edges = "; ".join(
-                f"{p[0]} → {p[1]}".rstrip(".")
+                f"{argument_words(p[0])} → {argument_words(p[1])}".rstrip(".")
                 for p in fw_attacks
                 if isinstance(p, (list, tuple)) and len(p) >= 2
             )

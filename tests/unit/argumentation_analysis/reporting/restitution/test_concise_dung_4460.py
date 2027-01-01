@@ -1,0 +1,58 @@
+"""Distinct Dung answers share a section without losing citable references."""
+
+from argumentation_analysis.reporting.restitution.appendix import (
+    _dung_machinery_section,
+)
+from argumentation_analysis.reporting.restitution.dung_reader import (
+    citable_appendix_refs,
+)
+
+
+def framework(label, accepted, attacks=None):
+    return {
+        "name": "verification_" + label,
+        "arguments": ["arg_1", "arg_2"],
+        "attacks": attacks or [],
+        "extensions": {"extensions": [accepted]},
+    }
+
+
+def test_equal_answers_group_and_keep_all_citable_labels():
+    state = {
+        "identified_arguments": {
+            "arg_1": {"text": "First invented argument"},
+            "arg_2": {"text": "Second invented argument"},
+        },
+        "dung_frameworks": {
+            "one": framework("grounded", ["arg_1", "arg_2"]),
+            "two": framework("preferred", ["arg_1", "arg_2"]),
+            "three": framework("stable", ["arg_1"], [["arg_1", "arg_2"]]),
+        },
+    }
+    text = "\n".join(_dung_machinery_section(state, include_full=False))
+    assert text.count("#### ") == 2
+    for ref in citable_appendix_refs(state):
+        assert ref in text
+    assert "arg_1" not in text and "arg_2" not in text
+    assert "2 arguments du graphe sont acceptés" in text
+    assert "Rien n'attaque" in text
+    assert "First invented argument" in text and "Second invented argument" in text
+
+
+def test_different_graphs_are_not_merged_just_for_an_equal_answer():
+    state = {
+        "dung_frameworks": {
+            "one": framework("grounded", ["arg_1"]),
+            "two": framework("stable", ["arg_1"], [["arg_1", "arg_2"]]),
+        }
+    }
+    assert (
+        len(
+            [
+                line
+                for line in _dung_machinery_section(state, include_full=False)
+                if line.startswith("#### ")
+            ]
+        )
+        == 2
+    )
