@@ -56,6 +56,29 @@ def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch)
     assert unresolved.count("définition indisponible") == 4
 
 
+def test_contest_without_two_matching_units_is_not_claimed_as_same_passage():
+    state = {
+        "identified_arguments": {"a": {"text": "Invented passage"}},
+        "dung_frameworks": {
+            "f": {
+                "name": "dung_arbitration",
+                "attacks": [["x", "y"]],
+                "extensions": {
+                    "enabled": True,
+                    "candidates_provenance": [
+                        {"id": "x", "target_argument": "a", "fallacy_type": "one"},
+                        {"id": "y", "fallacy_type": "two"},
+                    ],
+                    "surviving_ids": ["x", "y"],
+                },
+            }
+        },
+    }
+    rendered = render_appendix(state)
+    assert "se contestent sur la même unité" not in rendered
+    assert "1 concours" in rendered
+
+
 def test_vote_annex_uses_recorded_population_and_divergent_methods():
     state = {
         "identified_arguments": {

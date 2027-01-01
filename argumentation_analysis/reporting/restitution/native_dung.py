@@ -614,6 +614,7 @@ def arbitration_note(
         names = (_fault(a), _fault(b))
         if (
             (unit_a and unit_b and unit_a != unit_b)
+            or (appendix and (not unit_a or not unit_b))
             or not all(names)
             or any(cid not in surviving and cid not in eliminated for cid in (a, b))
         ):
@@ -763,7 +764,8 @@ def arbitration_note(
         noun = "unité" if overflow == 1 else "unités"
         overflow_parts.append(f"{overflow} {noun} au-delà de la limite")
     if omitted:
-        overflow_parts.append(f"{omitted} concours sans noms résolus")
+        reason = "sans provenance complète" if appendix else "sans noms résolus"
+        overflow_parts.append(f"{omitted} concours {reason}")
     overflow_line = (
         f"  • {' et '.join(overflow_parts)}, non détaillés ici."
         if overflow_parts
