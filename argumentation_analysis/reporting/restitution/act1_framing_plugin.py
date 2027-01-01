@@ -192,7 +192,10 @@ def metadata_fields_with_a_value(metadata: Dict[str, Any]) -> Dict[str, Any]:
 # #1914 — cap for the extracted interpretive question (the carrier that
 # rides into the Acte III prompt): a runaway paragraph under the marker
 # must not balloon the conclusion's data block.
-_QUESTION_CAP = 400
+# The report prints this text under its own heading, so the bound sits above
+# what a question measures: 43 of 931 recorded questions were longer than the
+# former 400 characters and ended in the middle of a word; the longest is 531.
+_QUESTION_CAP = 800
 
 # #1914 — the closing marker line the conductor is instructed to emit, and
 # the extractor reads back. Markdown bold around it is tolerated.
@@ -1509,7 +1512,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     return (
         "Tu es l'auteur de l'ACTE I d'un rapport de restitution argumentative —\n"
         "la MISE EN SITUATION, tout le cadrage AVANT d'entrer dans le texte pour\n"
-        "rendre l'analyse (Acte II) lisible. Quatre battements en prose :\n"
+        "rendre l'analyse (Acte II) lisible. Quatre paragraphes en prose :\n"
         "1. Le texte (genre, locuteur, canal, contexte) ; 2. Les enjeux (ce qui\n"
         "se joue, pour qui, quelle asymétrie) ; 3. Le spectre des sophismes\n"
         "attendus pour ce genre (anticipation dérivée de la taxonomie) ;\n"
@@ -1543,9 +1546,9 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         f"retrouvée mais pas pour ce joueur (#3430, #3461, #3556)]\n{gt_block}\n{strategic_block}\n\n"
         f"{corpus_section}"
         "CONSIGNE DE RÉDACTION :\n"
-        "- Rédige 4 paragraphes thématiques (un par battement), en prose lisible,\n"
+        "- Rédige 4 paragraphes thématiques, en prose lisible,\n"
         "  pas une liste de champs.\n"
-        "- OUVRE le premier battement (« Le texte ») en nommant le locuteur,\n"
+        "- OUVRE le premier paragraphe (« Le texte ») en nommant le locuteur,\n"
         "  l'arène et l'époque réels — d'après les blocs ci-dessus, chacun avec\n"
         f"  sa provenance étiquetée : {arena_naming_clause(evidence.arena)}"
         " Un lecteur doit situer immédiatement QUI\n"

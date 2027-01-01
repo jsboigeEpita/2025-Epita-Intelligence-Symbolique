@@ -154,7 +154,7 @@ def test_a_bound_finding_reaches_its_movements_line():
     assert "[ARGUMENTS QU'AUCUNE LENTILLE" in prompt
     assert UNANCHORED in prompt
     # And the consigne carries the binding rule.
-    assert "battement de clôture" in prompt
+    assert "paragraphe de clôture" in prompt
 
 
 def test_a_finding_no_argument_carries_stays_in_the_block_only():
@@ -168,7 +168,7 @@ def test_a_finding_no_argument_carries_stays_in_the_block_only():
     # label — only the channel line carries the colon and the passage).
     assert "Examen de couverture :" not in prompt
     assert UNANCHORED in prompt
-    assert "battement de clôture" in prompt
+    assert "paragraphe de clôture" in prompt
 
 
 # --- witness (b): an empty review leaves the prompt byte-identical ----------
@@ -184,7 +184,7 @@ def test_an_empty_review_leaves_the_prompt_byte_identical():
 
     assert prompt_empty == prompt_bare
     assert "Examen de couverture" not in prompt_empty
-    assert "battement de clôture" not in prompt_empty
+    assert "paragraphe de clôture" not in prompt_empty
 
 
 # --- witness (c): the coverage walk's finding IS the movement ---------------

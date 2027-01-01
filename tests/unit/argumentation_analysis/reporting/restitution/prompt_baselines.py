@@ -260,8 +260,59 @@ NO_WEAKNESS_4125 = Reworded(
 )
 
 
+def restore_4309_wording(prompt: str, act: str) -> str:
+    """Restore the changed fragments for historical fingerprint fixtures."""
+    fragments = {
+        "act1": [
+            ("Quatre paragraphes en prose", "Quatre battements en prose"),
+            (
+                "4 paragraphes thématiques,",
+                "4 paragraphes thématiques (un par battement),",
+            ),
+            ("premier paragraphe (« Le texte »)", "premier battement (« Le texte »)"),
+        ],
+        "act2": [
+            ("sur le paragraphe qui mobilise", "sur le battement qui mobilise"),
+            ("dans le paragraphe du mouvement", "dans le battement du mouvement"),
+            ("UN SEUL paragraphe de clôture", "UN SEUL battement de clôture"),
+            ("PREUVE d'un paragraphe", "PREUVE d'un battement"),
+            ("appuie le paragraphe. Le MOT", "appuie le battement. Le MOT"),
+            ("appuyer un paragraphe, jamais", "appuyer un battement, jamais"),
+            ("CONFIANCE d'un paragraphe", "CONFIANCE d'un battement"),
+            ("tisse :", "tisse en UN battement :"),
+            ("a droit à un paragraphe", "a droit à un battement"),
+        ],
+        "act3": [
+            (
+                "remplir un paragraphe (anti-pendule",
+                "remplir un battement (anti-pendule",
+            ),
+            (
+                "Si un paragraphe\nmanque de matière",
+                "Si un battement\nmanque de matière",
+            ),
+            ("sur le paragraphe qui mobilise", "sur le battement qui mobilise"),
+            ("sur le paragraphe concerné", "sur le battement concerné"),
+            ("deuxième paragraphe", "deuxième battement"),
+            ("DEUXIÈME paragraphe", "DEUXIÈME battement"),
+            ("troisième paragraphe", "troisième battement"),
+            ("Trois paragraphes en prose", "Trois battements en prose"),
+            (
+                "3 paragraphes thématiques,",
+                "3 paragraphes thématiques (un par battement),",
+            ),
+        ],
+    }
+    pairs = fragments[act]
+    assert any(now in prompt for now, _ in pairs), "#4309: no changed fragment"
+    for now, former in pairs:
+        prompt = prompt.replace(now, former)
+    return prompt
+
+
 def restore_former_wording(prompt: str, act: str, *extra: Reworded) -> str:
     """The prompt as it read before every declared change of wording."""
+    prompt = restore_4309_wording(prompt, act)
     for change in (*extra, *REWORDED):
         if act not in change.acts:
             continue

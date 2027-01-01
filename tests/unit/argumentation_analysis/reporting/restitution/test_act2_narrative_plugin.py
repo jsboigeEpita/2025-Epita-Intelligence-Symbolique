@@ -1012,6 +1012,7 @@ class TestTweetyInconsistanceGapRegression:
         must be absent from the prompt — it was the root cause of the finding."""
         ev = build_act2_evidence(self._fol_consistent_state())
         prompt = build_act2_prompt(ev)
+        assert "battement" not in prompt.lower()
         assert "confirme l'inconsistance de cette inférence" not in prompt, (
             "The priming template 'confirme l'inconsistance de cette inférence' "
             "must not appear in the prompt when FOL shows only consistent results "

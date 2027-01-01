@@ -54,8 +54,10 @@ async def test_phase_writer_and_note_preserve_disambiguating_path(monkeypatch):
     _write_dung_arbitration_to_state(output, state, {})
     state.dung_frameworks = {"f": captured}
     note = arbitration_note(state)
-    assert "ad_hominem (right definition)" in note
-    assert "appeal_to_authority (other definition)" in note
+    assert "right definition (ad_hominem)" in note
+    assert "other definition (appeal_to_authority)" in note
+    assert "Consigne :" not in note
+    assert "battement" not in note
 
 
 def test_historical_path_requires_unique_name_and_unit(monkeypatch):
@@ -89,6 +91,6 @@ def test_historical_path_requires_unique_name_and_unit(monkeypatch):
             }
         },
     )
-    assert "ambiguous (right definition)" in arbitration_note(state)
+    assert "right definition (ambiguous)" in arbitration_note(state)
     state.identified_fallacies["duplicate"] = deepcopy(state.identified_fallacies["f"])
-    assert "ambiguous (right definition)" not in arbitration_note(state)
+    assert "right definition (ambiguous)" not in arbitration_note(state)
