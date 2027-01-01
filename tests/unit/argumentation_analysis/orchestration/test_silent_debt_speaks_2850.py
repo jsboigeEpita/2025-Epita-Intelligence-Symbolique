@@ -307,10 +307,10 @@ class TestAspicDefeasibleRulesReadTheSelection:
 
 
 class TestDebateMaterialReadsTheSelection:
-    """Shape (a): the ARGUMENTS block lists the recorded stratified
-    selection, and the material's headers name every sub-population cap."""
+    """Shape (a): the debate is offered the recorded stratified selection, and
+    the trace names the population and what was written for it."""
 
-    def test_material_headers_and_record_name_the_population(self):
+    def test_material_and_record_name_the_population(self):
         from argumentation_analysis.orchestration.invoke_callables import (
             _invoke_debate_analysis,
         )
@@ -321,10 +321,10 @@ class TestDebateMaterialReadsTheSelection:
         expected_ids = [u.unit_id for u in selection.selected]
         ctx = _context(state)
         ctx["phase_hierarchical_fallacy_output"] = {
-            "fallacies": [{"type": f"fallacy_{i}"} for i in range(12)]
-        }
-        ctx["phase_quality_output"] = {
-            "per_argument_scores": {f"arg_{i}": {"note_finale": 7.0} for i in range(9)}
+            "fallacies": [
+                {"type": "x", "target_argument": uid, "explanation": "Rien ne suit."}
+                for uid in (expected_ids[0], "arg_hors_selection")
+            ]
         }
         captured = {}
 
@@ -342,13 +342,10 @@ class TestDebateMaterialReadsTheSelection:
             )
 
         user_prompt = str(captured["messages"][-1]["content"])
-        # The ARGUMENTS block is the selection, never the window's head.
+        # The material is the selection, never the window's head.
         for text in expected_texts:
             assert text in user_prompt
         assert not any(w in user_prompt for w in _WINDOW)
-        assert "(6 de 12 unités de la population, sélection stratifiée)" in user_prompt
-        assert "FALLACIES detected (5 de 12)" in user_prompt
-        assert "QUALITY SCORES (6 de 9 arguments scorés)" in user_prompt
         record = state.analysis_coverage["debate"]
         assert record["k"] == 6
         assert record["N"] == 12
@@ -357,5 +354,5 @@ class TestDebateMaterialReadsTheSelection:
         assert debate_trace, "debate trace entry missing"
         summary = debate_trace[-1]["summary"]
         assert "6 de 12 unités débattues" in summary
-        assert "5 de 12 sophismes" in summary
-        assert "6 de 9 scores de qualité" in summary
+        # #4431: what is counted is what was written for the debated units.
+        assert "0 objection(s) et 1 détection(s) écrites pour elles" in summary

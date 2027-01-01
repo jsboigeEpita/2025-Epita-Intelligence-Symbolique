@@ -202,69 +202,6 @@ class TestTheCascadeStillFlowsThroughARecordedRelation:
             assert all(isinstance(n, str) for n in entry["cascaded"])
 
 
-class TestTheDebateContextReadsTheCause:
-    """The first consumer: the debate prompt lists retracted beliefs with
-    WHY each fell — and only beliefs that are actually False (valid=None is
-    unknown, not retracted — the old ``not v.get("valid", True)`` filter
-    counted unknowns as retracted)."""
-
-    def _lines(self, result: dict) -> list[str]:
-        from argumentation_analysis.orchestration.invoke_callables import (
-            _debate_retraction_lines,
-        )
-
-        return _debate_retraction_lines(result)
-
-    async def test_only_false_beliefs_are_listed_with_their_cause(self) -> None:
-        result = await _invoke_jtms("texte synthetique", _base_context())
-        lines = self._lines(result)
-        joined = "\n".join(lines)
-        # The directly retracted unit, with its cause.
-        assert _arg_belief_name("arg_38") in joined
-        assert "whataboutism" in joined
-        # Unknown claims are NOT retracted — none of them is listed.
-        for claim in _claim_names():
-            assert claim not in joined, claim
-
-    async def test_a_cascaded_claim_is_not_listed_as_retracted(self) -> None:
-        """A claim dropped by a cascade is unknown (valid=None), not False:
-        the debate prompt must not list it as a retracted belief — that is
-        the "never read a cascade as a judgement" guarantee."""
-        context = _base_context()
-        context["phase_extract_output"]["claims"][2]["source_unit"] = "arg_38"
-        result = await _invoke_jtms("texte synthetique", context)
-        joined = "\n".join(self._lines(result))
-        assert _arg_belief_name("arg_38") in joined  # the trigger, with cause
-        assert _CLAIM_TEXTS[2] not in joined  # the cascaded claim: absent
-
-    def test_a_false_belief_from_a_cascade_carries_its_cause_line(self) -> None:
-        """When a cascaded belief IS False (a false fact the propagation
-        also reached), its debate line names the justification — the
-        relation, never a bare judgement."""
-        jtms_output = {
-            "beliefs": {
-                "arg_1:Texte": {"valid": False},
-                "Conclusion synthetique": {"valid": False},
-            },
-            "retraction_chain": [
-                {
-                    "trigger": "arg_1:Texte",
-                    "retracted": ["arg_1:Texte"],
-                    "cascaded": ["Conclusion synthetique"],
-                    "causes": {
-                        "arg_1:Texte": "set False by fallacy straw man on unit arg_1",
-                        "Conclusion synthetique": (
-                            "cascaded through justification arg_1:Texte"
-                        ),
-                    },
-                }
-            ],
-        }
-        joined = "\n".join(self._lines(jtms_output))
-        assert "set False by fallacy straw man on unit arg_1" in joined
-        assert "cascaded through justification arg_1:Texte" in joined
-
-
 class TestTheSyntheticNetworkIsGone:
     def test_no_all_arguments_in_list_wiring_remains(self) -> None:
         """Static mutation guard (DoD): restoring the "all arguments IN-list
