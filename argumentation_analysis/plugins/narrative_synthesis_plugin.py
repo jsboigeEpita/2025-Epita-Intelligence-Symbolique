@@ -485,6 +485,18 @@ def _counter_axis_discriminates(state: Any, counter_by_arg: Dict[str, int]) -> b
     return any(str(u) not in counter_by_arg for u in sample)
 
 
+def quality_lowered_by_a_fallacy(entry: Any) -> bool:
+    """Whether the run applied the fallacy penalty to this argument's quality.
+
+    Such a score is not a second method beside the fallacy (#3394 ask 5): the
+    only figure a reader sees for it is the one the fallacy lowered. One
+    definition for the convergence count and for the corroborating role, which
+    disagreed on 705 of the 868 corroborations of the recorded panel states.
+    """
+    record = entry.get("fallacy_penalty") if isinstance(entry, dict) else None
+    return isinstance(record, dict) and bool(record.get("applied"))
+
+
 def compute_argument_convergence(state: Any) -> Dict[str, Dict[str, Any]]:
     """Count INDEPENDENT method classes flagging each SIGNALLED argument weak.
 
@@ -585,10 +597,7 @@ def compute_argument_convergence(state: Any) -> Dict[str, Dict[str, Any]]:
         qs = quality.get(arg_id) if isinstance(quality, dict) else None
         fraction = independent_quality_fraction(qs)
         if fraction is not None and fraction < QUALITY_WEAK_FRACTION and quality_spans:
-            penalty_record = qs.get("fallacy_penalty") if isinstance(qs, dict) else None
-            penalised = isinstance(penalty_record, dict) and bool(
-                penalty_record.get("applied")
-            )
+            penalised = quality_lowered_by_a_fallacy(qs)
             detail = f"{fraction:.0%} du maximum applicable"
             if penalised:
                 detail += " (hors penalite sophisme)"
