@@ -26,6 +26,7 @@ itself is agnostic (file-disjoint lane, per the coordinator dispatch).
 from __future__ import annotations
 
 from dataclasses import dataclass
+import html
 import re
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
@@ -255,7 +256,8 @@ class RestitutionReportRenderer:
             refused_findings,
             reading_ledger,
         )
-        issue_count = len(_ISSUE_NUMBER_RE.findall(doc))
+        # The page decodes entities into text nodes; count the same visible text.
+        issue_count = len(_ISSUE_NUMBER_RE.findall(html.unescape(doc)))
         doc = self._assemble(
             acts,
             body,

@@ -100,12 +100,16 @@ class TestGateDiagnosticsOffReaderSurface:
         assert annex.find("Gate lisibilité") < annex.find("| Dimension |")
 
     def test_issue_numbers_in_fold_are_counted(self):
-        acts = _woven_acts()
-        report = RestitutionReportRenderer().render(acts, state={})
+        import html
         import re
 
-        count = len(re.findall(r"(?<![0-9A-Za-z_])#\d{3,4}\b", report.markdown))
-        assert count > 0  # provenance in the dimensional appendix
+        acts = _woven_acts()
+        acts.act1_framing += " Une référence encodée : &#35;1234."
+        report = RestitutionReportRenderer().render(acts, state={})
+        count = len(
+            re.findall(r"(?<![0-9A-Za-z_])#\d{3,4}\b", html.unescape(report.markdown))
+        )
+        assert count > 0
         noun = (
             "référence interne numérotée"
             if count == 1

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from argumentation_analysis.core.modal_axis import (  # #4301
@@ -738,8 +739,7 @@ def _dung_machinery_section(
             )
         elif accepted is None:
             lines.append(
-                "- extension acceptée : forme non décodable — aucun rejet "
-                "déductible (#1912)"
+                "- extension acceptée : forme non décodable — aucun rejet " "déductible"
             )
         else:
             lines.append("- extension acceptée : vide (aucun argument accepté)")
@@ -966,6 +966,7 @@ def _fabrication_notes_section(state: Mapping[str, Any]) -> List[str]:
                     continue
                 text = str(motifs[motif_key]).strip()
                 if text:
+                    text = re.sub(r"\s*\(#\d{3,4}\)", "", text)
                     notes.append(f"- [{act_key} / {motif_key}] {text}")
     if not notes:
         return []
@@ -1160,8 +1161,7 @@ def render_appendix(
             "",
             "La colonne *Mobilisation* dit si la conclusion a lu la dimension. Une "
             "dimension disponible n'est pas nécessairement une dimension qui a nourri "
-            "le raisonnement : les deux surfaces de lecture de l'état sont distinctes "
-            "(#1624).",
+            "le raisonnement : les deux surfaces de lecture de l'état sont distinctes.",
             "",
             "| Dimension | Valeur | Mobilisation |",
             "|---|---|---|",
