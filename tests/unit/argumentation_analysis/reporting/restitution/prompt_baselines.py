@@ -108,7 +108,7 @@ REWORDED: List[Reworded] = [
     Reworded(
         "#4431",
         ("act3",),
-        "- Un échange de débat (ligne DÉBAT, marquée « jamais vérifié ») reste\n"
+        "- Un échange de débat (ligne DÉBAT, marquée « à discuter ») reste\n"
         "  attribué : si tu en reprends le verdict, écris « dans le débat,\n"
         "  l'objection est que… ». Tu ne le présentes",
         "- Une réplique de débat (ligne DÉBAT, marquée « jamais vérifiée ») reste\n"

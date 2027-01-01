@@ -263,8 +263,8 @@ _DEBATE_MAX_EXCHANGES = 4
 #: applies: Act III restated a reply's « c'est un faux dilemme » as its own
 #: finding, on a unit no detector had recorded anything for.
 _DEBATE_PROVENANCE_TAG = (
-    "[échange produit par notre débat, jamais vérifié : si tu en reprends le "
-    "verdict, attribue-le au débat (« dans le débat, l'objection est que… »), "
+    "[échange du débat, à discuter : si tu en reprends le verdict, "
+    "attribue-le au débat (« dans le débat, l'objection est que… »), "
     "et ne le présente jamais comme une détection]"
 )
 # #2845 — the source metadata entering the prompt. Same cap as Acte I's
@@ -5232,7 +5232,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # #3158 (second instance) — le canal débat rendait un VERDICT de
         # réplique comme une détection du rapport, sur une unité où aucun
         # détecteur n'avait rien enregistré.
-        "- Un échange de débat (ligne DÉBAT, marquée « jamais vérifié ») reste\n"
+        "- Un échange de débat (ligne DÉBAT, marquée « à discuter ») reste\n"
         "  attribué : si tu en reprends le verdict, écris « dans le débat,\n"
         "  l'objection est que… ». Tu ne le présentes JAMAIS comme une détection.\n"
         "- Un NOM DE SOPHISME dans ta prose est une détection : tu ne le nommes que\n"

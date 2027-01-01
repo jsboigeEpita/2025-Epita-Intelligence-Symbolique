@@ -9,6 +9,7 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_prompt,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    _DEBATE_PROVENANCE_TAG,
     build_act3_evidence,
     build_act3_prompt,
 )
@@ -17,14 +18,13 @@ from argumentation_analysis.reporting.restitution.debate_lines import (
     collect_debate,
     debate_line,
 )
+from scripts.panel.credit_items import lenses_named
 
 PASSAGE = "Le port ferme chaque hiver, donc la ville vit de ses réserves."
 EXCHANGE = {
     "argument_id": "arg_1",
     "point": "La fermeture du port explique les réserves.",
     "rebuttal": "Le passage ne dit rien des autres routes.",
-    "reply": "Il faudrait concéder que la route du nord reste ouverte.",
-    "outcome": "Le lien tient si le port est la seule voie.",
 }
 
 
@@ -42,8 +42,8 @@ def _state(exchanges, **over):
 def test_the_exchange_arrives_with_the_passage_it_is_about():
     (exchange,) = collect_debate(_state([EXCHANGE]), 4)
     assert exchange.passage == PASSAGE
-    assert exchange.reply == EXCHANGE["reply"]
-    assert exchange.outcome == EXCHANGE["outcome"]
+    assert exchange.point == EXCHANGE["point"]
+    assert exchange.rebuttal == EXCHANGE["rebuttal"]
 
 
 def test_an_argument_that_quotes_nothing_is_told_as_we_state_it():
@@ -67,9 +67,18 @@ def test_a_position_the_speaker_reports_is_said_so():
 
 
 def test_an_empty_exchange_is_left_out_and_the_limit_holds():
-    empty = {"point": "", "rebuttal": None, "reply": "Une réponse à rien."}
+    empty = {"point": "", "rebuttal": None, "argument_id": "arg_1"}
     assert collect_debate(_state([empty]), 4) == []
     assert len(collect_debate(_state([empty] + [EXCHANGE] * 5), 4)) == 4
+
+
+def test_the_credit_ledger_knows_the_words_the_act_is_asked_for():
+    """The tag tells the writer how to attribute an exchange; the ledger that
+    follows the judge's credits must name the debate by those words."""
+    asked = _DEBATE_PROVENANCE_TAG.split("« ")[1].split("…")[0]
+    assert asked.startswith("dans le débat")
+    assert lenses_named(asked) == ["debate"]
+    assert lenses_named("il entre dans le débat public") == []
 
 
 def test_what_the_debate_did_not_write_has_no_label():

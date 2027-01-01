@@ -169,7 +169,8 @@ class TestTheInstruction:
             {"llm_debate_assessment": {"key_exchanges": [asked]}}, state, {}
         )
         (stored,) = state.debate_transcripts[0]["exchanges"]
-        assert {"argument_id", "point", "rebuttal", "reply", "outcome"} <= set(stored)
+        assert {"argument_id", "point", "rebuttal"} <= set(stored)
+        assert set(asked) == {"argument_id", "agent_a_point", "agent_b_rebuttal"}
 
     def test_it_names_no_scheme(self) -> None:
         assert not re.search(
@@ -262,8 +263,6 @@ class TestThePhase:
             "argument_id": debated,
             "agent_a_point": "Le quai est usé.",
             "agent_b_rebuttal": "Rien ne le montre.",
-            "agent_a_reply": "La fissure est décrite.",
-            "judge_note": "Reste à voir sa date.",
         }
         elsewhere = dict(given, argument_id="arg_99")
         run = await _run(context, {"key_exchanges": [given, elsewhere]})
@@ -271,8 +270,6 @@ class TestThePhase:
         _write_debate_to_state(run["out"], state, {})
         first, second = state.debate_transcripts[0]["exchanges"]
         assert first["argument_id"] == debated
-        assert first["reply"] == "La fissure est décrite."
-        assert first["outcome"] == "Reste à voir sa date."
         assert "argument_id" not in second
 
     async def test_without_a_state_the_phase_outputs_are_joined(self) -> None:

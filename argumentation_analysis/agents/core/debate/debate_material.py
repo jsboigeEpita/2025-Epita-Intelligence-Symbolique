@@ -23,21 +23,22 @@ from argumentation_analysis.core.fallacy_attribution import (
 )
 
 #: The debate's instruction. It names no instrument: an exchange is printed in
-#: the report, whose reader has the passage and none of our notes.
+#: the report, whose reader has the passage and none of our notes. A form that
+#: also asked for a defender's reply and for what still holds was drawn twice on
+#: nine states: 10 then 9 sentences false of the passage for a limit of 8, when
+#: this one wrote 7 then 4.
 DEBATE_INSTRUCTION_FR = """Tu animes un débat contradictoire sur un discours. Ton lecteur a le passage sous les yeux, et aucune de nos notes. On te donne quelques arguments du discours, chacun avec ce qui a déjà été écrit sur lui.
 
 Choisis-en trois ou quatre, ceux où l'échange apprend le plus sur ce que vaut l'argument (tous, s'il y en a moins). Pour chacun, écris en français, en une ou deux phrases par champ :
 - agent_a_point : l'argument, défendu au mieux de ce que dit le passage ;
 - agent_b_rebuttal : l'objection la plus forte contre lui, propre à ce passage. Pars de l'objection fournie quand il y en a une, et rends-la plus juste si tu le peux ;
-- agent_a_reply : la meilleure réponse qu'un défenseur de bonne foi ferait à cette objection, ce qu'il doit concéder compris. C'est une réponse du débat, pas de l'auteur : n'écris jamais que le texte ou l'orateur répond ;
-- judge_note : ce qui tient encore après l'échange, et ce qu'il faudrait savoir pour trancher.
 
 N'invente ni fait, ni chiffre, ni citation ; recopie les noms et les nombres du passage tels quels. N'écris ni identifiant, ni note, ni nom de sophisme ou de type d'argument : dis la chose elle-même.
 
 winner vaut "Agent A" si la plupart des arguments tiennent encore après l'échange, "Agent B" si la plupart cèdent, "draw" sinon. debate_quality dit, de 1 à 5, combien les échanges apprennent au lecteur.
 
 Réponds par ce seul objet JSON :
-{"key_exchanges": [{"argument_id": "l'identifiant donné en tête de l'argument", "agent_a_point": "…", "agent_b_rebuttal": "…", "agent_a_reply": "…", "judge_note": "…"}], "winner": "Agent A|Agent B|draw", "debate_quality": 1}"""
+{"key_exchanges": [{"argument_id": "l'identifiant donné en tête de l'argument", "agent_a_point": "…", "agent_b_rebuttal": "…"}], "winner": "Agent A|Agent B|draw", "debate_quality": 1}"""
 
 
 @dataclass(frozen=True)
