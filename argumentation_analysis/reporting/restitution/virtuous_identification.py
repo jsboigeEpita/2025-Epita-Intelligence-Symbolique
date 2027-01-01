@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .fr_accord import accord
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
@@ -508,7 +508,7 @@ def _localized_fallacy_count(state: Any) -> int:
     and from the verdict, while the report named it elsewhere: the reader was
     told both « no fallacy » and « this fallacy ». The count now reads the
     row's own words, and a row whose words sit on no unit is not counted here
-    but is named by :func:`_unattached_fallacy_count` — never silently.
+    but is named by :func:`unattached_speaker_fallacies` — never silently.
     """
     fallacies = _read(state, "identified_fallacies") or {}
     if not isinstance(fallacies, dict):
@@ -669,19 +669,23 @@ def fallacy_passage_attachments(state: Any) -> Dict[str, List[str]]:
     return out
 
 
-def _unattached_fallacy_count(state: Any) -> int:
-    """The speaker's fallacies that sit on no passage of the document (#4251).
+def unattached_speaker_fallacies(state: Any) -> Tuple[int, int]:
+    """The speaker's fallacies that sit on no recorded argument (#4251).
 
-    Such a row is a finding on the whole text: it disqualifies the virtuous
-    verdict, and the reason printed names it. A reported move keeps its rule
-    — it is not counted, it is said; a character's fallacies are counted by
-    :func:`_character_fallacy_count` and named there.
+    Two counts: those whose row quotes a passage of the document, and those
+    that name none. Only the second kind is a finding on the whole text; the
+    first has a place, outside the arguments we kept (#4284). Both disqualify
+    the virtuous verdict, and the reason printed names them. A reported move
+    keeps its rule — it is not counted, it is said; a character's fallacies are
+    counted by :func:`_character_fallacy_count` and named there.
     """
     fallacies = _read(state, "identified_fallacies") or {}
     if not isinstance(fallacies, dict):
-        return 0
+        return 0, 0
+    from argumentation_analysis.core.detection_placement import quotation_of_document
+
     attachments = fallacy_passage_attachments(state)
-    count = 0
+    quoting = silent = 0
     for fid, d in fallacies.items():
         if not isinstance(d, dict) or is_reported_move(d):
             continue
@@ -689,8 +693,11 @@ def _unattached_fallacy_count(state: Any) -> int:
             continue
         if (d.get("target_argument_id") or "") or str(fid) in attachments:
             continue
-        count += 1
-    return count
+        if quotation_of_document(state, d.get("problematic_quote")):
+            quoting += 1
+        else:
+            silent += 1
+    return quoting, silent
 
 
 def _character_fallacy_count(state: Any) -> int:
@@ -778,7 +785,8 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
     # fallacy of the speaker that names no passage, and a fallacy the text
     # attributes to one of its characters. Both are in the record; the
     # report named them elsewhere while this verdict said "none".
-    unattached_count = _unattached_fallacy_count(state)
+    quoting_count, silent_count = unattached_speaker_fallacies(state)
+    unattached_count = quoting_count + silent_count
     character_count = _character_fallacy_count(state)
     virtues = _quality_virtue_names(state)
     quality_present = bool(virtues)
@@ -825,9 +833,15 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
         # #4251 — the reason names WHAT was found, never a bare zero: a
         # fallacy of the speaker that names no passage, and a fallacy the
         # text attributes to one of its characters.
-        if unattached_count:
+        # #4284 — and it says « sans passage » only of the ones that have none.
+        if silent_count:
             reasons.append(
-                f"{accord(unattached_count, 'sophisme du locuteur relevé sans passage', 'sophismes du locuteur relevés sans passage')} "
+                f"{accord(silent_count, 'sophisme du locuteur relevé sans passage', 'sophismes du locuteur relevés sans passage')} "
+                "→ ne titre pas sur les vertus"
+            )
+        if quoting_count:
+            reasons.append(
+                f"{accord(quoting_count, 'sophisme du locuteur relevé hors des arguments retenus', 'sophismes du locuteur relevés hors des arguments retenus')} "
                 "→ ne titre pas sur les vertus"
             )
         if character_count:

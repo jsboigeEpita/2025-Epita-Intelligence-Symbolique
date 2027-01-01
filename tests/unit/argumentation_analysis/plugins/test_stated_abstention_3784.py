@@ -215,9 +215,11 @@ class TestTheServedContract:
     @pytest.mark.asyncio
     async def test_the_flag_adds_exactly_the_two_fragments(self):
         """The byte witness: the per-argument prompt is the document prompt
-        plus the two fragments, in that order and nothing else, so no
-        document replay key can move (#3584's rule)."""
+        plus the two fragments, in that order, and without the two that ask
+        the document call for the words it read (#4284) — nothing else."""
         from argumentation_analysis.plugins.fallacy_workflow_plugin import (
+            ONE_SHOT_QUOTE_ASK,
+            ONE_SHOT_QUOTE_JSON_KEY,
             proposition_test_fragments,
         )
 
@@ -238,7 +240,11 @@ class TestTheServedContract:
         assert served_flag.count(paragraph) == 1
         assert served_flag.count(key) == 1
         stripped = served_flag.replace(paragraph, "", 1).replace(key, "", 1)
-        assert stripped == served_doc
+        assert served_doc.count(ONE_SHOT_QUOTE_ASK) == 1
+        assert served_doc.count(ONE_SHOT_QUOTE_JSON_KEY) == 1
+        assert stripped == served_doc.replace(ONE_SHOT_QUOTE_ASK, "", 1).replace(
+            ONE_SHOT_QUOTE_JSON_KEY, "", 1
+        )
 
     @pytest.mark.asyncio
     async def test_the_document_call_never_asks_the_field(self):

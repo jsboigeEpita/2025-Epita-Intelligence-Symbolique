@@ -10451,7 +10451,25 @@ def _merge_fallacy_results(
     the already-merged hierarchical result) and keeps its own provenance.
     Re-tagging it from the caller's list would credit a path that did not
     produce it — the #3105 defect one merge higher.
+
+    #4284 — between two records of one leaf, the one that names its argument
+    is kept, whichever is the surer: the document pass names none, and on c30
+    it evicted the per-argument finding five times out of seven — the reader
+    was left with a fault the run had placed and could no longer say where.
+    Confidence decides between two records that both name one, or both none.
     """
+
+    def _names_its_argument(entry: Dict[str, Any]) -> bool:
+        source = str(entry.get("source_arg_id") or "")
+        return bool(entry.get("target_argument_id")) or (
+            bool(source) and source != "whole_text"
+        )
+
+    def _outranks(new: Dict[str, Any], kept: Dict[str, Any]) -> bool:
+        placed, was_placed = _names_its_argument(new), _names_its_argument(kept)
+        if placed != was_placed:
+            return placed
+        return confidence_outranks(new.get("confidence"), kept.get("confidence"))
 
     def _settle(entry: Dict[str, Any], path: Optional[str]) -> None:
         """Tag an entry this merge is meeting for the first time."""
@@ -10478,9 +10496,7 @@ def _merge_fallacy_results(
         _settle(f, document_site)
         if key not in seen:
             seen[key] = f
-        elif confidence_outranks(
-            f.get("confidence"), seen.get(key, {}).get("confidence")
-        ):
+        elif _outranks(f, seen[key]):
             # The winner replaces the entry; the loser's tags move with it.
             _absorb(f, seen[key].get("detection_paths"))
             seen[key] = f
@@ -10505,7 +10521,7 @@ def _merge_fallacy_results(
             continue
         prev = seen[key]
         if occurrence or not key[1]:
-            outranks = confidence_outranks(f.get("confidence"), prev.get("confidence"))
+            outranks = _outranks(f, prev)
         else:
             # A passage-keyed entry is a document occurrence: one that names
             # no passage never replaces it — it adds its path and nothing more.

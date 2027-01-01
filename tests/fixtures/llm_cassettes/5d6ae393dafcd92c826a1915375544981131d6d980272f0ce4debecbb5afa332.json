@@ -1,0 +1,23 @@
+{
+  "key": "5d6ae393dafcd92c826a1915375544981131d6d980272f0ce4debecbb5afa332",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n{\"fallacy_name\": \"Argument vide\", \"taxonomy_pk\": \"3\", \"explanation\": \"Le texte est une simple constatation météorologique sans prémisse ni raisonnement, donc aucun sophisme n'est réellement identifiable. Le libellé « Argument vide » est retenu faute de meilleure correspondance, avec une confiance très faible.\", \"confidence\": 0.02, \"move_author\": \"speaker\", \"quote\": \"\"}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011Ciat8DEFPCazwfEyfaNZ8",
+        "created": 1798769333,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29848,
+          "prompt_tokens_details": null,
+          "completion_tokens": 528,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}
