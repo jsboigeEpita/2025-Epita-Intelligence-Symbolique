@@ -1212,6 +1212,72 @@ def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Compare printed spans to current recorded positions, not historical execution."""
+    result: Counter[str] = Counter()
+    table = state.get("analysis_coverage")
+    if not isinstance(table, dict):
+        return result
+    lines = format_coverage_ledger(SimpleNamespace(**state))
+    line = next(
+        (s for s in lines if s.startswith("Unités examinées à chaque étape : ")), ""
+    )
+    entries = [
+        fig
+        for phase, fig in sorted(table.items())
+        if phase != "anchor_census" and isinstance(fig, dict) and "k" in fig
+    ]
+    segments = line.partition(": ")[2].split(" ; ") if line else []
+    text, arguments, provenance = (
+        state.get("raw_text"),
+        state.get("identified_arguments"),
+        state.get("argument_provenance"),
+    )
+    for index, fig in enumerate(entries):
+        if "span_start" not in fig or "span_end" not in fig:
+            continue
+        result["said"] += 1
+        match = (
+            re.search(r"\((-?\d+\.\d+)–(-?\d+\.\d+) du texte\)", segments[index])
+            if index < len(segments)
+            else None
+        )
+        ids = fig.get("unit_ids")
+        if (
+            match is None
+            or not isinstance(text, str)
+            or not text
+            or not isinstance(arguments, dict)
+            or not isinstance(provenance, dict)
+            or not isinstance(ids, list)
+            or not all(isinstance(item, str) for item in ids)
+        ):
+            result["unknown"] += 1
+            continue
+        spans = []
+        unresolved = False
+        for unit in ids:
+            entry = provenance.get(unit)
+            if unit not in arguments or not isinstance(entry, dict):
+                unresolved = True
+                continue
+            offset = entry.get("offset")
+            if isinstance(offset, bool) or not isinstance(offset, int):
+                continue
+            quote = entry.get("source_quote")
+            key = quote if isinstance(quote, str) and quote else str(arguments[unit])
+            spans.append((offset, min(offset + len(key), len(text))))
+        if unresolved or not spans:
+            result["unknown"] += 1
+            continue
+        expected = (
+            f"{min(start for start, _ in spans) / len(text):.2f}",
+            f"{max(end for _, end in spans) / len(text):.2f}",
+        )
+        result["matches" if expected == match.groups() else "different"] += 1
+    return result
+
+
 def anchor_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Check the printed anchor count against current provenance, not its validity."""
     lines = format_coverage_ledger(SimpleNamespace(**state))
@@ -1964,6 +2030,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         totals.update({f"anchor_{k}": v for k, v in anchor_count_screen(state).items()})
         totals.update(
+            {f"coverage_span_{k}": v for k, v in coverage_span_screen(state).items()}
+        )
+        totals.update(
             {
                 f"arbitration_targets_{k}": v
                 for k, v in arbitration_target_screen(state).items()
@@ -2063,6 +2132,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         f"unverified.arbitration full_bundles={totals['arbitration_full_bundles_unknown']} "
         f"decided_bundles={totals['arbitration_decided_bundles_unknown']}"
+    )
+    print(
+        f"coverage.recorded_spans said={totals['coverage_span_said']} "
+        f"matches={totals['coverage_span_matches']} "
+        f"different={totals['coverage_span_different']} "
+        f"unknown={totals['coverage_span_unknown']}"
     )
     print(
         f"coverage.recorded_anchor_count said={totals['anchor_said']} "

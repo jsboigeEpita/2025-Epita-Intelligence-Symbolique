@@ -189,6 +189,28 @@ def test_arbitration_pair_targets_use_raw_provenance():
     assert census.arbitration_target_screen(state) == {}
 
 
+def test_coverage_span_checks_printed_extent_against_recorded_positions():
+    state = {
+        "raw_text": "0123456789",
+        "identified_arguments": {"a": "paraphrase"},
+        "argument_provenance": {"a": {"offset": 2, "source_quote": "345"}},
+        "analysis_coverage": {
+            "quality": {
+                "k": 1,
+                "N": 1,
+                "unit_ids": ["a"],
+                "span_start": 0.2,
+                "span_end": 0.5,
+            }
+        },
+    }
+    assert census.coverage_span_screen(state) == {"said": 1, "matches": 1}
+    state["analysis_coverage"]["quality"]["span_end"] = 0.6
+    assert census.coverage_span_screen(state) == {"said": 1, "different": 1}
+    state["argument_provenance"] = {}
+    assert census.coverage_span_screen(state) == {"said": 1, "unknown": 1}
+
+
 def test_arbitration_grounded_check_uses_graph_not_recorded_survivors():
     frame = {
         "name": "dung_arbitration",
