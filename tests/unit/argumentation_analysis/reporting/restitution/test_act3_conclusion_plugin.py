@@ -31,6 +31,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     _ABA_CONTRARY_PAIR_CAP,
     _COUNTER_LIST_CAP,
     _FORMALISM_NODE_CAP,
+    _FAIL_LOUD_INSTRUCTION,
     _SETAF_JOINT_ATTACK_CAP,
     _SUPPORT_NODE_CAP,
     _SUPPORT_PAIR_CAP,
@@ -50,6 +51,13 @@ from argumentation_analysis.reporting.restitution.pipeline_adapter import (
 from argumentation_analysis.reporting.restitution.readability_gate import (
     ReadabilityGate,
 )
+
+
+def test_missing_axes_are_facts_not_a_directive_to_the_writer():
+    assert "non triviaux de cette bande" in _FAIL_LOUD_INSTRUCTION
+    assert "n'ont pas fourni de résultat concluant" not in _FAIL_LOUD_INSTRUCTION
+    assert "DIS-LE explicitement" not in _FAIL_LOUD_INSTRUCTION
+
 
 # --- state stubs -------------------------------------------------------------
 
@@ -286,6 +294,8 @@ class TestBuildEvidence:
             "strategy",
             "target_arg_id",
             "snippet",
+            # #4439 — what an objection without a target argument answers.
+            "answers",
             "reply_note",
             # #4288 — the note saying the objection rests on a fact from
             # outside the text: a note, not a verdict.
@@ -2425,13 +2435,13 @@ class TestWeightedPresenceChannel:
         assert "claim_" not in finding.statement  # atoms never echoed
         assert "0.50" in finding.statement  # the weight did
 
-    def test_uses_sidecar_weight_statistics_when_present(self) -> None:
+    def test_statistics_describe_recorded_weights_even_if_aggregate_differs(
+        self,
+    ) -> None:
         state = _formalism_specific_state(
             {
-                "attack_weights": [
-                    {"source": "a", "target": "b", "weight": 0.5}
-                ],  # sample of one
-                "weight_statistics": {  # producer aggregate preferred
+                "attack_weights": [{"source": "a", "target": "b", "weight": 0.5}],
+                "weight_statistics": {
                     "min_weight": 0.1,
                     "max_weight": 0.9,
                     "avg_weight": 0.42,
@@ -2439,8 +2449,46 @@ class TestWeightedPresenceChannel:
             }
         )
         (finding,) = build_act3_evidence(state).structured_findings
-        assert "0.10" in finding.statement and "0.90" in finding.statement
-        assert "0.42" in finding.statement  # the producer's avg, not the sample's 0.50
+        assert "poids de 0.50 à 0.50, moyenne 0.50" in finding.statement
+
+    def test_consistent_aggregate_agrees_with_recorded_weights(self) -> None:
+        state = _formalism_specific_state(
+            {
+                "attack_weights": [{"weight": 0.2}, {"weight": 0.8}],
+                "weight_statistics": {
+                    "min_weight": 0.2,
+                    "max_weight": 0.8,
+                    "avg_weight": 0.5,
+                },
+            }
+        )
+        (finding,) = build_act3_evidence(state).structured_findings
+        assert "poids de 0.20 à 0.80, moyenne 0.50" in finding.statement
+
+    def test_distribution_combines_sidecars_and_rounds(self) -> None:
+        state = _formalism_specific_state(
+            {
+                "attack_weights": [{"weight": 0.2}],
+                "weight_statistics": {
+                    "min_weight": 0.2,
+                    "max_weight": 0.2,
+                    "avg_weight": 0.2,
+                },
+            }
+        )
+        state.dung_frameworks["another"] = {
+            "formalism_specific": {"attack_weights": [{"weight": 0.81}]}
+        }
+        (finding,) = build_act3_evidence(state).structured_findings
+        assert "2 attaques" in finding.statement
+        assert "poids de 0.20 à 0.81, moyenne 0.51" in finding.statement
+
+    def test_malformed_weight_does_not_make_a_partial_distribution(self) -> None:
+        for invalid in (None, True, float("nan"), float("inf")):
+            state = _formalism_specific_state(
+                {"attack_weights": [{"weight": 0.5}, {"weight": invalid}]}
+            )
+            assert build_act3_evidence(state).structured_findings == []
 
 
 class TestFormalismSidecarNonVacuityAndSubstitution:

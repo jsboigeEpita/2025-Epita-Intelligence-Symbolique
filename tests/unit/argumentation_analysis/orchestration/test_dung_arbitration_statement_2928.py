@@ -465,7 +465,7 @@ def _act2_state(dung_frameworks: Dict[str, Any]) -> SimpleNamespace:
 
 
 class TestActTwoCarriesTheStatement:
-    def test_the_evidence_and_prompt_carry_the_note(self):
+    def test_the_evidence_and_prompt_exclude_the_note(self):
         from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
             build_act2_evidence,
             build_act2_prompt,
@@ -474,9 +474,9 @@ class TestActTwoCarriesTheStatement:
         evidence = build_act2_evidence(_act2_state({"dung_1": _DECIDED_FRAMEWORK}))
         prompt = build_act2_prompt(evidence)
 
-        assert "ARBITRAGE DUNG" in evidence.dung_arbitration
-        assert "appeal_to_authority" in evidence.dung_arbitration
-        assert "ARBITRAGE DUNG" in prompt
+        assert evidence.dung_arbitration == ""
+        assert evidence.rival_readings == ""
+        assert "ARBITRAGE DUNG" not in prompt
 
     def test_without_the_stage_the_prompt_names_no_arbitration(self):
         from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
@@ -504,12 +504,6 @@ class TestActTwoCarriesTheStatement:
         with_stage = build_act2_evidence(_act2_state({"dung_1": _DECIDED_FRAMEWORK}))
 
         for f in fields(without):
-            # #4322: ``rival_readings`` is the same statement, in the form of a
-            # writer that receives only what says something about the document.
-            if f.name in ("dung_arbitration", "rival_readings"):
-                assert getattr(without, f.name) == ""
-                assert getattr(with_stage, f.name) != ""
-                continue
             assert getattr(without, f.name) == getattr(with_stage, f.name), (
                 f"the stage must not change evidence.{f.name} — it is a "
                 "statement, never a filter"

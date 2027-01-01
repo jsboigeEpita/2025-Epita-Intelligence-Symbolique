@@ -252,20 +252,23 @@ def test_a_protocol_that_did_not_decide_is_not_named():
 # ---------------------------------------------------------------------------
 
 
-def _band_of(prompt: str) -> str:
-    """The support-band SENTENCE only.
+def _appendix(state):
+    from argumentation_analysis.reporting.restitution.appendix import render_appendix
+    from argumentation_analysis.reporting.restitution.state_adapter import (
+        state_to_appendix_mapping,
+    )
 
-    The lead keeps running after it (divergence clause, per-unit status), and
-    those continuations legitimately differ between the Acts — the band is
-    what must not. The band holds no full stop of its own, so the first one
-    closes it.
-    """
-    marker = "Le soutien de ce verdict :"
+    return render_appendix(state_to_appendix_mapping(state))
+
+
+def _band_of(prompt: str) -> str:
+    """The first option's support sentence in the folded appendix."""
+    marker = "Soutien de "
     start = prompt.find(marker)
     assert start != -1, "the prompt carries no support band"
-    stop = prompt.find(".", start)
-    assert stop != -1, "the band sentence never closes"
-    return prompt[start : stop + 1]
+    stop = prompt.find("\n", start)
+    assert stop != -1, "the band line never closes"
+    return prompt[start:stop]
 
 
 def test_the_band_counts_scrutins_and_names_the_protocols_apart():
@@ -275,7 +278,10 @@ def test_the_band_counts_scrutins_and_names_the_protocols_apart():
     )
 
     state = _written_state(_twelve_method_output())
-    band = _band_of(build_act3_prompt(build_act3_evidence(state)))
+    assert "Le soutien de ce verdict :" not in build_act3_prompt(
+        build_act3_evidence(state)
+    )
+    band = _band_of(_appendix(state))
 
     assert (
         "des 10 scrutins" in band
@@ -300,10 +306,11 @@ def test_both_acts_carry_the_same_band():
     )
 
     state = _written_state(_twelve_method_output())
-    act2 = _band_of(build_act2_prompt(build_act2_evidence(state)))
-    act3 = _band_of(build_act3_prompt(build_act3_evidence(state)))
-
-    assert act2 == act3, "one renderer, no drift (cited_units.render_governance_lead)"
+    act2 = build_act2_prompt(build_act2_evidence(state))
+    act3 = build_act3_prompt(build_act3_evidence(state))
+    assert "Le soutien de ce verdict :" not in act2
+    assert "Le soutien de ce verdict :" not in act3
+    assert "des 10 scrutins" in _band_of(_appendix(state))
 
 
 def test_a_record_without_protocols_renders_no_protocol_clause():
@@ -314,7 +321,11 @@ def test_a_record_without_protocols_renders_no_protocol_clause():
         build_act3_prompt,
     )
 
-    band = _band_of(build_act3_prompt(build_act3_evidence(_written_state(output))))
+    state = _written_state(output)
+    assert "Le soutien de ce verdict :" not in build_act3_prompt(
+        build_act3_evidence(state)
+    )
+    band = _band_of(_appendix(state))
 
     assert "des 10 scrutins" in band
     assert (

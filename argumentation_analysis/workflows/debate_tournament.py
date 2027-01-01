@@ -69,10 +69,19 @@ def build_debate_tournament_workflow(
     """
     return (
         WorkflowBuilder("debate_tournament")
+        # #4419 — the text's arguments are extracted first: the debate
+        # callable reads them in ``phase_extract_output`` and, without
+        # that phase, the tournament of row 409 held no debate at all
+        # (« Débat NON TENU — aucun argument extrait en amont », 0.03 s).
+        .add_phase(
+            "extract",
+            capability="fact_extraction",
+        )
         # Phase 1: Initial quality assessment
         .add_phase(
             "quality_prep",
             capability="argument_quality",
+            depends_on=["extract"],
         )
         # Phase 2: Identify vulnerabilities
         .add_phase(

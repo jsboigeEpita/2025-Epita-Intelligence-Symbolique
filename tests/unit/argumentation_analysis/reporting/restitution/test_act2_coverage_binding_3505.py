@@ -154,7 +154,7 @@ def test_a_bound_finding_reaches_its_movements_line():
     assert "[ARGUMENTS QU'AUCUNE LENTILLE" in prompt
     assert UNANCHORED in prompt
     # And the consigne carries the binding rule.
-    assert "paragraphe de clôture" in prompt
+    assert "regroupe les autres dans une seule phrase finale" in prompt
 
 
 def test_a_finding_no_argument_carries_stays_in_the_block_only():
@@ -168,7 +168,7 @@ def test_a_finding_no_argument_carries_stays_in_the_block_only():
     # label — only the channel line carries the colon and the passage).
     assert "Examen de couverture :" not in prompt
     assert UNANCHORED in prompt
-    assert "paragraphe de clôture" in prompt
+    assert "regroupe les autres dans une seule phrase finale" in prompt
 
 
 # --- witness (b): an empty review leaves the prompt byte-identical ----------
@@ -199,10 +199,7 @@ def test_the_only_detection_of_a_state_comes_from_the_coverage_walk():
 
     # Every item is bound: the standalone block disappears (the consigne may
     # name the block — only the block itself carries the header's tail).
-    assert (
-        "revue de couverture, lecture du document entier, après les phases "
-        "profondes]" not in prompt
-    )
+    assert "N'AVAIT EXAMINÉS — revue de couverture]" not in prompt
     # The movement names the finding — the quote, on the argument's own block.
     block_arg2 = movement_block_of(prompt, UNITS["arg_2"])
     assert PASSAGE in block_arg2

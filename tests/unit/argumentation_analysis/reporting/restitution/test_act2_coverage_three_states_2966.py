@@ -265,6 +265,8 @@ class TestPromptStatesTheCoverageFact:
         )
         assert "4 passages sans examen de détection de sophismes" in prompt
         assert "2 passages examinés" in prompt
+        assert "leur absence de sophisme est une absence d'examen" in prompt
+        assert "Nomme ce fait" not in prompt
 
     def test_unexamined_movement_is_never_presented_as_holding(self) -> None:
         prompt = build_act2_prompt(

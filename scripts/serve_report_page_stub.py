@@ -187,6 +187,13 @@ PHASES: List[Dict[str, Any]] = [
         "capability": "argument_quality",
         "error_kind": "timeout",
     },
+    # #4420 — the semantic lens, among the phases the tab reads.
+    {
+        "phase_name": "indexing",
+        "status": "completed",
+        "capability": "semantic_indexing",
+        "error_kind": "",
+    },
     {
         "phase_name": "hierarchical_fallacy",
         "status": "completed",
@@ -507,6 +514,12 @@ def _invented_state() -> Any:
                 },
             ],
         },
+        state,
+        {},
+    )
+    # #4420 — the semantic lens ran: the tab says it, with what it found.
+    state_writers._write_semantic_index_to_state(
+        {"status": "ran", "priority_spans": [(0, 120)]},
         state,
         {},
     )

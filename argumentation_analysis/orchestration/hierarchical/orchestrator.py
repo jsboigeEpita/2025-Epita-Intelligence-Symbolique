@@ -266,7 +266,15 @@ class HierarchicalOrchestrator:
             "phase_results": {
                 name: {
                     "status": pr.status.value,
-                    "output": pr.output if pr.status == PhaseStatus.COMPLETED else None,
+                    # #4419 — a declared skip hands its output over as a
+                    # completed phase does: the output is where the callable
+                    # said what it did not do, and the executor keeps it
+                    # everywhere else.
+                    "output": (
+                        pr.output
+                        if pr.status in (PhaseStatus.COMPLETED, PhaseStatus.SKIPPED)
+                        else None
+                    ),
                     "error": str(pr.error) if pr.error else None,
                 }
                 for name, pr in phase_results.items()

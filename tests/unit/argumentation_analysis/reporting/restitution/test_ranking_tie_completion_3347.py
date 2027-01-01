@@ -131,7 +131,9 @@ class TestTheListingNeverCutsInsideATie:
         line = quality_ranking_line(_quality(scores), 5)
         # #3394 moved the scale convention into the base clause; the
         # three-name cut itself is the control and stands.
-        assert line.startswith("Classement qualité (base : 5 unités évaluées sur 5 ;"), line
+        assert line.startswith(
+            "Classement qualité (base : 5 unités évaluées sur 5 ;"
+        ), line
         assert (
             ": arg_1 (5,00 sur 6), arg_2 (4,00 sur 6), arg_3 (3,00 sur 6)." in line
         ), line
@@ -188,8 +190,6 @@ class TestTheOffTopBranchNamesItsCoHolders:
             governance_decisions=_vote("arg_14"),
         )
         prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "est 2ᵉ à égalité" in prompt, prompt
-        assert re.search(
-            r"à égalité de ce classement \(4,00 sur 6\) avec ", prompt
-        ), prompt
+        assert "est 2ᵉ à égalité" not in prompt
+        assert "le vote ne dit pas" not in prompt
         assert not re.search(r"arg_\d+", prompt), prompt

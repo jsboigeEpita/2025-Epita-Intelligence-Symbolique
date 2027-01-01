@@ -298,5 +298,20 @@ export const EXAMPLE_SPECTACULAR = {
         },
       ],
     },
+    {
+      key: 'lentille_semantique',
+      title: 'La lentille sémantique',
+      status: 'written',
+      cause: null,
+      fields: [
+        {
+          key: 'etat',
+          label: 'État de la lentille',
+          kind: 'text',
+          value:
+            "L'exemple : la lentille sémantique a été appliquée au document (1 passage prioritaire).",
+        },
+      ],
+    },
   ],
 };
