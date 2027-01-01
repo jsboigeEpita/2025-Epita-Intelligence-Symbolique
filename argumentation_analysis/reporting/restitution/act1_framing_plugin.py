@@ -332,8 +332,8 @@ class Act1Evidence:
     # being produced by the act. Both are MODEL KNOWLEDGE and the prompt says
     # so block by block: ``historical_context`` says what was at stake when the
     # document was said (the M1 gap of #2841, where the zero-shot wins),
-    # ``strategic_read`` carries the configuration AND the outcome the governance engine computed
-    # from it. Empty dicts = the producer did not run or returned nothing; the
+    # ``strategic_read`` carries the configuration AND the outcome the
+    # governance engine computed from it. Empty dicts = the producer did not run or returned nothing; the
     # prompt then says the read is absent rather than inventing one.
     historical_context: Dict[str, Any] = field(default_factory=dict)
     strategic_read: Dict[str, Any] = field(default_factory=dict)

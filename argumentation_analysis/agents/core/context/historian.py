@@ -5,12 +5,12 @@ document. Its output is labelled **model knowledge**, in the state and in the
 render, and never reads as the text's own content.
 
 What it writes (``state.historical_context``): a one-line ``setting``, the
-country and the decade or the century; a one-sentence situation; then items — what each side stood to gain or to lose, why the question was open,
-what made the choice hard — each with a confidence and a ``supports`` hint
-naming which element of the document the claim explains, and ``blind_spot``
-(#3432 ask 2): what the thesis leaves out, historically. No quotation: a quote
-would make the claim look textual, which is the failure mode this module exists
-to prevent.
+country and the decade or the century; a one-sentence situation; then items —
+what each side stood to gain or to lose, why the question was open, what made
+the choice hard — each with a confidence and a ``supports`` hint naming which
+element of the document the claim explains, and ``blind_spot`` (#3432 ask 2):
+what the thesis leaves out, historically. No quotation: a quote would make the
+claim look textual, which is the failure mode this module exists to prevent.
 
 It was first asked for the period, the place and the actors. Those are the
 details a model remembers wrongly: 42 statements of 246 were false over four

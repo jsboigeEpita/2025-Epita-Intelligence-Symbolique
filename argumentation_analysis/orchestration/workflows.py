@@ -1279,8 +1279,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "historian",
             capability="historical_context",
-            # #3377 — extract only: saying what was at stake needs the metadata and
-            # the text, not the extracted arguments. Declaring `stakes` here
+            # #3377 — extract only: saying what was at stake needs the metadata
+            # and the text, not the extracted arguments. Declaring `stakes` here
             # would push the whole formal branch (nl_to_logic depends on the
             # historian) one level later for an enrichment the prompt treats as
             # best-effort — the DAG pays for what it can use.
