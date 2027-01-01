@@ -637,6 +637,9 @@ class CounterStrategy:
     strategy: str
     target_arg_id: str
     snippet: str
+    # #4439 — what an objection without a target argument answers: the finding
+    # it was written from, named; empty when the state does not say.
+    answers: str = ""
     # #4176 — whether the document replies to this objection, in one of the two
     # fixed forms; empty when the run did not ask.
     reply_note: str = ""
@@ -3871,6 +3874,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
             CounterStrategy(
                 strategy=str(ca.get("strategy", "")),
                 target_arg_id=str(tid),
+                answers="" if tid else _finding_answered(state, ca, fallacies),
                 snippet=_truncate(content, OWN_SENTENCE_CAP),
                 reply_note=reply_note(ca),
                 outside_note=outside_fact_note(ca),
@@ -4286,6 +4290,37 @@ def _strategy_suffix(strategy: str) -> str:
     return f" ({s})" if s else ""
 
 
+def _finding_answered(
+    state: Any, counter: Mapping[str, Any], fallacies: Mapping[str, Any]
+) -> str:
+    """What an objection without a target argument answers, or ``""``.
+
+    #4439 — every such objection of c30 was written from a fallacy the record
+    names (``source_fallacy_id``, #4284): the reference map reads that link,
+    and the conclusion printed « Pour contrer  : … » for 24 of the 64
+    objections it listed. The passage is quoted when the document carries it.
+    """
+    finding = fallacies.get(str(counter.get("source_fallacy_id") or ""))
+    name = str(finding.get("type") or "").strip() if isinstance(finding, dict) else ""
+    if not name:
+        return ""
+    quote = truncate_at_boundary(
+        quotation_of_document(state, finding.get("problematic_quote")),
+        CITED_UNIT_TEXT_CAP,
+    )
+    return (
+        f"le sophisme « {name} »"
+        + ("" if is_speaker_move(finding) else ", que le locuteur ne commet pas")
+        + (f", passage cité : « {quote} »" if quote else "")
+    )
+
+
+def _countered(counter: CounterStrategy) -> str:
+    """The opening of an objection's line: never an empty place (#4439)."""
+    target = counter.target_arg_id or counter.answers
+    return f"Pour contrer {target}" if target else "Objection sans argument désigné"
+
+
 def _speaker_marker(speakers: Mapping[str, str], unit_id: str) -> str:
     """#3559 — the claim line's speaker marker, ``""`` when no tag was read."""
     tag = (speakers or {}).get(unit_id) or ""
@@ -4480,8 +4515,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     if _n_un:
         _unattached_lines.append(
             f"  - [sophisme du locuteur sans passage localisable] "
-            f"{accord(_n_un, 'sophisme', 'sophismes')} "
-            f"{accord(_n_un, 'relevé', 'relevés')} sur l'ensemble du discours, "
+            f"{accord(_n_un, 'sophisme relevé', 'sophismes relevés')} "
+            "sur l'ensemble du discours, "
             "sans passage : la détection porte sur l'argumentation d'ensemble, "
             "pas sur une unité précise — ne la présente pas comme l'absence "
             "de point faible."
@@ -4491,8 +4526,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # conclusion would contradict the finding Act II shows.
         _unattached_lines.append(
             f"  - [sophisme du locuteur hors des arguments retenus] "
-            f"{accord(_n_quoting, 'sophisme', 'sophismes')} "
-            f"{accord(_n_quoting, 'relevé', 'relevés')} sur un passage du texte "
+            f"{accord(_n_quoting, 'sophisme relevé', 'sophismes relevés')} "
+            "sur un passage du texte "
             "qui n'appartient à aucun des arguments retenus — ce n'est pas "
             "l'absence de point faible."
         )
@@ -4595,7 +4630,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     )[:_COUNTER_LIST_CAP]
     if shown_counters:
         counters_lines = "\n".join(
-            f"  - Pour contrer {cs.target_arg_id}{_strategy_suffix(cs.strategy)} : {cs.snippet}"
+            f"  - {_countered(cs)}{_strategy_suffix(cs.strategy)} : {cs.snippet}"
             + (f"\n    {cs.reply_note}" if cs.reply_note else "")
             # #4288 — the reader is told that the objection rests on a fact the
             # text does not state, so that it is not taken as established.

@@ -286,6 +286,8 @@ class TestBuildEvidence:
             "strategy",
             "target_arg_id",
             "snippet",
+            # #4439 — what an objection without a target argument answers.
+            "answers",
             "reply_note",
             # #4288 — the note saying the objection rests on a fact from
             # outside the text: a note, not a verdict.
