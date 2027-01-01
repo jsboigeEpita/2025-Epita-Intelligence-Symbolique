@@ -1313,15 +1313,12 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
             "Ce texte est caractérisé comme vertueux par le pipeline (zéro\n"
             "sophisme localisé + vertus mesurées). Le spectre ci-dessous reste ce\n"
             "qu'un auditeur averti GUILLETAIT pour ce genre — mais le texte ne\n"
-            "dérape pas : l'anticipation ne s'est pas concrétisée. Cadre donc le\n"
-            "spectre comme « ce qui aurait pu déraper et ne dérape pas », en\n"
-            "honnêteté avec ce qui tient (vertus mesurées). Ne\n"
-            "fabrique JAMAIS de sophisme pour valider l'attente.\n"
+            "dérape pas : l'anticipation ne s'est pas concrétisée. Les vertus\n"
+            "mesurées caractérisent ce qui tient.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
         )
         spectrum_coda = (
-            " Sur un texte vertueux, ces familles sont l'attente NON concrétisée "
-            "— dis ce qui aurait pu déraper et ne dérape pas."
+            " Sur un texte vertueux, ces familles sont l'attente NON concrétisée."
         )
     else:
         virtuous_section = ""

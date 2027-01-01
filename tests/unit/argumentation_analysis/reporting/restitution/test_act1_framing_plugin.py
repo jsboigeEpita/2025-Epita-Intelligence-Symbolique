@@ -565,7 +565,10 @@ class TestVirtuousMode:
         ev = build_act1_evidence(_virtuous_state())
         prompt = build_act1_prompt(ev)
         assert "MODE VIRTUEUX" in prompt
-        assert "dérape pas" in prompt  # "ce qui aurait pu déraper et ne dérape pas"
+        assert "dérape pas" in prompt
+        assert "l'anticipation ne s'est pas concrétisée" in prompt
+        assert "Cadre donc le" not in prompt
+        assert "dis ce qui aurait pu déraper" not in prompt
         # non-virtuous: no virtuous shift
         ev2 = build_act1_evidence(_political_state())
         assert "MODE VIRTUEUX" not in build_act1_prompt(ev2)
