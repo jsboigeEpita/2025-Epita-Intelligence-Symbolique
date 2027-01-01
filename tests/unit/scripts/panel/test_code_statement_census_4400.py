@@ -221,6 +221,31 @@ def test_coverage_span_checks_printed_extent_against_recorded_positions():
     }
 
 
+def test_synthesis_span_uses_fallacy_ids_and_target_positions():
+    state = {
+        "raw_text": "0123456789",
+        "identified_arguments": {"a": "argument"},
+        "argument_provenance": {"a": {"offset": 2, "source_quote": "123456"}},
+        "identified_fallacies": {
+            "f": {"target_argument_id": "a", "justification": "abc"}
+        },
+        "analysis_coverage": {
+            "synthesis_fallacies": {
+                "k": 1,
+                "N": 1,
+                "unit_ids": ["f"],
+                "span_start": 0.2,
+                "span_end": 0.5,
+            }
+        },
+    }
+    assert census.coverage_span_screen(state) == {"said": 1, "matches": 1}
+    state["analysis_coverage"]["synthesis_fallacies"]["span_end"] = 0.8
+    assert census.coverage_span_screen(state) == {"said": 1, "different": 1}
+    state["identified_fallacies"] = {}
+    assert census.coverage_span_screen(state)["unknown_unresolved"] == 1
+
+
 def test_arbitration_grounded_check_uses_graph_not_recorded_survivors():
     frame = {
         "name": "dung_arbitration",

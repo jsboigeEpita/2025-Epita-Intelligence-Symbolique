@@ -1223,7 +1223,7 @@ def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
         (s for s in lines if s.startswith("Unités examinées à chaque étape : ")), ""
     )
     entries = [
-        fig
+        (phase, fig)
         for phase, fig in sorted(table.items())
         if phase != "anchor_census" and isinstance(fig, dict) and "k" in fig
     ]
@@ -1233,7 +1233,7 @@ def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
         state.get("identified_arguments"),
         state.get("argument_provenance"),
     )
-    for index, fig in enumerate(entries):
+    for index, (phase, fig) in enumerate(entries):
         if "span_start" not in fig or "span_end" not in fig:
             continue
         result["said"] += 1
@@ -1257,15 +1257,30 @@ def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
         spans = []
         unresolved = False
         for unit in ids:
-            entry = provenance.get(unit)
-            if unit not in arguments or not isinstance(entry, dict):
-                unresolved = True
-                continue
+            if phase == "synthesis_fallacies":
+                fallacies = state.get("identified_fallacies")
+                finding = fallacies.get(unit) if isinstance(fallacies, dict) else None
+                if not isinstance(finding, dict):
+                    unresolved = True
+                    continue
+                target = finding.get("target_argument_id")
+                entry = provenance.get(target) if isinstance(target, str) else None
+                if not isinstance(entry, dict):
+                    unresolved = True
+                    continue
+                key = str(finding.get("justification") or unit)
+            else:
+                entry = provenance.get(unit)
+                if unit not in arguments or not isinstance(entry, dict):
+                    unresolved = True
+                    continue
+                quote = entry.get("source_quote")
+                key = (
+                    quote if isinstance(quote, str) and quote else str(arguments[unit])
+                )
             offset = entry.get("offset")
             if isinstance(offset, bool) or not isinstance(offset, int):
                 continue
-            quote = entry.get("source_quote")
-            key = quote if isinstance(quote, str) and quote else str(arguments[unit])
             spans.append((offset, min(offset + len(key), len(text))))
         if unresolved or not spans:
             result["unknown"] += 1
