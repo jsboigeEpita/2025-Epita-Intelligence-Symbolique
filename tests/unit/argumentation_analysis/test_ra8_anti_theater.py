@@ -108,21 +108,31 @@ class TestRankingFailLoud:
 
 
 @pytest.mark.jpype
-class TestBipolarFailLoud:
-    def test_raises_runtime_error(self):
-        # Force the handler import to fail (JVM-unavailable scenario) — on a
-        # JVM-available machine (CI/agent) the real handler would run and never
-        # fail-loud, so we mock it to fail exactly as the file docstring says.
-        # #1583: family-(a) — a collateral LLM call leaks before the import
-        # fails; the verdict (RuntimeError) depends on the import, not the
-        # model. Patch the AsyncOpenAI ctor (mechanism M2).
+class TestBipolarFabricatesNoVerdict:
+    """#3544 — the bipolar phase calls no JVM solver, and fabricates no verdict.
+
+    RA-8 checked that a failing handler import made the phase RAISE, so that
+    no synthetic Python fallback could enter the state as an authentic formal
+    analysis (#1019). The solver's call left the phase (#3544): there is no
+    handler import to fail, and therefore no extension verdict to fabricate.
+    The anti-theater property is kept in the form that still applies — the
+    payload carries no extension set at all, and says the solver did not run.
+    """
+
+    def test_no_verdict_is_fabricated_when_the_handler_is_unavailable(self):
+        # The handler module is made unimportable, as the file's pattern
+        # does. The phase must not need it — and must not carry an
+        # extension verdict it never computed.
         with patch(
             "openai.AsyncOpenAI", side_effect=RuntimeError("no-network-1583")
         ), mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.bipolar_handler": None},
         ):
-            with pytest.raises(RuntimeError, match="Bipolar analysis"):
-                _run(_invoke_bipolar(_INPUT, _CTX))
+            result = _run(_invoke_bipolar(_INPUT, _CTX))
+
+        assert "extensions" not in result
+        assert result.get("degraded") is None
+        assert result["statistics"]["solver"] == "not_called"
 
 
 class TestABAFailLoud:

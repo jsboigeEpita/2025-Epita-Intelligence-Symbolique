@@ -1003,7 +1003,13 @@ def _declare_tweety_slots(
     slots_declared: List[str] = []
     skipped: List[Tuple[str, str]] = []
     for name, caps, desc, invoke_fn in tweety_handlers:
-        requirements = [] if name == "asp_reasoning_handler" else ["jvm"]
+        # #3544: the bipolar phase needs no JVM — the solver's call left it,
+        # and the support relation, the cycles and the articulation points are
+        # computed JVM-free. The ASP route has a Python backend for the same
+        # reason (its slot is declared without a JVM requirement too).
+        requirements = (
+            [] if name in ("asp_reasoning_handler", "bipolar_handler") else ["jvm"]
+        )
         try:
             registry.register_service(
                 name=name,

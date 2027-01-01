@@ -12,7 +12,9 @@ the Act III reader NAMES it → the privacy scrub opacifies the named beliefs.
 Kill-set B (the reader-side naming promised by the incr-1/2 test header). The
 insight algorithm itself stays pinned in ``test_belief_revision_insight_1646``.
 
-Three producer states, never two (mirror ``test_bipolar_honest_degraded_1645``):
+Three producer states, never two (the same shape the bipolar phase used to
+have — #3544 retired the bipolar solver's call, and with it the two states
+that call needed; the belief-revision phase keeps all three):
   - JVM absent ⇒ honest-absent: a degraded dict WITH the minimal-retraction
     insight (computed JVM-free), the phase continues. The insight no longer dies
     on the degraded path — the whole point of computing it JVM-free.

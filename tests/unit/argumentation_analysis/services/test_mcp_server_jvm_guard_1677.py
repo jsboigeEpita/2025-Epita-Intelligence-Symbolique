@@ -33,7 +33,7 @@ simulate "jpype not importable" is a ``sys.meta_path`` finder that refuses
 ``agents.core.logic`` / ``jvm_setup`` module objects and makes *later,
 unrelated* tests fail — the exact CI regression the sibling #1677 test caused
 in its first revision. A subprocess isolates the meta_path manipulation
-completely (mirror of ``test_bipolar_jvm_guard_1677.py``).
+completely (mirror of ``test_bipolar_solver_leaves_the_phase_3544.py``).
 
 The probe also stubs ``mcp.server.MCPServer`` (imported at ``main.py:12``) so it
 does not depend on the ``mcp`` package being installed or its version (coord Q2
@@ -269,7 +269,7 @@ def test_mcp_server_boots_degraded_without_jpype() -> None:
     degraded JVM state (not running / unhealthy) — the honest-absent contract.
 
     Run in a subprocess so the meta_path blocker never pollutes the main pytest
-    session (mirror of ``test_bipolar_jvm_guard_1677.py``).
+    session (mirror of ``test_bipolar_solver_leaves_the_phase_3544.py``).
     """
     marker = _run_probe()
     assert marker.startswith("RETURNED "), (
