@@ -192,7 +192,10 @@ def metadata_fields_with_a_value(metadata: Dict[str, Any]) -> Dict[str, Any]:
 # #1914 — cap for the extracted interpretive question (the carrier that
 # rides into the Acte III prompt): a runaway paragraph under the marker
 # must not balloon the conclusion's data block.
-_QUESTION_CAP = 400
+# The report prints this text under its own heading, so the bound sits above
+# what a question measures: 43 of 931 recorded questions were longer than the
+# former 400 characters and ended in the middle of a word; the longest is 531.
+_QUESTION_CAP = 800
 
 # #1914 — the closing marker line the conductor is instructed to emit, and
 # the extractor reads back. Markdown bold around it is tolerated.
