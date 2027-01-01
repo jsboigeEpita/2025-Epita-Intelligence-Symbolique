@@ -103,6 +103,32 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    Reworded(
+        "#4309",
+        ("act1",),
+        "  ne l'invente JAMAIS.",
+        "  ne l'invente JAMAIS.\n"
+        "- Le spectre est soit dérivé du genre, soit général — la note ci-dessous\n"
+        "  dit pourquoi. Ne prétends pas une dérivation que tu n'as pas.",
+    ),
+    Reworded(
+        "#4309",
+        ("act2",),
+        "  Pour Dung : si tu cites la volumétrie du graphe, reprends le pont ",
+        "  Pour Dung : le graphe est BÂTI à partir des arguments retenus "
+        "pour le graphe (pas un oracle externe) — cadre-le comme une "
+        "réorganisation du matériau extrait, pas comme une vérification "
+        "indépendante. Si tu cites la volumétrie du graphe, reprends le pont ",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "  l'accompagnement. Un label hors\n",
+        "  l'accompagnement. Un item [preference] est la préférence de la\n"
+        "  délibération collective — le coup que son vote a placé en tête :\n"
+        "  rends-le comme tel (un choix de la délibération, jamais une force\n"
+        "  établie par un solveur) et jamais au-dessus d'un P1. Un label hors\n",
+    ),
     # #4309: restore the former missing-axis instruction for older digests.
     Reworded(
         "#4309",

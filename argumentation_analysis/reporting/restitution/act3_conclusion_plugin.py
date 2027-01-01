@@ -4936,10 +4936,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "- HIÉRARCHIE : fonde le deuxième paragraphe sur la HIÉRARCHIE DU VERDICT\n"
         "  ci-dessus, dans cet ordre — les P1 (points décisifs) d'abord,\n"
         "  puis les tensions, puis\n"
-        "  l'accompagnement. Un item [preference] est la préférence de la\n"
-        "  délibération collective — le coup que son vote a placé en tête :\n"
-        "  rends-le comme tel (un choix de la délibération, jamais une force\n"
-        "  établie par un solveur) et jamais au-dessus d'un P1. Un label hors\n"
+        "  l'accompagnement. Un label hors\n"
         "  hiérarchie est du contexte : il peut illustrer, jamais porter le\n"
         "  verdict. Ne rejoue pas chaque label au même niveau.\n"
     )
