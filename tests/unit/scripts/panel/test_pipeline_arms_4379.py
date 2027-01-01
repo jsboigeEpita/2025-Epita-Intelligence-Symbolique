@@ -271,17 +271,19 @@ def test_c30s_settings_name_the_two_switches_that_differed() -> None:
     assert (values[BLIND].value, values[BLIND].default) == ("off", "withdraw")
     assert (values[READ_FIRST].value, values[READ_FIRST].default) == ("on", "off")
     # The seven other settings the launcher wrote out are the defaults.
-    assert [
+    assert sorted(
         name for name, held in C30_SETTINGS.items() if not values[name].differs
-    ] == [
-        "ARGUMENTATION_BUDGET_PRIORITY",
-        "ARGUMENTATION_CARRYING_FALLACIES",
-        "ARGUMENTATION_FORMAL_PRIORITY",
-        "ARGUMENTATION_OBJECTION_AIM",
-        "ARGUMENTATION_SPEAKER_PARTY_CHECK",
-        "ARGUMENTATION_UNIT_CUT",
-        "ARGUMENTATION_WIDENET_OCCURRENCES",
-    ]
+    ) == sorted(
+        [
+            "ARGUMENTATION_BUDGET_PRIORITY",
+            "ARGUMENTATION_CARRYING_FALLACIES",
+            "ARGUMENTATION_FORMAL_PRIORITY",
+            "ARGUMENTATION_OBJECTION_AIM",
+            "ARGUMENTATION_SPEAKER_PARTY_CHECK",
+            "ARGUMENTATION_UNIT_CUT",
+            "ARGUMENTATION_WIDENET_OCCURRENCES",
+        ]
+    )
 
 
 def test_c30_would_run_only_with_its_two_reasons() -> None:
