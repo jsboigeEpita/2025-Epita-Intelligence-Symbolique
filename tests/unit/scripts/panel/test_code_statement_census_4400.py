@@ -2,6 +2,9 @@
 
 from types import SimpleNamespace
 
+from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    _setaf_finding,
+)
 from argumentation_analysis.reporting.restitution.specialist_roles import RoleAssignment
 from scripts.panel import code_statement_census_4400 as census
 from scripts.panel.code_statement_census_4400 import (
@@ -12,6 +15,7 @@ from scripts.panel.code_statement_census_4400 import (
     quality_percentage_verdict,
     quality_population_verdict,
     setaf_attacker_screen,
+    setaf_member_verdict,
 )
 
 
@@ -124,6 +128,26 @@ def test_setaf_screen_counts_repeated_members_without_claiming_emission():
     }
     assert setaf_attacker_screen(state) == {"attacks": 2, "repeated": 1}
     assert setaf_attacker_screen({}) == {}
+
+
+def test_setaf_emitted_member_count_checks_distinct_raw_members():
+    attacks = [{"attackers": ["a", "a"], "target": "b"}]
+    state = {
+        "dung_frameworks": {"frame": {"formalism_specific": {"set_attacks": attacks}}}
+    }
+    false_statement = "une coalition de 2 arguments (« a », « a ») renverse « b » qu'aucun ne renverse seul"
+    assert setaf_member_verdict(state, false_statement) == "false"
+    emitted = _setaf_finding(SimpleNamespace(**state))
+    if emitted is not None:  # After #4407 the producer may correctly suppress it.
+        assert setaf_member_verdict(state, emitted.statement) == "false"
+    attacks[0]["attackers"] = ["a", "c"]
+    true_statement = "une coalition de 2 arguments (« a », « c ») renverse « b » qu'aucun ne renverse seul"
+    assert setaf_member_verdict(state, true_statement) == "true"
+    assert setaf_member_verdict(state, false_statement) == "unknown"
+    assert (
+        setaf_member_verdict(state, true_statement + "; une coalition de ?")
+        == "unknown"
+    )
 
 
 def test_structured_findings_are_counted_but_not_certified(monkeypatch):

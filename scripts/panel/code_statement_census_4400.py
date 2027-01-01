@@ -76,6 +76,53 @@ def setaf_attacker_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def setaf_member_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check coalition member counts against raw attacks, not irreducibility."""
+    claims = re.findall(
+        r"une coalition de (\d+) arguments \((.*?)\) renverse « (.*?) »", statement
+    )
+    frames = state.get("dung_frameworks")
+    if (
+        not claims
+        or len(claims) != statement.count("une coalition de ")
+        or not isinstance(frames, dict)
+    ):
+        return "unknown"
+
+    def displayed(value: Any) -> str:
+        text = str(value).strip()
+        return text if len(text) <= 120 else text[:120].rstrip() + " […]"
+
+    verdicts = []
+    for number, listed, target in claims:
+        candidates = []
+        for frame in frames.values():
+            sidecar = (
+                frame.get("formalism_specific") if isinstance(frame, dict) else None
+            )
+            attacks = sidecar.get("set_attacks") if isinstance(sidecar, dict) else None
+            if not isinstance(attacks, list):
+                continue
+            for attack in attacks:
+                if not isinstance(attack, dict) or not isinstance(
+                    attack.get("attackers"), list
+                ):
+                    continue
+                members = [
+                    str(x).strip() for x in attack["attackers"] if str(x).strip()
+                ]
+                rendered = ", ".join(f"« {displayed(x)} »" for x in members)
+                if rendered == listed and displayed(attack.get("target")) == target:
+                    candidates.append(len(set(members)) == int(number))
+        if not candidates or len(set(candidates)) != 1:
+            verdicts.append("unknown")
+        else:
+            verdicts.append("true" if candidates[0] else "false")
+    if "false" in verdicts:
+        return "false"
+    return "unknown" if "unknown" in verdicts else "true"
+
+
 def penalty_verdict(state: Mapping[str, Any], argument: str) -> str:
     """Check the recorded penalty, without using the producer's quality reader.
 
@@ -278,6 +325,10 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         counts[f"structured_{name}_unknown"] += 1
+        if capability == "setaf_reasoning":
+            counts["setaf_members_said"] += 1
+            verdict = setaf_member_verdict(state, finding.statement)
+            counts[f"setaf_members_{verdict}"] += 1
     return counts
 
 
@@ -323,6 +374,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"screen.setaf_attacks total={totals['setaf_attacks']} "
         f"repeated={totals['setaf_repeated']} "
         f"states_with_repeated={totals['setaf_states_with_repeated']}"
+    )
+    print(
+        f"structured.setaf.member_count said={totals['setaf_members_said']} "
+        f"true={totals['setaf_members_true']} false={totals['setaf_members_false']} "
+        f"unknown={totals['setaf_members_unknown']}"
     )
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]
