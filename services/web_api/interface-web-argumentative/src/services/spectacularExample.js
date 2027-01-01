@@ -250,7 +250,7 @@ export const EXAMPLE_SPECTACULAR = {
         },
         {
           key: 'ensemble',
-          label: 'Les arguments qui tiennent ensemble',
+          label: 'Les arguments qui restent quand on écarte ceux que notre recherche signale',
           kind: 'items',
           value: [{ Argument: EXAMPLE_ARGUMENT }],
         },

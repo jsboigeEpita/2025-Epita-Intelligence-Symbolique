@@ -368,7 +368,7 @@ class TestTheStubsRunOfBeliefs:
             "non sur ce qu'ils disent."
         )
 
-    def test_the_two_arguments_that_hold_together_are_shown(
+    def test_the_two_arguments_left_by_the_set_are_shown(
         self, stub: ModuleType, answer: Dict[str, Any]
     ) -> None:
         """#4370 — the set that leaves out the flagged argument is formed;

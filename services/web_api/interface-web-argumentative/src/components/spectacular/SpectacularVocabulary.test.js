@@ -60,7 +60,7 @@ const RUN_SECTIONS = [
     },
     {
       key: 'ensemble',
-      label: 'Les arguments qui tiennent ensemble',
+      label: 'Les arguments qui restent quand on écarte ceux que notre recherche signale',
       kind: 'items',
       value: [{ Argument: HELD_TOGETHER }],
     },
@@ -156,7 +156,7 @@ describe("#4374 — les mots du visiteur", () => {
       "L'analyse a essayé 2 ensembles",
     );
     expect(section.textContent).toContain(
-      'Les arguments qui tiennent ensemble',
+      'Les arguments qui restent quand on écarte ceux que notre recherche signale',
     );
     // And the argument the set keeps, by its words.
     expect(section.textContent).toContain(HELD_TOGETHER);

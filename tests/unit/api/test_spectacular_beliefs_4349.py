@@ -748,13 +748,16 @@ class TestTheSetTheSearchForms:
             "L'ensemble entier, lui, se contredit. " + _LIMIT + " " + _RANK_SETS
         )
 
-    def test_the_arguments_that_hold_together_are_shown_by_their_words(
+    def test_the_arguments_left_by_the_set_are_shown_by_their_words(
         self, formed: SimpleNamespace
     ) -> None:
         section = _fields(formed.state, "ensembles")
         assert [field["key"] for field in section["fields"]] == ["constat", "ensemble"]
         members = _field(section, "ensemble")
-        assert members["label"] == "Les arguments qui tiennent ensemble"
+        assert (
+            members["label"]
+            == "Les arguments qui restent quand on écarte ceux que notre recherche signale"
+        )
         assert members["kind"] == "items"
         # The argument that is flagged is not among them: it is on the page
         # in its own section, with why.

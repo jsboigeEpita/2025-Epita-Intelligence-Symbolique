@@ -527,7 +527,7 @@ def test_below_reads_the_states_of_the_subdirectories(
     assert _line(out, "rule of this checkout: the set is formed").endswith(": 2")
 
 
-def test_two_directories_are_counted_together(
+def test_two_directories_make_one_census(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Several directories: one census, every state counted once."""

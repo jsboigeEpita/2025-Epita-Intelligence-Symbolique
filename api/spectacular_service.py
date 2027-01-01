@@ -1477,7 +1477,11 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
         capabilities=("atms_reasoning",),
         fields=(
             FieldSpec("constat", "Ce que l'analyse a enregistré", "text"),
-            FieldSpec("ensemble", "Les arguments qui tiennent ensemble", "items"),
+            FieldSpec(
+                "ensemble",
+                "Les arguments qui restent quand on écarte ceux que notre recherche signale",
+                "items",
+            ),
         ),
         read=_read_ensembles,
     ),
