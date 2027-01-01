@@ -51,6 +51,31 @@ STRUCTURED_CAPABILITIES = (
 )
 
 
+def setaf_attacker_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Count raw attacks with repeated non-empty members, not emitted claims."""
+    result: Counter[str] = Counter()
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, dict):
+        return result
+    for frame in frameworks.values():
+        if not isinstance(frame, dict):
+            continue
+        sidecar = frame.get("formalism_specific")
+        attacks = sidecar.get("set_attacks") if isinstance(sidecar, dict) else None
+        if not isinstance(attacks, list):
+            continue
+        for attack in attacks:
+            if not isinstance(attack, dict) or not isinstance(
+                attack.get("attackers"), list
+            ):
+                continue
+            members = [str(x).strip() for x in attack["attackers"] if str(x).strip()]
+            result["attacks"] += 1
+            if len(members) != len(set(members)):
+                result["repeated"] += 1
+    return result
+
+
 def penalty_verdict(state: Mapping[str, Any], argument: str) -> str:
     """Check the recorded penalty, without using the producer's quality reader.
 
@@ -205,6 +230,10 @@ def quality_percentage_verdict(
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
+    screened = setaf_attacker_screen(state)
+    counts["setaf_attacks"] = screened["attacks"]
+    counts["setaf_repeated"] = screened["repeated"]
+    counts["setaf_states_with_repeated"] = int(screened["repeated"] > 0)
     view = SimpleNamespace(**state)
     for role in classify_specialist_roles(view):
         if role.role == "decisif":
@@ -290,6 +319,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
         )
+    print(
+        f"screen.setaf_attacks total={totals['setaf_attacks']} "
+        f"repeated={totals['setaf_repeated']} "
+        f"states_with_repeated={totals['setaf_states_with_repeated']}"
+    )
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]
         print(f"unverified.structured.{capability} said={count} unknown={count}")

@@ -11,6 +11,7 @@ from scripts.panel.code_statement_census_4400 import (
     penalty_verdict,
     quality_percentage_verdict,
     quality_population_verdict,
+    setaf_attacker_screen,
 )
 
 
@@ -111,6 +112,18 @@ def test_extension_decodability_is_not_graph_decodability():
     assert dung_extension_verdict(state, "Dung grounded") == "true"
     state["dung_frameworks"]["two"] = frame.copy()
     assert dung_extension_verdict(state, "Dung grounded") == "unknown"
+
+
+def test_setaf_screen_counts_repeated_members_without_claiming_emission():
+    attacks = [
+        {"attackers": ["a", "a"], "target": "b"},
+        {"attackers": ["a", "b"], "target": "c"},
+    ]
+    state = {
+        "dung_frameworks": {"frame": {"formalism_specific": {"set_attacks": attacks}}}
+    }
+    assert setaf_attacker_screen(state) == {"attacks": 2, "repeated": 1}
+    assert setaf_attacker_screen({}) == {}
 
 
 def test_structured_findings_are_counted_but_not_certified(monkeypatch):
