@@ -73,6 +73,26 @@ def head_sentences(s: Any, cap: int = 320) -> str:
     return cut.rsplit(" ", 1)[0] + " […]"
 
 
+#: What the recorder appends to a finding's reason, for us: the descent's own
+#: trace (the reason again, under an English heading) and the taxonomy key.
+_TRACE_MARKS = re.compile(r"\s*\[(?:taxonomy|trace):[^\]]*\]")
+
+#: A recorded reason is two sentences at most (#4271, point 2): 427 characters
+#: at the longest on the 205 reasons of c30. The cap is a guard, not a cut.
+REASON_CAP = 480
+
+
+def reason_of(text: Any) -> str:
+    """The reason of a finding, without the trace the recorder adds to it.
+
+    #4271 — on the ten c30 reports the map printed ``[taxonomy:N]`` ten times
+    and the descent's English trace once, and it cut 79 reasons of 91
+    because the trace counted in their length.
+    """
+    said = str(text or "").split("| Reasoning path")[0]
+    return one_line(_TRACE_MARKS.sub("", said))
+
+
 def norm_map(text: str) -> tuple[str, list[int]]:
     chars, idx = [], []
     for i, ch in enumerate(text.lower()):
@@ -287,13 +307,12 @@ def review_fallacies(item: Record) -> list[Record]:
     for f in found if isinstance(found, list) else []:
         if not isinstance(f, dict) or not one_line(f.get("fallacy_type")):
             continue
-        said = str(f.get("explanation") or "").split("| Reasoning path")[0]
         out.append(
             dict(
                 type=f.get("fallacy_type"),
                 family=f.get("family"),
                 confidence=f.get("confidence"),
-                justification=one_line(said),
+                justification=reason_of(f.get("explanation")),
                 move_author=f.get("move_author") or "speaker",
                 taxonomy_path=f.get("taxonomy_path"),
             )
@@ -710,7 +729,7 @@ def render_map(
             )
             lines.append(
                 f"- Sophisme relevé — {one_line(f.get('type'))} (famille {one_line(f.get('family'))} ; "
-                f"{detector_confidence_note(confidence_of(f))}{who}) : {head_sentences(f.get('justification'))}"
+                f"{detector_confidence_note(confidence_of(f))}{who}) : {head_sentences(reason_of(f.get('justification')), REASON_CAP)}"
             )
         cs = m["counters"]
         shown = 0

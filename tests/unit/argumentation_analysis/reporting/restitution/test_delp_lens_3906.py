@@ -100,8 +100,9 @@ PROGRAM = [
     "compte_juste(registre) -< note(garde).",
     "note(garde).",
     "~compte_juste(registre) -< conteste(villageois).",
+    "conteste(villageois).",
 ]
-SOURCES: List[List[str]] = [["arg1"], ["arg1"], ["arg2"]]
+SOURCES: List[List[str]] = [["arg1"], ["arg1"], ["arg2"], ["arg2"]]
 
 
 def _routes() -> Dict[str, Any]:
@@ -203,7 +204,7 @@ def test_delp_verdict_record_keeps_query_without_polarity() -> None:
     assert positive["arg_1"][0].records == expected
     assert negative["arg_1"][0].records == expected
     both_camps = lc._delp_signals(
-        _state(sources=[["arg1"], ["arg1"], ["arg1"]]),
+        _state(sources=[["arg1"]] * 4),
         {"arg_1", "arg_2", "arg_3"},
     )
     assert both_camps["arg_1"][0].records == expected
@@ -283,15 +284,22 @@ def test_an_ambiguous_join_names_no_passage() -> None:
 def test_the_line_is_looked_up_by_its_raw_index() -> None:
     """A blank line sits before the rule: the sources are aligned on the RAW
     lines, so a reader that indexed a stripped list would miss the rule."""
-    program = ["note(garde).", "", "compte_juste(registre) -< note(garde)."]
-    sources: List[List[str]] = [["arg2"], [], ["arg1"]]
+    program = ["note(garde).", ""] + PROGRAM[:1] + PROGRAM[2:]
+    sources: List[List[str]] = [["arg2"], [], ["arg1"], [], ["arg2"]]
     signals = _delp(_state(program=program, sources=sources))
     assert signals["arg_1"].kind == lc.DELP_WARRANTED
     assert "arg_2" not in signals
 
 
+def test_a_query_nothing_opposes_names_no_passage() -> None:
+    """#4377: one side only, so the verdict could not have been otherwise —
+    the rule against is missing, or its condition is never met."""
+    assert _delp(_state(program=PROGRAM[:2], sources=SOURCES[:2])) == {}
+    assert _delp(_state(program=PROGRAM[:3], sources=SOURCES[:3])) == {}
+
+
 def test_a_passage_in_both_camps_is_mixed() -> None:
-    program = PROGRAM + ["~compte_juste(registre) -< doute(garde)."]
+    program = PROGRAM + ["~compte_juste(registre) -< note(garde)."]
     sources = SOURCES + [["arg1"]]
     signal = _delp(_state(program=program, sources=sources))["arg_1"]
     assert signal.roles == (lc.ROLE_PORTEUR, lc.ROLE_FRAGILE)

@@ -31,7 +31,8 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
     "speaker_party_check": (
         ("off", "on"),
         "ask the whole document who speaks and which parties it names before "
-        "Act I calls them unverified (#3556); off when left out, one call",
+        "Act I calls them unverified (#3556); on when left out, one call, counted "
+        "in the bound",
     ),
 }
 

@@ -64,10 +64,13 @@ RUN_NAME = "spectacular_analysis"
 INVENTED_MODEL = "invented-model-3658"
 NON_ARGUMENTATIVE = "doc_t3"
 #: What one document may cost when no arm is named: the acts, the blind-spot
-#: check the pipeline runs before Act III (#3748), and the check on the acts'
-#: openings (#4090).
+#: check the pipeline runs before Act III (#3748), the check of speaker, parties
+#: and place (#3556), and the check on the acts' openings (#4090).
 CALLS_PER_DOCUMENT = (
-    live.ACT_CALLS_PER_DOCUMENT + blind_spot_check.MAX_CALLS + opening_check.MAX_CALLS
+    live.ACT_CALLS_PER_DOCUMENT
+    + blind_spot_check.MAX_CALLS
+    + speaker_party_check.MAX_CALLS
+    + opening_check.MAX_CALLS
 )
 
 
@@ -720,12 +723,14 @@ def test_the_control_runs_the_real_writers_and_reverts_the_bookkeeping(
     # it. The tag keeps the record's (its absence), like ``rests_on_armed``.
     # ``blind_spot_check_armed`` joined it when the check became the default
     # (#3748): a control's own setup now names it. Same for
-    # ``opening_check_armed`` (#4090) and ``objection_aim_armed`` (#4176).
+    # ``speaker_party_check_armed`` (#3556), ``opening_check_armed`` (#4090) and
+    # ``objection_aim_armed`` (#4176).
     assert row["reverted"] == [
         "workflow_results",
         "phases_left_out",
         "formal_priority_armed",
         "blind_spot_check_armed",
+        "speaker_party_check_armed",
         "objection_aim_armed",
         "opening_check_armed",
     ]
@@ -1596,6 +1601,7 @@ def test_the_call_bound_counts_the_check_the_pipeline_will_run(
     from argumentation_analysis.orchestration import unified_pipeline as up
 
     monkeypatch.setenv(opening_check.OPENING_CHECK_ENV_VAR, "off")
+    monkeypatch.setenv(speaker_party_check.CHECK_ENV_VAR, "off")
     if environment is None:
         monkeypatch.delenv(blind_spot_check.BLIND_SPOT_CHECK_ENV_VAR, raising=False)
     else:
@@ -1608,10 +1614,10 @@ def test_the_call_bound_counts_the_check_the_pipeline_will_run(
 @pytest.mark.parametrize(
     "environment, arms, checked",
     [
-        (None, None, False),
-        ("on", None, True),
-        ("on", {"speaker_party_check": "off"}, False),
-        (None, {"speaker_party_check": "on"}, True),
+        (None, None, True),
+        ("off", None, False),
+        ("off", {"speaker_party_check": "on"}, True),
+        (None, {"speaker_party_check": "off"}, False),
     ],
 )
 def test_the_call_bound_counts_the_speaker_check_the_pipeline_will_run(
@@ -1620,7 +1626,7 @@ def test_the_call_bound_counts_the_speaker_check_the_pipeline_will_run(
     arms: Optional[Dict[str, str]],
     checked: bool,
 ) -> None:
-    """#3556: same rule for the check that is off when left out."""
+    """#3556: same rule for the check of speaker, parties and place."""
     from argumentation_analysis.orchestration import unified_pipeline as up
 
     monkeypatch.setenv(opening_check.OPENING_CHECK_ENV_VAR, "off")
