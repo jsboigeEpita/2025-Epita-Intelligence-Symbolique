@@ -23,6 +23,9 @@ from argumentation_analysis.core.capability_registry import (
 )
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration import invoke_callables as ic
+from argumentation_analysis.orchestration.state_writers import (
+    CAPABILITY_STATE_WRITERS,
+)
 from argumentation_analysis.orchestration.workflow_dsl import (
     PhaseStatus,
     WorkflowBuilder,
@@ -190,6 +193,71 @@ async def test_the_debate_phase_with_extracted_arguments_is_not_skipped():
     )
     assert results["debate_rounds"].status == PhaseStatus.COMPLETED
     assert "status" not in (results["debate_rounds"].output or {})
+
+
+async def test_the_debate_records_an_exchange_when_the_model_is_stubbed():
+    """#4419 — le débat tient quand le modèle est bouchonné : les unités
+    extraites y parviennent, et le phase écrit au moins un échange."""
+    payload = json.dumps(
+        {
+            "strongest_argument": "Le budget déplacera la décision.",
+            "weakest_argument": "Rien du texte ne l'établit.",
+            "winner": "Agent A",
+            "debate_quality": 4,
+            "key_exchanges": [
+                {
+                    "agent_a_point": "Le budget déplacera la décision.",
+                    "agent_b_rebuttal": "Le texte ne le dit pas.",
+                    "judge_note": "point non établi",
+                }
+            ],
+            "new_insights": [],
+            "reasoning": "un point et sa réplique",
+        }
+    )
+
+    class _Message:
+        content = payload
+
+    class _Choice:
+        message = _Message()
+
+    class _Response:
+        choices = [_Choice()]
+
+    async def _fake_chat(client, **kwargs):
+        return _Response()
+
+    arguments = [{"text": "Le budget déplacera la décision."}, {"text": "Le reste."}]
+
+    async def debate(text, ctx):
+        with patch(
+            "argumentation_analysis.agents.core.debate.debate_agent.DebatePlugin",
+            return_value=_debate_plugin(),
+        ), patch.object(
+            ic, "_get_openai_client", return_value=(object(), "model-x")
+        ), patch.object(
+            ic, "_guarded_chat_completion", new=_fake_chat
+        ):
+            return await ic._invoke_debate_analysis(
+                text, {"phase_extract_output": {"arguments": arguments}}
+            )
+
+    state = UnifiedAnalysisState(initial_text="Un texte a plusieurs arguments.")
+    results = await WorkflowExecutor(
+        _registry("adversarial_debate", debate)
+    ).execute(
+        WorkflowBuilder("witness")
+        .add_phase("debate_rounds", capability="adversarial_debate")
+        .build(),
+        "Un texte a plusieurs arguments.",
+        state=state,
+        state_writers=CAPABILITY_STATE_WRITERS,
+    )
+    assert results["debate_rounds"].status == PhaseStatus.COMPLETED
+    transcripts = state.debate_transcripts
+    assert transcripts, "the debate wrote no transcript"
+    assert transcripts[0]["exchanges"], "the debate wrote no exchange"
 
 
 async def test_the_tournament_extracts_the_arguments_before_the_debate():
