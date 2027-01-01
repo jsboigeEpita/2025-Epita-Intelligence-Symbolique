@@ -660,7 +660,10 @@ def arbitration_note(
         except ValueError:
             return (unit, 0)
 
-    from argumentation_analysis.utils.taxonomy_loader import taxonomy_definition
+    from argumentation_analysis.utils.taxonomy_loader import (
+        taxonomy_definition,
+        taxonomy_definition_choices,
+    )
 
     defined_names: Set[str] = set()
 
@@ -672,7 +675,14 @@ def arbitration_note(
         definition = taxonomy_definition(name, path or None)
         if definition:
             return f"{definition} ({name})"
-        return f"{name} (définition indisponible)" if appendix else name
+        if appendix:
+            choices = taxonomy_definition_choices(name)
+            if choices:
+                return (
+                    f"{name} (sens possibles, non départagés : {' / '.join(choices)})"
+                )
+            return f"{name} (définition indisponible)"
+        return name
 
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))

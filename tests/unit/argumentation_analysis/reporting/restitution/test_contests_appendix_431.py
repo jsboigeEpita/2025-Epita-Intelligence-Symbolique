@@ -56,6 +56,55 @@ def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch)
     assert unresolved.count("définition indisponible") == 4
 
 
+def test_ambiguous_taxonomy_meanings_are_shown_without_choosing(tmp_path, monkeypatch):
+    csv_path = tmp_path / "taxonomy.csv"
+    csv_path.write_text(
+        "PK,path,text_fr,nom_vulgarisé,desc_fr\n"
+        "1,1,reading one,,First possible meaning\n"
+        "2,2,reading one,,Second possible meaning\n"
+        "3,3,reading two,,Other meaning\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(taxonomy_loader, "get_taxonomy_path", lambda: csv_path)
+    state = {
+        "identified_arguments": {"a": {"text": "Invented passage"}},
+        "dung_frameworks": {
+            "f": {
+                "name": "dung_arbitration",
+                "attacks": [["x", "y"]],
+                "extensions": {
+                    "enabled": True,
+                    "candidates_provenance": [
+                        {
+                            "id": "x",
+                            "target_argument": "a",
+                            "fallacy_type": "reading one",
+                        },
+                        {
+                            "id": "y",
+                            "target_argument": "a",
+                            "fallacy_type": "reading two",
+                        },
+                    ],
+                    "surviving_ids": ["x", "y"],
+                },
+            }
+        },
+    }
+    rendered = render_appendix(state)
+    assert "sens possibles, non départagés" in rendered
+    assert "First possible meaning / Second possible meaning" in rendered
+    assert "Other meaning (reading two)" in rendered
+    assert not taxonomy_loader.taxonomy_definition_choices("reading two")
+    assert not taxonomy_loader.taxonomy_definition_choices("reading")
+    state["dung_frameworks"]["f"]["extensions"]["candidates_provenance"][0][
+        "taxonomy_path"
+    ] = "1"
+    resolved = render_appendix(state)
+    assert "First possible meaning (reading one)" in resolved
+    assert "Second possible meaning" not in resolved
+
+
 def test_contest_without_two_matching_units_is_not_claimed_as_same_passage():
     state = {
         "identified_arguments": {"a": {"text": "Invented passage"}},
