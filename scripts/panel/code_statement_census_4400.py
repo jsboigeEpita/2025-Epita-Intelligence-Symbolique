@@ -1932,6 +1932,32 @@ def standalone_fallacy_span_screen(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def direct_delp_opposed_heads_verdict(state: Mapping[str, Any], records: Any) -> str:
+    """Find both exact literal heads, without asserting rule bodies are satisfied."""
+    reports = state.get("formal_synthesis_reports")
+    first = reports[0] if isinstance(reports, list) and reports else None
+    phases = first.get("phase_results") if isinstance(first, Mapping) else None
+    delp = phases.get("delp_reasoning") if isinstance(phases, Mapping) else None
+    program = delp.get("program") if isinstance(delp, Mapping) else None
+    if (
+        not isinstance(program, str)
+        or not isinstance(records, (list, tuple))
+        or not records
+    ):
+        return "unknown"
+    for link in records:
+        if not isinstance(link, (list, tuple)) or len(link) != 3:
+            return "unknown"
+        ref = link[0]
+        if not isinstance(ref, str) or not ref.startswith("delp:") or not ref[5:]:
+            return "unknown"
+        atom = ref[5:]
+        pattern = r"(?m)^\s*(~?)\s*" + re.escape(atom) + r"\s*-<\s*.+"
+        if set(re.findall(pattern, program)) != {"", "~"}:
+            return "unknown"
+    return "true"
+
+
 def direct_delp_strict_exclusion_verdict(state: Mapping[str, Any], records: Any) -> str:
     """Check cited atoms against strict heads, not the derivation-to-unit join."""
     if not isinstance(records, (list, tuple)) or not records:
@@ -2078,6 +2104,8 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
                     template = "other"
                 counts[f"reading_{template}_unknown"] += 1
                 if signal.lens == "delp":
+                    verdict = direct_delp_opposed_heads_verdict(state, signal.records)
+                    counts[f"delp_opposed_heads_{verdict}"] += 1
                     verdict = direct_delp_strict_exclusion_verdict(
                         state, signal.records
                     )
@@ -2548,6 +2576,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['direct_aspic_counter_true']} "
         f"false={totals['direct_aspic_counter_false']} "
         f"unknown={totals['direct_aspic_counter_unknown']}"
+    )
+    print(
+        "direct_convergence.delp_opposed_recorded_heads "
+        f"true={totals['direct_delp_opposed_heads_true']} "
+        f"unknown={totals['direct_delp_opposed_heads_unknown']}"
     )
     print(
         "direct_convergence.delp_strict_exclusion "

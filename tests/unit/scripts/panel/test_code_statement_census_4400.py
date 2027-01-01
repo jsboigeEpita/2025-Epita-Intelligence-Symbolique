@@ -909,6 +909,18 @@ def test_direct_bipolar_edge_checks_direction_and_incomplete_data():
     assert check({}, "a") == "unknown"
 
 
+def test_direct_delp_opposed_heads_only_checks_recorded_syntax():
+    phase = {"program": "p(a) -< q(b).\n~p(a) -< r(b)."}
+    state = {"formal_synthesis_reports": [{"phase_results": {"delp_reasoning": phase}}]}
+    records = [("delp:p(a)", "unit:a", "verdict")]
+    check = census.direct_delp_opposed_heads_verdict
+    assert check(state, records) == "true"
+    phase["program"] = "p(a) -< q(b)."
+    assert check(state, records) == "unknown"
+    assert check({}, records) == "unknown"
+    assert check(state, []) == "unknown"
+
+
 def test_direct_delp_strict_exclusion_checks_program_heads():
     phase = {"program": "q(b).\np(a) -< q(b)."}
     state = {"formal_synthesis_reports": [{"phase_results": {"delp_reasoning": phase}}]}
