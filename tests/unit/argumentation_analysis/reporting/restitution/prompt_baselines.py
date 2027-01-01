@@ -103,6 +103,15 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #4309: restore the former missing-axis instruction for older digests.
+    Reworded(
+        "#4309",
+        ("act3",),
+        "- Les axes manquants de la liste n'ont pas fourni de résultat concluant\n"
+        "  dans cette analyse.\n",
+        "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
+        "  qualité n'est pas concluable dans cette analyse »), ne le simule JAMAIS.\n",
+    ),
     # #4322: no check of our own page is handed to a writer any more, so the
     # line that says there is no convergence stops naming one.
     Reworded(
