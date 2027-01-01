@@ -878,11 +878,13 @@ def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
     counts = census.direct_convergence_screen(state)
     assert counts["anchor_document_true"] == 1
     assert counts["present_unverified"] == 1
-    candidates[0].signals = [SimpleNamespace(lens="delp", kind="warranted")]
+    candidates[0].signals = [SimpleNamespace(lens="delp", kind="warranted", records=())]
     assert (
         census.direct_convergence_screen(state)["reading_delp_warranted_unknown"] == 1
     )
-    candidates[0].signals = [SimpleNamespace(lens="delp", kind="unexpected")]
+    candidates[0].signals = [
+        SimpleNamespace(lens="delp", kind="unexpected", records=())
+    ]
     assert (
         census.direct_convergence_screen(state)["reading_delp_contested_unknown"] == 1
     )
@@ -905,6 +907,18 @@ def test_direct_bipolar_edge_checks_direction_and_incomplete_data():
     state["bipolar_results"][0]["supports"].append(["incomplete"])
     assert check(state, "b") == "unknown"
     assert check({}, "a") == "unknown"
+
+
+def test_direct_delp_strict_exclusion_checks_program_heads():
+    phase = {"program": "q(b).\np(a) -< q(b)."}
+    state = {"formal_synthesis_reports": [{"phase_results": {"delp_reasoning": phase}}]}
+    records = [("delp:p(a)", "unit:a", "verdict")]
+    check = census.direct_delp_strict_exclusion_verdict
+    assert check(state, records) == "true"
+    phase["program"] += "\n~p(X) <- q(X)."
+    assert check(state, records) == "false"
+    assert check({}, records) == "unknown"
+    assert check(state, []) == "unknown"
 
 
 def test_direct_delp_undecided_requires_unique_recorded_answer():
