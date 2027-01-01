@@ -37,6 +37,23 @@ def test_withdrawal_does_not_leave_a_decimal_sentence_fragment():
     )
 
 
+@pytest.mark.parametrize("title", ["M.", "Mme.", "Mlle.", "Dr.", "Pr."])
+def test_withdrawal_keeps_title_in_the_same_sentence(title):
+    body = f"Selon {title} Dupont, cette idée est 稀étrange. Une autre phrase."
+    assert withdraw_unrelated_script_sentences(body, "Document français.") == (
+        "Une autre phrase.",
+        1,
+    )
+
+
+def test_ellipsis_ends_a_sentence():
+    body = "Une première idée… Une idée 稀étrange. Une dernière."
+    assert withdraw_unrelated_script_sentences(body, "Document français.") == (
+        "Une première idée… Une dernière.",
+        1,
+    )
+
+
 def test_preserves_script_present_in_document_even_if_different_characters():
     body = "Le texte évoque 漢字 et garde son sens."
     assert unrelated_script_sentences(body, "Le document cite 稀.") == []

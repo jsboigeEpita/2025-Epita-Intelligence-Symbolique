@@ -13,8 +13,10 @@ _SCRIPT_PROPERTY, _SCRIPT_NAMES = cast(
 )
 _IGNORED = {_SCRIPT_NAMES[name] for name in ("UNKNOWN", "COMMON", "INHERITED")}
 _SCRIPT_VALUES = sorted(set(_SCRIPT_NAMES.values()) - _IGNORED)
-# A decimal point inside a number is not the end of a sentence.
-_SENTENCES = re.compile(r"(?:[^.!?\n]|(?<=\d)\.(?=\d))+[.!?]*")
+# Decimal points and common French titles do not end a sentence.
+_SENTENCES = re.compile(
+    r"(?:(?<!\w)(?:M|Mme|Mlle|Dr|Pr)\.(?=\s)|[^.!?…\n]|(?<=\d)\.(?=\d))+[.!?…]*"
+)
 
 
 @lru_cache(maxsize=8192)
