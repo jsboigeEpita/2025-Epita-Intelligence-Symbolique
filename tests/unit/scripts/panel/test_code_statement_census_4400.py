@@ -172,6 +172,25 @@ def test_setaf_recorded_proper_subset_is_separate_from_singletons():
     assert census.setaf_component_verdict(state, statement, "subsets") == "true"
 
 
+def test_global_components_check_target_and_penalty_independently(monkeypatch):
+    monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [])
+    monkeypatch.setattr(census, "_collect_structured_arg_findings", lambda state: [])
+    monkeypatch.setattr(
+        census,
+        "project_global_findings",
+        lambda state: [SimpleNamespace(cites=("a", "sophisme", "qualite faible"))],
+    )
+    counts = measure(_state(True))
+    assert counts["global_fallacy_true"] == 1
+    assert counts["global_quality_false"] == 1
+    state = _state(False)
+    state["identified_fallacies"] = {}
+    counts = measure(state)
+    assert counts["global_fallacy_false"] == 1
+    assert counts["global_quality_unknown"] == 1
+    assert census.global_fallacy_verdict({}, "a") == "unknown"
+
+
 def test_structured_findings_are_counted_but_not_certified(monkeypatch):
     monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [])
     monkeypatch.setattr(census, "project_global_findings", lambda state: [])

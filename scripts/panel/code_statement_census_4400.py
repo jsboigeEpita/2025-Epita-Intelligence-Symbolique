@@ -172,6 +172,21 @@ def penalty_verdict(state: Mapping[str, Any], argument: str) -> str:
     return "unknown"
 
 
+def global_fallacy_verdict(state: Mapping[str, Any], argument: str) -> str:
+    """Check only whether a recorded fallacy targets the cited argument."""
+    fallacies = state.get("identified_fallacies")
+    if not isinstance(fallacies, dict):
+        return "unknown"
+    return (
+        "true"
+        if any(
+            isinstance(record, dict) and record.get("target_argument_id") == argument
+            for record in fallacies.values()
+        )
+        else "false"
+    )
+
+
 def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) -> str:
     """Check only the formal count and recorded boolean verdicts, not interpretation."""
     match = re.search(r"a vérifié (\d+) ", statement)
@@ -355,7 +370,20 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts[f"{axis}_said"] += 1
             verdict = formal_count_verdict(state, axis, role.statement)
             counts[f"{axis}_{verdict}"] += 1
-    counts["global_convergence_unknown"] = len(project_global_findings(view))
+    global_findings = project_global_findings(view)
+    counts["global_convergence_unknown"] = len(global_findings)
+    for global_finding in global_findings:
+        if len(global_finding.cites) > 1 and "sophisme" in global_finding.cites[1:]:
+            counts["global_fallacy_said"] += 1
+            verdict = global_fallacy_verdict(state, global_finding.cites[0])
+            counts[f"global_fallacy_{verdict}"] += 1
+        if (
+            len(global_finding.cites) > 1
+            and "qualite faible" in global_finding.cites[1:]
+        ):
+            counts["global_quality_said"] += 1
+            verdict = penalty_verdict(state, global_finding.cites[0])
+            counts[f"global_quality_{verdict}"] += 1
     for finding in _collect_structured_arg_findings(view):
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
@@ -408,6 +436,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     ):
         print(
             f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
+        )
+    for component in ("global_fallacy", "global_quality"):
+        print(
+            f"global_convergence.{component} said={totals[f'{component}_said']} "
+            f"true={totals[f'{component}_true']} false={totals[f'{component}_false']} "
+            f"unknown={totals[f'{component}_unknown']}"
         )
     print(
         f"screen.setaf_attacks total={totals['setaf_attacks']} "
