@@ -1928,11 +1928,18 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
         if any(signal.lens == LENS_DUNG for signal in convergence.signals):
             counts["dung_unclassified"] += 1
             continue
-        sentence, _ = _sentence_and_anchor(
+        sentence, anchor = _sentence_and_anchor(
             convergence, str(units.get(convergence.unit_id, "")), document
         )
         if sentence and sentence in rendered and sentence not in sentences:
             sentences.add(sentence)
+            # Exact normalized presence is positive evidence only: the producer's
+            # citation rule also admits variants this simple comparison cannot judge.
+            quoted = anchor.removesuffix(" […]").strip()
+            if quoted and " ".join(quoted.split()) in " ".join(document.split()):
+                counts["anchor_document_true"] += 1
+            else:
+                counts["anchor_document_unknown"] += 1
             if any(
                 signal.lens == LENS_BIPOLAR and ROLE_PORTEUR in signal.roles
                 for signal in convergence.signals
@@ -2358,6 +2365,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"unknown={totals['standalone_unknown']} "
         f"withheld={totals['standalone_withheld']} "
         f"missing_records={totals['standalone_missing_records']}"
+    )
+    print(
+        "direct_convergence.anchor_document_presence "
+        f"said={totals['direct_anchor_document_true'] + totals['direct_anchor_document_unknown']} "
+        f"true={totals['direct_anchor_document_true']} false=0 "
+        f"unknown={totals['direct_anchor_document_unknown']}"
     )
     print(
         "direct_convergence.bipolar_recorded_edge "
