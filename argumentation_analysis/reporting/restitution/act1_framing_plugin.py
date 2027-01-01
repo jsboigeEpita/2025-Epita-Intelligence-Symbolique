@@ -775,11 +775,25 @@ def _format_strategic_block(
             # A name in one sentence cannot justify quoting another one.
             # Terminal punctuation is allowed; internal boundaries are not.
             one_sentence = not re.search(r"[.!?\n]", offered.rstrip(".!? \t\r\n"))
-            quote_names_player = bool(
-                one_sentence
-                and name_pattern
-                and re.search(name_pattern, sentence, re.IGNORECASE)
+            name_in_sentence = bool(
+                name_pattern and re.search(name_pattern, sentence, re.IGNORECASE)
             )
+            if (
+                not name_in_sentence
+                and name_pattern
+                and isinstance(offset, int)
+                and not isinstance(offset, bool)
+                and offset >= 0
+                and source_text[offset : offset + len(offered)] == offered
+            ):
+                # The naive boundary may fall inside the player's own initials.
+                # Do not cross any boundary *after* the complete name.
+                for match in re.finditer(
+                    name_pattern, source_text[:offset], re.IGNORECASE
+                ):
+                    if not re.search(r"[.!?\n]", source_text[match.end() : offset]):
+                        name_in_sentence = True
+            quote_names_player = bool(one_sentence and name_in_sentence)
             is_speaker = bool(
                 raw_name.strip()
                 and speaker

@@ -49,6 +49,17 @@ def test_name_in_verified_source_sentence_keeps_quote():
     assert quote not in _format_strategic_block(read, source_text=text)
 
 
+def test_initial_inside_player_name_does_not_cut_away_the_name():
+    text = "J. Martin demande une révision. Une autre personne répond."
+    quote = "demande une révision"
+    read = _read("J. Martin", quote)
+    read["players"][0]["offset"] = text.index(quote)
+    assert quote in _format_strategic_block(read, source_text=text)
+    text = "J. Martin répond. Une autre personne demande une révision."
+    read["players"][0]["offset"] = text.index(quote)
+    assert quote not in _format_strategic_block(read, source_text=text)
+
+
 def test_name_in_first_sentence_does_not_authorize_a_second_sentence():
     quote = "Camille Martin répond. Une autre personne intervient."
     read = _read("Camille Martin", quote)
