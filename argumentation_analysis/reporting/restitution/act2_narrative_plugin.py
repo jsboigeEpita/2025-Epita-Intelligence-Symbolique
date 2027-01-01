@@ -2837,14 +2837,14 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             f"dans les dérapages localisés. Les voici, nommés — type, "
             f"passage du texte quand il a pu être localisé, raison du "
             f"détecteur :\n{named_block}\n{examined_note}"
-            "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement"
+            "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement "
             "pour ces détections.\n\n"
         )
         if document_only:
             unattributed_block = (
                 "PROCÉDÉS RELEVÉS SUR UN PASSAGE QU'AUCUN MOUVEMENT CI-DESSUS "
                 f"NE PORTE :\n{named_block}\n{examined_note}"
-                "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement"
+                "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement "
                 "pour ces procédés.\n\n"
             )
 

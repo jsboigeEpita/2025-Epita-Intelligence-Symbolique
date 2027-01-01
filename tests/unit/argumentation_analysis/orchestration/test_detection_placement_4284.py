@@ -231,7 +231,10 @@ class TestAct2NamesTheFindings:
         assert "Appel sans preuve" in prompt
         assert "Insuffisance" in prompt
         assert "aucune citation du texte n'est donnée" in prompt
-        assert "Aucun argument cible n'a pu être résolu ni rattaché" in prompt
+        assert (
+            "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement "
+            "pour ces détections." in prompt
+        )
         assert "Si tu les évoques, dis-le honnêtement" not in prompt
         assert "ne leur invente NI cible" not in prompt
 
