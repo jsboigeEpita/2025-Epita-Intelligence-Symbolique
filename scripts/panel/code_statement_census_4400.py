@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Partial #4400 census: specialist corroboration and applied penalties.
+"""Partial #4400 census of code-composed statements.
 
-This partial slice checks specialist-role corroboration, quality percentages,
-and PL/FOL/modal count components; other templates and the interpretation of
-formal results and quality disagreements are not checked. It replays the producer, then reads raw records independently.
-An applied penalty contradicts the project's reader-visible independence
-contract (#3394); absence of one is not proof of method independence. For
-formal statements, true applies to the count and recorded verdicts only.
-Output contains aggregate counts, never document identifiers or statements.
+Replay producers to enumerate emitted findings, then independently check selected
+components against recorded specialist, convergence and structured-argument data.
+A matching component does not validate the full statement or underlying analysis;
+remaining templates and interpretations are explicitly counted as unverified.
+An applied penalty contradicts the reader-visible independence contract (#3394);
+its absence is not proof of independence.
+
+Standard output contains aggregate counts, not document identifiers or statements.
+Imported production modules may write environment diagnostics to standard error;
+those diagnostics must not be copied to public surfaces.
 """
 
 from __future__ import annotations
