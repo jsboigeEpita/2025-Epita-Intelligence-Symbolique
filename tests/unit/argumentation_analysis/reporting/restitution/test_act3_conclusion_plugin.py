@@ -43,6 +43,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     weave_act3_conclusion,
 )
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
+from argumentation_analysis.reporting.restitution.cited_units import OWN_SENTENCE_CAP
 from argumentation_analysis.reporting.restitution.pipeline_adapter import (
     _read_act_degraded,
 )
@@ -525,7 +526,7 @@ class TestBuildEvidence:
 
 class TestPrivacy:
     def test_long_justification_truncated_in_prompt(self):
-        long_just = "x" * 500  # well over the _JUSTIFICATION_CAP
+        long_just = "x" * (OWN_SENTENCE_CAP + 500)
         state = _state(
             identified_arguments={"arg_1": "arg"},
             identified_fallacies={
