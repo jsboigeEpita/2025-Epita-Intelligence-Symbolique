@@ -98,6 +98,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
@@ -1688,11 +1689,16 @@ def pass_complete(out_dir: Path, panel: Sequence[str]) -> bool:
 
 
 class Status:
-    """The cycle's events, one JSON line each, printed as they happen."""
+    """The cycle's events, one JSON line each, printed as they happen.
+
+    The judge families run side by side and write here: one event at a time,
+    or a line lands inside another and its reader passes over both (#4455).
+    """
 
     def __init__(self, path: Path, now: Callable[[], float] = time.time) -> None:
         self.path, self.now = path, now
         self.events: List[Dict[str, Any]] = []
+        self._one_writer = threading.Lock()
 
     def stamp(self) -> str:
         return datetime.fromtimestamp(self.now(), timezone.utc).strftime(
@@ -1700,12 +1706,14 @@ class Status:
         )
 
     def event(self, name: str, **fields: Any) -> None:
-        record = {"at": self.stamp(), "event": name, **fields}
-        self.events.append(record)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-        print(json.dumps(record, ensure_ascii=False), flush=True)
+        with self._one_writer:
+            record = {"at": self.stamp(), "event": name, **fields}
+            line = json.dumps(record, ensure_ascii=False)
+            self.events.append(record)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+            print(line, flush=True)
 
 
 # ---------------------------------------------------------------------------
