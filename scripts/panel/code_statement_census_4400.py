@@ -33,9 +33,12 @@ from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import ( 
 )
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (  # noqa: E402
     build_act2_evidence,
+    build_act2_prompt,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (  # noqa: E402
     _collect_structured_arg_findings,
+    build_act3_evidence,
+    build_act3_prompt,
 )
 from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
     LENS_ASPIC,
@@ -1373,6 +1376,40 @@ def direct_aspic_counter_verdict(state: Mapping[str, Any], unit: str) -> str:
     )
 
 
+def writer_source_presence_screen(
+    state: Mapping[str, Any], prompts: Mapping[str, str]
+) -> Counter[str]:
+    """Count records found whole in current prompts; absence is not a truncation verdict."""
+    counts: Counter[str] = Counter()
+    normalized_prompts = {
+        act: " ".join(prompt.split()) for act, prompt in prompts.items()
+    }
+    for field, attr, kind in (
+        ("identified_fallacies", "justification", "reason"),
+        ("counter_arguments", "counter_content", "objection"),
+    ):
+        raw = state.get(field)
+        rows = list(raw.values()) if isinstance(raw, Mapping) else raw
+        if not isinstance(rows, (list, tuple)):
+            counts[f"{kind}_missing_records"] += 1
+            continue
+        for row in rows:
+            if not isinstance(row, Mapping) or not isinstance(row.get(attr), str):
+                continue
+            text = row[attr]
+            if kind == "reason":
+                text = text.split("| Reasoning path", 1)[0]
+                text = re.sub(r"\s*\[(?:taxonomy|trace):[^\]]*\]", "", text)
+            text = " ".join(text.split())
+            if not text:
+                continue
+            for act, prompt in normalized_prompts.items():
+                counts[f"{act}_{kind}_candidates"] += 1
+                outcome = "whole_present" if text in prompt else "not_found"
+                counts[f"{act}_{kind}_{outcome}"] += 1
+    return counts
+
+
 def standalone_fallacy_span_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Replay standalone diagnoses; compare quoted spans to the recorded document.
 
@@ -1669,6 +1706,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             else:
                 totals["map_reports_missing"] += 1
+        view = SimpleNamespace(**state)
+        prompts = {
+            "act2": build_act2_prompt(build_act2_evidence(view)),
+            "act3": build_act3_prompt(build_act3_evidence(view)),
+        }
+        totals.update(writer_source_presence_screen(state, prompts))
         counts = measure(state)
         totals.update(counts)
         totals.update(
@@ -1692,6 +1735,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    for act in ("act2", "act3"):
+        for kind in ("reason", "objection"):
+            prefix = f"{act}_{kind}"
+            print(
+                f"writer.record_presence.{act}.{kind} "
+                f"candidates={totals[f'{prefix}_candidates']} "
+                f"whole_present={totals[f'{prefix}_whole_present']} "
+                f"not_found={totals[f'{prefix}_not_found']} "
+                f"missing_records={totals[f'{kind}_missing_records']}"
+            )
     if args.reports is not None:
         print(
             f"map.recorded_quotes sections={totals['map_quote_sections']} "

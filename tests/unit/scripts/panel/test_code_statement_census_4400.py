@@ -715,6 +715,27 @@ def test_direct_fallacy_requires_explicit_cited_speaker():
     assert check(state, "a", ()) == "unknown"
 
 
+def test_writer_source_presence_does_not_infer_truncation_from_absence():
+    state = {
+        "identified_fallacies": {
+            "f": {"justification": "A reason. [taxonomy:1] | Reasoning path: trace"}
+        },
+        "counter_arguments": [{"counter_content": "A complete objection."}],
+    }
+    counts = census.writer_source_presence_screen(
+        state,
+        {"act2": "A\nreason. A complete objection.", "act3": "A reason. A complete"},
+    )
+    assert counts["act2_reason_whole_present"] == 1
+    assert counts["act2_objection_whole_present"] == 1
+    assert counts["act3_objection_not_found"] == 1
+    assert counts["act3_reason_whole_present"] == 1
+    assert census.writer_source_presence_screen({}, {}) == {
+        "reason_missing_records": 1,
+        "objection_missing_records": 1,
+    }
+
+
 def test_standalone_fallacy_span_replay_checks_document_not_justification(monkeypatch):
     state = {
         "raw_text": "A real statement appears here.",
