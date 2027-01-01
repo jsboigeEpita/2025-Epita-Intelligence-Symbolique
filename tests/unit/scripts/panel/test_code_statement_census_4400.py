@@ -118,6 +118,30 @@ def test_extension_decodability_is_not_graph_decodability():
     assert dung_extension_verdict(state, "Dung grounded") == "unknown"
 
 
+def test_aspic_scope_counts_exclude_report_authored_attacks():
+    state = {
+        "aspic_results": [
+            {
+                "attacks": [
+                    {"scope": "rebut", "attacker_premises": ["doc"]},
+                    {"scope": "rebut", "attacker_premises": ["wk_ca_1"]},
+                    {"scope": "other"},
+                ]
+            }
+        ]
+    }
+    statement = "le cadre ASPIC+ qualifie des attaques : 1 « rebut » ; 1 « unresolved »"
+    assert census.aspic_template(statement) == "attack_scopes"
+    assert census.aspic_scope_verdict(state, statement) == "true"
+    assert (
+        census.aspic_scope_verdict(
+            state, statement.replace("1 « rebut »", "2 « rebut »")
+        )
+        == "false"
+    )
+    assert census.aspic_scope_verdict({}, statement) == "unknown"
+
+
 def test_bipolar_templates_are_classified_without_a_truth_verdict():
     assert census.bipolar_template("a (autorité circulaire)") == "cycle"
     assert (

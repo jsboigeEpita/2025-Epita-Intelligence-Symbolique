@@ -51,6 +51,51 @@ STRUCTURED_CAPABILITIES = (
 )
 
 
+def aspic_template(statement: str) -> str:
+    if statement.startswith("le cadre ASPIC+ qualifie des attaques"):
+        return "attack_scopes"
+    if statement.startswith("des enchaînements de raisonnement s'excluent"):
+        return "contested_sets"
+    return "other"
+
+
+def aspic_scope_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check the printed attack scope counts against raw records, not interpretation."""
+    printed = re.findall(r"(\d+) « (undercut|rebut|undermine|unresolved) »", statement)
+    if not printed or len({scope for _, scope in printed}) != len(printed):
+        return "unknown"
+    entries = state.get("aspic_results")
+    if not isinstance(entries, list):
+        return "unknown"
+    counts: Counter[str] = Counter()
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("attacks"), list):
+            continue
+        for attack in entry["attacks"]:
+            if not isinstance(attack, dict):
+                continue
+            premises = attack.get("attacker_premises")
+            if (
+                isinstance(premises, (list, tuple))
+                and premises
+                and all(isinstance(p, str) and p.startswith("wk_ca_") for p in premises)
+            ):
+                continue
+            scope = str(attack.get("scope", "unresolved"))
+            counts[
+                (
+                    scope
+                    if scope in ("undercut", "rebut", "undermine", "unresolved")
+                    else "unresolved"
+                )
+            ] += 1
+    return (
+        "true"
+        if dict(counts) == {scope: int(number) for number, scope in printed}
+        else "false"
+    )
+
+
 def bipolar_template(statement: str) -> str:
     """Classify the emitted template without deciding whether it is true."""
     if "(autorité circulaire)" in statement:
@@ -581,6 +626,12 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         counts[f"structured_{name}_unknown"] += 1
+        if capability == "aspic_plus_reasoning":
+            aspic_kind = aspic_template(finding.statement)
+            counts[f"aspic_template_{aspic_kind}"] += 1
+            if aspic_kind == "attack_scopes":
+                verdict = aspic_scope_verdict(state, finding.statement)
+                counts[f"aspic_scope_{verdict}"] += 1
         if capability == "bipolar_argumentation":
             template = bipolar_template(finding.statement)
             counts[f"bipolar_template_{template}"] += 1
@@ -679,6 +730,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"structured.setaf.recorded_subsets said={totals['setaf_members_said']} "
         f"true={totals['setaf_subsets_true']} false={totals['setaf_subsets_false']} "
         f"unknown={totals['setaf_subsets_unknown']}"
+    )
+    for template in ("attack_scopes", "contested_sets", "other"):
+        count = totals[f"aspic_template_{template}"]
+        print(f"unverified.aspic.{template} said={count} unknown={count}")
+    print(
+        f"aspic.recorded_scopes said={totals['aspic_template_attack_scopes']} "
+        f"true={totals['aspic_scope_true']} false={totals['aspic_scope_false']} "
+        f"unknown={totals['aspic_scope_unknown']}"
     )
     for template in ("cycle", "multi_dependent", "pairs", "other"):
         count = totals[f"bipolar_template_{template}"]
