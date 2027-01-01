@@ -64,6 +64,10 @@ from argumentation_analysis.orchestration.invoke_callables import (
 from argumentation_analysis.orchestration.state_writers import (
     _write_governance_to_state,
 )
+from argumentation_analysis.reporting.restitution.appendix import render_appendix
+from argumentation_analysis.reporting.restitution.state_adapter import (
+    state_to_appendix_mapping,
+)
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
     build_act2_prompt,
@@ -223,12 +227,6 @@ _PROMPTS = {
     "act2": lambda st: build_act2_prompt(build_act2_evidence(st)),
     "act3": lambda st: build_act3_prompt(build_act3_evidence(st)),
 }
-
-
-def _deliberation(prompt: str) -> str:
-    start = prompt.find("DÉLIBÉRATION COLLECTIVE")
-    assert start != -1, "the prompt carries no deliberation block"
-    return prompt[start:]
 
 
 # ---------------------------------------------------------------------------
@@ -625,11 +623,14 @@ class TestTheBlockReachesTheActs:
             "arg_2": "Position synthétique deux.",
             "arg_3": "Position synthétique trois.",
         }
-        block = _deliberation(_PROMPTS[act](state))
-        assert "Jeu de coalitions" not in block
-        assert "Manipulabilité" in block
-        assert "si l'issue se réglait aux points (Borda)" in block
-        assert "elector_vertu_d et elector_vertu_e" in block
+        prompt = _PROMPTS[act](state)
+        assert "Jeu de coalitions" not in prompt
+        assert "Manipulabilité" not in prompt
+        appendix = render_appendix(state_to_appendix_mapping(state))
+        assert "Jeu de coalitions" not in appendix
+        assert "Manipulabilité" in appendix
+        assert "si l&#x27;issue se réglait aux points (Borda)" in appendix
+        assert "elector_vertu_d et elector_vertu_e" in appendix
 
     @pytest.mark.asyncio
     async def test_the_control_passage_is_byte_identical(self, act: str) -> None:
@@ -649,9 +650,9 @@ class TestTheBlockReachesTheActs:
         state = _written_state(
             {"vote_result": {"winner": "arg_7", "method": "formal-aggregation"}}
         )
-        block = _deliberation(_PROMPTS[act](state))
-        assert "Jeu de coalitions" not in block
-        assert "Manipulabilité" not in block
+        prompt = _PROMPTS[act](state)
+        assert "Jeu de coalitions" not in prompt
+        assert "Manipulabilité" not in prompt
 
 
 # ---------------------------------------------------------------------------

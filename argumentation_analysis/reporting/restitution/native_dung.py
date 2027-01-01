@@ -43,8 +43,11 @@ class NativeDungDecoding(NamedTuple):
     **out** of the grounded labelling — attacked by an argument **in** it
     (#3153: absence from the accepted extension is not rejection).
     ``non_concluable`` lists the semantics labels of native frameworks whose
-    extension or attack graph could not be decoded (honest unknown — no
-    verdict).
+    **extension** could not be decoded (honest unknown — no verdict).
+    ``graph_undecodable`` lists the semantics labels of native frameworks
+    whose extension IS readable but whose **attack graph** is not (#4406:
+    the two causes are different facts; a reader told « the extension is
+    undecodable » because the graph is unreadable is told a falsehood).
     ``undecided_by_arg`` maps opaque arg_id → semantics label for arguments
     the graph does **not** settle (mutual attack, or attacked only by an
     undecided argument): a finding, never a rejection.
@@ -58,6 +61,7 @@ class NativeDungDecoding(NamedTuple):
     non_concluable: List[str]
     undecided_by_arg: Dict[str, str]
     credulously_accepted: Dict[str, str]
+    graph_undecodable: Tuple[str, ...] = ()
 
 
 def is_native_dung_framework(fw: Any) -> bool:
@@ -309,9 +313,17 @@ def decode_native_dung(state: Any) -> NativeDungDecoding:
     settle (``undec`` — recorded as undecided, never as a rejection). An
     undecided argument some accepted extension contains is additionally
     recorded as credulously accepted.
+
+    #4406: the extension and the attack graph are two different objects and
+    they fail apart. ``non_concluable`` keeps the frameworks whose EXTENSION
+    cannot be read; ``graph_undecodable`` carries the frameworks whose
+    extension reads fine under a graph that cannot be read. A surface that
+    reads the first list as « the extension is undecodable » is right about
+    the first and wrong about the second.
     """
     rejected: Dict[str, str] = {}
     non_concluable: List[str] = []
+    graph_undecodable: List[str] = []
     undecided: Dict[str, str] = {}
     credulous: Dict[str, str] = {}
     frameworks = getattr(state, "dung_frameworks", {}) or {}
@@ -323,8 +335,15 @@ def decode_native_dung(state: Any) -> NativeDungDecoding:
         label = native_semantics_label(fw)
         accepted = decode_accepted_members(fw.get("extensions"))
         labelling = grounded_labelling(fw)
-        if accepted is None or labelling is None:
+        # #4406 — the two causes are told apart. An extension that cannot be
+        # read IS an undecodable extension; an extension that reads fine
+        # under a graph that cannot be read is NOT one — the graph is what
+        # fails, and a reader told otherwise is told a falsehood.
+        if accepted is None:
             non_concluable.append(label)
+            continue
+        if labelling is None:
+            graph_undecodable.append(label)
             continue
         # ONE home for the rejection rule (#3153): the aggregate reads
         # ``rejected_from_framework`` like the Act II trace does, so the two
@@ -339,7 +358,9 @@ def decode_native_dung(state: Any) -> NativeDungDecoding:
     for arg in rejected:
         undecided.pop(arg, None)
         credulous.pop(arg, None)
-    return NativeDungDecoding(rejected, non_concluable, undecided, credulous)
+    return NativeDungDecoding(
+        rejected, non_concluable, undecided, credulous, tuple(graph_undecodable)
+    )
 
 
 def select_primary_native(frameworks: Any) -> Optional[Dict[str, Any]]:
@@ -477,7 +498,9 @@ def dung_reading(
 _ARBITRATION_UNIT_CAP = 8
 
 
-def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
+def arbitration_note(
+    state: Any, *, decided_only: bool = False, appendix: bool = False
+) -> str:
     """#2928 — the Dung-arbitration statement, rendered by its one reader.
 
     Reads the ``dung_arbitration`` framework the state writer files
@@ -612,6 +635,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         names = (_fault(a), _fault(b))
         if (
             (unit_a and unit_b and unit_a != unit_b)
+            or (appendix and (not unit_a or not unit_b))
             or not all(names)
             or any(cid not in surviving and cid not in eliminated for cid in (a, b))
         ):
@@ -633,7 +657,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
                 slot["kept"].append(name)
 
     if not attacks:
-        if decided_only:
+        if decided_only or appendix:
             return ""
         return (
             "ARBITRAGE DUNG ENTRE FAMILLES RIVALES — l'étage a tourné : aucune "
@@ -657,7 +681,10 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         except ValueError:
             return (unit, 0)
 
-    from argumentation_analysis.utils.taxonomy_loader import taxonomy_definition
+    from argumentation_analysis.utils.taxonomy_loader import (
+        taxonomy_definition,
+        taxonomy_definition_choices,
+    )
 
     defined_names: Set[str] = set()
 
@@ -667,7 +694,16 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             return name
         defined_names.add(key)
         definition = taxonomy_definition(name, path or None)
-        return f"{definition} ({name})" if definition else name
+        if definition:
+            return f"{definition} ({name})"
+        if appendix:
+            choices = taxonomy_definition_choices(name)
+            if choices:
+                return (
+                    f"{name} (sens possibles, non départagés : {' / '.join(choices)})"
+                )
+            return f"{name} (définition indisponible)"
+        return name
 
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
@@ -680,7 +716,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             if slot["aside"] and slot["kept"]
         }
         ordered_units = [u for u in ordered_units if any(k[0] == u for k in won)]
-    for unit in ordered_units[:_ARBITRATION_UNIT_CAP]:
+    for unit in ordered_units if appendix else ordered_units[:_ARBITRATION_UNIT_CAP]:
         argument = arguments.get(unit, {}) if isinstance(arguments, dict) else {}
         raw_text = (
             str(argument.get("text") or "")
@@ -718,6 +754,8 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             if key[0] != unit:
                 continue
             slot = contests[key]
+            if appendix:
+                defined_names.clear()
             fams = _fr_list(
                 [
                     _defined_name(name, path)
@@ -732,10 +770,17 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
                     # Another candidate of this unit may nevertheless survive.
                     benefit = "sans maintenir l'autre lecture de ce concours"
                 outcome = f"écarte {aside} {benefit}"
+            elif appendix and len(slot["kept"]) == 2:
+                outcome = "les deux lectures sont maintenues"
             else:
                 outcome = "concours INDÉCIDÉ"
-            details.append(f"{fams} se contestent sur la même unité : {outcome}")
-        lines.append(f"  • {where} : {' ; '.join(details)}.")
+            detail = f"{fams} se contestent sur la même unité : {outcome}"
+            if appendix:
+                lines.append(f"  • {where} : {detail}.")
+            else:
+                details.append(detail)
+        if not appendix:
+            lines.append(f"  • {where} : {' ; '.join(details)}.")
     if decided_only:
         if not lines:
             return ""
@@ -744,13 +789,14 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             "passage, l'un résiste à l'autre ; aucun n'est retiré) :\n"
             + "\n".join(lines)
         )
-    overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
+    overflow = 0 if appendix else max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
     overflow_parts = []
     if overflow:
         noun = "unité" if overflow == 1 else "unités"
         overflow_parts.append(f"{overflow} {noun} au-delà de la limite")
     if omitted:
-        overflow_parts.append(f"{omitted} concours sans noms résolus")
+        reason = "sans provenance complète" if appendix else "sans noms résolus"
+        overflow_parts.append(f"{omitted} concours {reason}")
     overflow_line = (
         f"  • {' et '.join(overflow_parts)}, non détaillés ici."
         if overflow_parts

@@ -35,6 +35,7 @@ from argumentation_analysis.core.detection_placement import (  # #4284
     place_from_justification,
     quotation_of_document,
 )
+from argumentation_analysis.core.skip_causes import declared_skip_cause  # #4420
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 from argumentation_analysis.orchestration.walk_outcomes import (
     WALK_REASON_CAP,  # #3948
@@ -1818,6 +1819,18 @@ def _write_semantic_index_to_state(
     """
     if not output or not isinstance(output, dict):
         return
+    # #4420 — the lens's own outcome, before anything else: a lens that
+    # refused every embedding leaves no span and no match, and the state must
+    # still say that the lens did not run. The cause is the CODE the lens
+    # declared after ``skipped:`` (a closed list) — never ``reason``, the
+    # provider's own message, which can carry an address or a key.
+    cause = declared_skip_cause(output.get("status"))
+    if cause is not None and hasattr(state, "record_semantic_index_status"):
+        state.record_semantic_index_status("skipped", cause)
+    elif output.get("status") == "ran" and hasattr(
+        state, "record_semantic_index_status"
+    ):
+        state.record_semantic_index_status("ran")
     spans = output.get("priority_spans")
     if (
         isinstance(spans, list)

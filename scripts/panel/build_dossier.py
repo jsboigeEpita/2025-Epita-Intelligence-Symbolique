@@ -363,6 +363,13 @@ STOP_WORDS: Tuple[Tuple[str, str], ...] = (
     ),
     ("cannot resume:", "la reprise du cycle a été refusée"),
     (
+        # #4379 — a switch that differs from its default, without the reason
+        # it is armed: the cycle stops before its first call.
+        "an arm is not declared:",
+        "un réglage de ce cycle diffère de son défaut et n’a pas été déclaré "
+        "avec sa raison : le cycle s’est arrêté avant son premier appel",
+    ),
+    (
         "the recorded pipeline cannot be judged",
         "l’écriture des rapports enregistrée ne peut pas être jugée",
     ),

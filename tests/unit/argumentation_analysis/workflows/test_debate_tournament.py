@@ -33,7 +33,16 @@ class TestBuildDebateTournamentWorkflow:
 
     def test_phase_count(self):
         wf = build_debate_tournament_workflow()
-        assert len(wf.phases) == 6
+        assert len(wf.phases) == 7
+
+    def test_extract_comes_before_the_quality_prep(self):
+        """#4419 — the extraction phase is part of the tournament: its output
+        is what the debate callable reads (``phase_extract_output``)."""
+        wf = build_debate_tournament_workflow()
+        extract = wf.get_phase("extract")
+        assert extract is not None
+        assert extract.capability == "fact_extraction"
+        assert "extract" in wf.get_phase("quality_prep").depends_on
 
     def test_required_capabilities(self):
         wf = build_debate_tournament_workflow()
@@ -150,6 +159,7 @@ class TestDebateTournamentExecution:
     @pytest.mark.asyncio
     async def test_execute_full_tournament(self):
         registry = _make_registry(
+            "fact_extraction",
             "argument_quality",
             "counter_argument_generation",
             "adversarial_debate",
@@ -160,6 +170,7 @@ class TestDebateTournamentExecution:
         executor = WorkflowExecutor(registry)
         results = await executor.execute(wf, "Should AI be regulated?")
 
+        assert results["extract"].status == PhaseStatus.COMPLETED
         assert results["quality_prep"].status == PhaseStatus.COMPLETED
         assert results["vulnerability_scan"].status == PhaseStatus.COMPLETED
         assert results["debate_rounds"].status == PhaseStatus.COMPLETED
@@ -169,6 +180,7 @@ class TestDebateTournamentExecution:
     @pytest.mark.asyncio
     async def test_missing_optional_belief(self):
         registry = _make_registry(
+            "fact_extraction",
             "argument_quality",
             "counter_argument_generation",
             "adversarial_debate",

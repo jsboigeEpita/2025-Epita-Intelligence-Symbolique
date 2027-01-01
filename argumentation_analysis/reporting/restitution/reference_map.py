@@ -2,6 +2,7 @@
 
 import bisect
 import re
+from itertools import islice
 from typing import Any
 
 Record = dict[str, Any]
@@ -16,6 +17,7 @@ from argumentation_analysis.core.fallacy_attribution import (
     detector_confidence_note,
     move_author_label_of,
     move_author_of,
+    reason_of,
 )
 
 from .map_locations import _locate_full
@@ -79,24 +81,9 @@ def head_sentences(s: Any, cap: int = 320) -> str:
     return cut.rsplit(" ", 1)[0] + " […]"
 
 
-#: What the recorder appends to a finding's reason, for us: the descent's own
-#: trace (the reason again, under an English heading) and the taxonomy key.
-_TRACE_MARKS = re.compile(r"\s*\[(?:taxonomy|trace):[^\]]*\]")
-
 #: A recorded reason is two sentences at most (#4271, point 2): 427 characters
 #: at the longest on the 205 reasons of c30. The cap is a guard, not a cut.
 REASON_CAP = 480
-
-
-def reason_of(text: Any) -> str:
-    """The reason of a finding, without the trace the recorder adds to it.
-
-    #4271 — on the ten c30 reports the map printed ``[taxonomy:N]`` ten times
-    and the descent's English trace once, and it cut 79 reasons of 91
-    because the trace counted in their length.
-    """
-    said = str(text or "").split("| Reasoning path")[0]
-    return one_line(_TRACE_MARKS.sub("", said))
 
 
 def norm_map(text: str) -> tuple[str, list[int]]:
@@ -129,6 +116,12 @@ def join(
     # in the document. Recorded readings are checked like fresh ones; the check
     # only withdraws, so a window's refusal stands.
     for m in mv:
+        # A location matched without punctuation does not certify a quotation.
+        # Never trust a previously recorded rendering annotation.
+        m["_heading_quote"] = verified_heading(doc, m.get("debut"), 8, m.get("start"))
+        m["_group_heading_quote"] = verified_heading(
+            doc, m.get("debut"), 6, m.get("start")
+        )
         quote = m.get("citation")
         if m.get("quote_at") is not None and (
             not isinstance(quote, str) or _locate_full(doc, quote) is None
@@ -374,6 +367,30 @@ def first_words(s: Any, n: int = 8) -> str:
     return " ".join(one_line(s).split(" ")[:n])
 
 
+def verified_heading(document: str, beginning: Any, n: int, start: Any = None) -> str:
+    """Quote document words at an aligned location, or a uniquely verified snippet."""
+    snippet = first_words(beginning, n)
+    if not snippet:
+        return ""
+    normalized, _ = norm_map(snippet)
+    if (
+        isinstance(start, int)
+        and not isinstance(start, bool)
+        and 0 <= start < len(document)
+    ):
+        words = list(
+            islice(re.finditer(r"\S+", document[start:]), len(snippet.split()))
+        )
+        if words:
+            actual = one_line(document[start : start + words[-1].end()])
+            actual_normalized, _ = norm_map(actual)
+            if len(normalized) >= 12 and actual_normalized == normalized:
+                return actual
+    pattern = r"\s+".join(re.escape(word) for word in snippet.split())
+    matches = list(re.finditer(f"(?={pattern})", document))
+    return snippet if len(matches) == 1 else ""
+
+
 #: The part of the target an objection aims at is recorded as an English key
 #: (``premise`` / ``inference`` / ``conclusion``, stamped lower-case by
 #: ``_stamp_counter_targets``). #4271 point 3 — the reader reads French.
@@ -602,10 +619,10 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
     run = mv[k : e + 1]
     kinds = {str(m.get("role") or "autre") for m in run}
     what = "de récit" if kinds == {"recit"} else "de récit ou de transition"
-    head = (
-        f"**{k + 1} à {e + 1}. « {first_words(mv[k].get('debut'), 6)} […] » … "
-        f"« {first_words(mv[e].get('debut'), 6)} […] »** — {len(run)} mouvements {what}"
-    )
+    first = mv[k].get("_group_heading_quote")
+    last = mv[e].get("_group_heading_quote")
+    quotes = f" « {first} […] » … « {last} […] »" if first and last else ""
+    head = f"**{k + 1} à {e + 1}.{quotes}** — {len(run)} mouvements {what}"
     return [head, ""]
 
 
@@ -799,7 +816,8 @@ def render_map(
                 continue
         i = k + 1
         role = ROLE.get(str(m.get("role") or ""), "")
-        head = f"**{i}. « {first_words(m.get('debut'))} […] »**"
+        quote = m.get("_heading_quote")
+        head = f"**{i}. « {quote} […] »**" if quote else f"**{i}.**"
         tags = [t for t in [role] if t]
         s = m.get("sert")
         if isinstance(s, int) and 1 <= s <= n and s != i:

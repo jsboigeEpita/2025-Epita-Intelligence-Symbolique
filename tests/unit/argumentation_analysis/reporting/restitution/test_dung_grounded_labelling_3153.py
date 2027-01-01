@@ -18,8 +18,9 @@ The contract pinned here (offline, synthetic, no corpus text, no LLM, no JVM):
 * an **undec** argument is a finding, not a rejection: the record names it,
   and a preferred/stable extension containing it makes it *credulously
   accepted*;
-* a frame whose graph cannot be decoded is non-concluable — never a guessed
-  labelling;
+* a frame whose graph cannot be decoded is an honest unknown — never a guessed
+  labelling (#4406 keeps it apart from an undecodable extension: the
+  extension of that frame reads fine);
 * on an acyclic frame the rejections are unchanged (the #1912 axis keeps its
   genuine verdicts);
 * Act III reads the decoder: the Dung weak points and the P1 (decisive) item
@@ -250,9 +251,17 @@ class TestDecoderTellsOutFromUndec:
         decoding = decode_native_dung(state)
         assert decoding.rejected_by_arg == {}
         assert _undecided(decoding) == {}
-        assert decoding.non_concluable == ["grounded"], (
-            "#3153: a graph the decoder cannot read is non-concluable — the "
-            "honest unknown, never a guessed labelling"
+        # #4406 — the two causes are told apart. This frame's EXTENSION reads
+        # ('all_members'); it is the GRAPH the decoder cannot read. The
+        # honest unknown is still said (#3153: never a guessed labelling), but
+        # it is no longer said about the extension.
+        assert decoding.non_concluable == [], (
+            "#4406: the extension of this frame is decodable — the graph is "
+            "what fails, and the two are not the same fact"
+        )
+        assert decoding.graph_undecodable == ("grounded",), (
+            "#3153: a graph the decoder cannot read is an honest unknown, "
+            "never a guessed labelling"
         )
 
     def test_sidecars_never_contribute_a_labelling(self):

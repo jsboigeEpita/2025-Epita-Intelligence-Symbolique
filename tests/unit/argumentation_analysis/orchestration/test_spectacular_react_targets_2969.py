@@ -339,31 +339,16 @@ class TestActsPresentDivergence:
     def test_act2_prompt_presents_the_divergence(self) -> None:
         state = _divergent_state()
         prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "DIVERGE" in prompt, (
-            "two methods named distinct winners — the narrative prompt must "
-            "say the vote diverges, not present one leading argument"
-        )
-        # #3296 — both winners are designated, by their per-act letters (the
-        # legend binds them); the machine ids no longer reach the writer.
-        import re
-
-        letters = set(re.findall(r"[α-ω]", prompt))
-        assert len(letters) >= 2, "the two winners read as no distinct labels"
-        assert not re.search(r"arg_\d+", prompt)
+        assert "DIVERGE" not in prompt
+        appendix = self._appendix(state)
+        assert "Autre préférence enregistrée" in appendix
 
     def test_act3_prompt_presents_the_divergence(self) -> None:
         state = _divergent_state()
         prompt = build_act3_prompt(build_act3_evidence(state))
-        assert "DIVERGE" in prompt, (
-            "the conclusion prompt must say the vote diverges instead of "
-            "reducing it to a single winner"
-        )
-        # #3296 — same split as Acte II above.
-        import re
-
-        letters = set(re.findall(r"[α-ω]", prompt))
-        assert len(letters) >= 2, "the two winners read as no distinct labels"
-        assert not re.search(r"arg_\d+", prompt)
+        assert "DIVERGE" not in prompt
+        appendix = self._appendix(state)
+        assert "Autre préférence enregistrée" in appendix
 
     # --- #2989 rework — the divergence line names each winner by what it SAYS
 
@@ -375,8 +360,17 @@ class TestActsPresentDivergence:
         return state
 
     @staticmethod
-    def _divergence_line(prompt: str) -> str:
-        return next(line for line in prompt.splitlines() if "DIVERGE" in line)
+    def _appendix(state: UnifiedAnalysisState) -> str:
+        from argumentation_analysis.reporting.restitution.appendix import (
+            render_appendix,
+        )
+        from argumentation_analysis.reporting.restitution.state_adapter import (
+            state_to_appendix_mapping,
+        )
+
+        import html
+
+        return html.unescape(render_appendix(state_to_appendix_mapping(state)))
 
     WINNER_TEXT_16 = "La réforme a réduit le chômage de deux points."
     WINNER_TEXT_23 = "L'enquête exclut les demandeurs d'emploi en formation."
@@ -388,24 +382,24 @@ class TestActsPresentDivergence:
         state = self._with_unit_texts(
             {"arg_16": self.WINNER_TEXT_16, "arg_23": self.WINNER_TEXT_23}
         )
-        line = self._divergence_line(build_act2_prompt(build_act2_evidence(state)))
-        assert self.WINNER_TEXT_16 in line, line
-        assert self.WINNER_TEXT_23 in line, line
-        assert not re.search(
-            r"arg_\d+", line
-        ), f"a localizable winner must travel by its text, not its id: {line}"
+        prompt = build_act2_prompt(build_act2_evidence(state))
+        assert "DIVERGE" not in prompt
+        appendix = self._appendix(state)
+        assert self.WINNER_TEXT_16 in appendix
+        assert self.WINNER_TEXT_23 in appendix
+        assert not re.search(r"arg_\d+", appendix)
 
     def test_act3_divergence_names_each_winner_by_its_text(self) -> None:
         """Witness (Acte III) — same rule as Acte II."""
         state = self._with_unit_texts(
             {"arg_16": self.WINNER_TEXT_16, "arg_23": self.WINNER_TEXT_23}
         )
-        line = self._divergence_line(build_act3_prompt(build_act3_evidence(state)))
-        assert self.WINNER_TEXT_16 in line, line
-        assert self.WINNER_TEXT_23 in line, line
-        assert not re.search(
-            r"arg_\d+", line
-        ), f"a localizable winner must travel by its text, not its id: {line}"
+        prompt = build_act3_prompt(build_act3_evidence(state))
+        assert "DIVERGE" not in prompt
+        appendix = self._appendix(state)
+        assert self.WINNER_TEXT_16 in appendix
+        assert self.WINNER_TEXT_23 in appendix
+        assert not re.search(r"arg_\d+", appendix)
 
     def test_act2_divergence_keeps_the_id_of_a_textless_winner(self) -> None:
         """Control — one winner has no localizable text: it keeps a DISTINCT
@@ -418,20 +412,11 @@ class TestActsPresentDivergence:
 
         state = self._with_unit_texts({"arg_16": self.WINNER_TEXT_16})
         prompt = build_act2_prompt(build_act2_evidence(state))
-        line = self._divergence_line(prompt)
-        assert self.WINNER_TEXT_16 in line, line
-        m = re.search(r"identifiant « ([α-ω]+) » \(texte non localisé\)", line)
-        assert (
-            m
-        ), f"a winner with no text must keep a distinct, absence-named label: {line}"
-        assert not re.search(r"arg_\d+", line), line
-        # the legend binds that letter to the named absence, not to a text
-        legend_line = next(
-            ln
-            for ln in prompt.splitlines()
-            if ln.strip().startswith(f"• {m.group(1)} :")
-        )
-        assert "texte non joint" in legend_line, legend_line
+        assert "DIVERGE" not in prompt
+        appendix = self._appendix(state)
+        assert self.WINNER_TEXT_16 in appendix
+        assert "Autre préférence enregistrée : passage non retrouvé" in appendix
+        assert not re.search(r"arg_\d+", appendix)
 
     def test_act3_divergence_keeps_the_id_of_a_textless_winner(self) -> None:
         """Control (Acte III) — same rule as Acte II."""
@@ -439,19 +424,11 @@ class TestActsPresentDivergence:
 
         state = self._with_unit_texts({"arg_16": self.WINNER_TEXT_16})
         prompt = build_act3_prompt(build_act3_evidence(state))
-        line = self._divergence_line(prompt)
-        assert self.WINNER_TEXT_16 in line, line
-        m = re.search(r"identifiant « ([α-ω]+) » \(texte non localisé\)", line)
-        assert (
-            m
-        ), f"a winner with no text must keep a distinct, absence-named label: {line}"
-        assert not re.search(r"arg_\d+", line), line
-        legend_line = next(
-            ln
-            for ln in prompt.splitlines()
-            if ln.strip().startswith(f"• {m.group(1)} :")
-        )
-        assert "texte non joint" in legend_line, legend_line
+        assert "DIVERGE" not in prompt
+        appendix = self._appendix(state)
+        assert self.WINNER_TEXT_16 in appendix
+        assert "Autre préférence enregistrée : passage non retrouvé" in appendix
+        assert not re.search(r"arg_\d+", appendix)
 
     def test_undiverged_vote_adds_no_divergence_line(self) -> None:
         """Positive control the other way: one winner → no DIVERGE sentence

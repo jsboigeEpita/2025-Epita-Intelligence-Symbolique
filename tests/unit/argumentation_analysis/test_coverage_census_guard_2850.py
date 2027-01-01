@@ -782,18 +782,6 @@ REGISTRY = {
         "selection, not a corpus drop",
         "the atms trace summary names the hypothesis contexts; the partition stays debt #2850 lot 3",
     ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "arg_text",
-        "200",
-        1,
-    ): (
-        "window",
-        "argument excerpt inside the LLM quality-enrichment prompt",
-        "recorded — lot 4's llm_enrichment payload key became the persisted "
-        "reader: basis.unit_excerpt_chars + units_in_prompt ride the parsed "
-        "dict, and the quality trace names the 200-char excerpts (#2850 lot 5)",
-    ),
     # #3030 — the NL-fallback head slices: the base moved from the raw
     # extraction window (args) to the recorded selection (_pl_targets /
     # _fol_targets); the cap and the contract are unchanged. #3030 residual

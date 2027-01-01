@@ -538,6 +538,30 @@ class TestFailedPhaseIsNotSuccess2767:
         assert resp.json()["error_code"] == "unanalyzable_input"
 
     @pytest.mark.parametrize("path,capability", ENDPOINTS)
+    def test_a_capability_no_argument_was_extracted_for_is_unanalyzable(
+        self, client, path, capability
+    ):
+        """#4419 — the phase declared ``no_arguments_upstream``: the text
+        carries no argument for it. That is a fact about the text, not a
+        failure of the server, so the answer is not an upstream error."""
+        resp = _post(
+            client,
+            path,
+            {
+                "extract": _phase("extract", "fact_extraction", PhaseStatus.COMPLETED),
+                capability: _phase(
+                    capability,
+                    capability,
+                    PhaseStatus.SKIPPED,
+                    error="no_arguments_upstream",
+                ),
+            },
+        )
+        assert resp.status_code == 422
+        assert resp.json()["error_code"] == "unanalyzable_input"
+        assert capability in resp.json()["detail"]
+
+    @pytest.mark.parametrize("path,capability", ENDPOINTS)
     def test_completed_capability_keeps_its_valid_empty_answer(
         self, client, path, capability
     ):
@@ -581,6 +605,50 @@ class TestFailedPhaseIsNotSuccess2767:
             "quality": "failed: synthetic quality failure",
             "debate": "skipped",
         }
+
+    def test_full_analysis_names_a_declared_skip_without_saying_degraded(self, client):
+        """#4419 — a phase that declared it had nothing to do is named, with
+        its cause, and does not make the answer « degraded »: on an ordinary
+        server (no local model, no embedding route) two phases declare a skip
+        on every text, and an answer that is always degraded says nothing.
+        The cause is the code of the closed list — never the provider's
+        sentence, which can carry an address or a key."""
+        with patch(
+            "argumentation_analysis.evaluation.run_iteration._build_iteration_workflow",
+            return_value=MagicMock(),
+        ):
+            resp = _post(
+                client,
+                "/api/v1/agents/full-analysis",
+                {
+                    "extract": _phase(
+                        "extract", "fact_extraction", PhaseStatus.COMPLETED
+                    ),
+                    "lens": _phase(
+                        "lens",
+                        "semantic_indexing",
+                        PhaseStatus.SKIPPED,
+                        error="no_embedding_route",
+                        output={
+                            "status": "skipped: no_embedding_route",
+                            "reason": (
+                                "ConnectionError: refused by "
+                                "http://provider.invalid/v1/embeddings "
+                                "(api_key=sk-witness0123456789)"
+                            ),
+                        },
+                    ),
+                    "quality": _phase(
+                        "quality", "argument_quality", PhaseStatus.COMPLETED
+                    ),
+                },
+            )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["degraded"] is False
+        assert data["failed_phases"] == {"lens": "skipped: no_embedding_route"}
+        assert "provider.invalid" not in resp.text
+        assert "sk-witness" not in resp.text
 
     def test_full_analysis_with_nothing_completed_is_an_upstream_error(self, client):
         with patch(

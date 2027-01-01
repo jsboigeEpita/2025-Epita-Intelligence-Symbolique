@@ -71,6 +71,10 @@ from argumentation_analysis.agents.core.reading import (
 
 from .act1_vote_setting import act1_vote_appendix_enabled
 from .act_refusal import is_act_refusal
+from .cited_units import (
+    OWN_SENTENCE_CAP,  # #4417 — what our personas wrote is given whole
+    truncate_at_boundary,
+)
 from .arena_record import (
     ArenaRecord,
     arena_naming_clause,
@@ -308,6 +312,8 @@ class Act1Evidence:
     speaker: SpeakerRecord = field(default_factory=SpeakerRecord)
     # Ephemeral, source-located findings; never part of the persisted state.
     speaker_party_check: Dict[str, Any] = field(default_factory=dict)
+    # Used only to verify quotation context; never inserted into the prompt.
+    source_text: str = field(default="", repr=False)
     audience_reactions: Dict[str, Any] = field(default_factory=dict)
     # Spectre attendu (derived from taxonomy common_contexts)
     expected_spectrum: List[ExpectedFamily] = field(default_factory=list)
@@ -430,10 +436,9 @@ def reset_taxonomy_cache() -> None:
 
 
 def _truncate(text: Any, cap: int) -> str:
-    if not text:
-        return ""
-    s = str(text).strip()
-    return s if len(s) <= cap else s[:cap].rstrip() + " […]"
+    """Cap length on a boundary — never mid-word (#4417: the rule of #2967
+    had reached Act II only)."""
+    return truncate_at_boundary(text, cap)
 
 
 def _format_stakeholder_line(sh: "StakeholderInfo") -> str:
@@ -453,11 +458,10 @@ def _format_stakeholder_line(sh: "StakeholderInfo") -> str:
     return f"  - {label or sh.detail}"
 
 
-#: Caps on the persona reads in the Act I prompt. The reads are an ORIENTATION
-#: for the writer, not a source document: past these lengths the block would
-#: crowd the framing it is supposed to sharpen.
+#: Cap on a name or a quotation in the persona reads of the Act I prompt. What
+#: a persona says in its own sentences is given whole (#4417): 16 of them were
+#: cut on the ten c30 documents, a situation or a reading without its end.
 _MODEL_READ_CAP = 240
-_STRATEGIC_READ_CAP = 400
 _PIVOT_LINES = 3
 _COALITION_LINES = 2
 
@@ -553,13 +557,13 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
                 f"{dating.get('model_year')} : datation incertaine, ne date pas le "
                 "texte d'après elle."
             )
-    situation = _truncate(context.get("situation", ""), _STRATEGIC_READ_CAP)
+    situation = _truncate(context.get("situation", ""), OWN_SENTENCE_CAP)
     if situation and not place_refuted:
         lines.append(f"  Situation : {situation}")
     for item in context.get("items") or []:
         if not isinstance(item, dict):
             continue
-        claim = _truncate(item.get("claim", ""), _MODEL_READ_CAP)
+        claim = _truncate(item.get("claim", ""), OWN_SENTENCE_CAP)
         if not claim or _places_the_speech_in(claim, refuted_places):
             continue
         try:
@@ -567,7 +571,7 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
         except (TypeError, ValueError):
             confidence = 0.0
         line = f"  - {claim} (confiance {confidence:.2f})"
-        supports = _truncate(item.get("supports", ""), _MODEL_READ_CAP)
+        supports = _truncate(item.get("supports", ""), OWN_SENTENCE_CAP)
         if supports:
             line += f" — explique : {supports}"
         lines.append(line)
@@ -683,6 +687,8 @@ def _format_strategic_block(
     place_check: Optional[ArenaPlaceCheck] = None,
     checked_parties: Optional[Dict[str, Dict[str, Any]]] = None,
     omit_vote: bool = False,
+    speaker: Optional[SpeakerRecord] = None,
+    source_text: str = "",
 ) -> str:
     """Render the strategist's read AND what the engine computed from it (#3377).
 
@@ -693,8 +699,8 @@ def _format_strategic_block(
     COMPLETED profile (#3385) is named as such, next to the winner itself.
 
     #3989 — the names and the prose travel through the check: a place the
-    document contradicts is stated as the document's own. A quote is never
-    touched: it is the document's words.
+    document contradicts is stated as the document's own. A quotation is
+    withheld when its attribution to an unlocated player is not established.
     """
     read = read or {}
 
@@ -702,7 +708,7 @@ def _format_strategic_block(
         return apply_place_check(str(text if text is not None else ""), place_check)
 
     lines: List[str] = []
-    reading = _truncate(_stated(read.get("reading", "")), _STRATEGIC_READ_CAP)
+    reading = _truncate(_stated(read.get("reading", "")), OWN_SENTENCE_CAP)
     if reading:
         lines.append(f"  Lecture : {reading}")
 
@@ -746,7 +752,60 @@ def _format_strategic_block(
                 "la position est notre lecture du texte"
             )
         elif player.get("basis") == TEXT_BASIS and quote:
-            label += f" — le texte dit : « {quote} »"
+            # A verbatim passage alone does not establish whose words they are.
+            # Check its source sentence only when the recorded offset verifies.
+            offered = str(player.get("quote") or "").strip()
+            offset = player.get("offset")
+            sentence = quote
+            if (
+                isinstance(offset, int)
+                and not isinstance(offset, bool)
+                and offset >= 0
+                and source_text[offset : offset + len(offered)] == offered
+            ):
+                left = max(source_text.rfind(mark, 0, offset) for mark in ".!?\n") + 1
+                ends = [
+                    pos
+                    for mark in ".!?\n"
+                    if (pos := source_text.find(mark, offset)) >= 0
+                ]
+                right = min(ends) if ends else len(source_text)
+                sentence = source_text[left:right]
+            name_words = raw_name.strip().split()
+            name_pattern = (
+                r"(?<!\w)" + r"\s+".join(map(re.escape, name_words)) + r"(?!\w)"
+                if name_words
+                else ""
+            )
+            # A name in one sentence cannot justify quoting another one.
+            # Terminal punctuation is allowed; internal boundaries are not.
+            one_sentence = not re.search(r"[.!?\n]", offered.rstrip(".!? \t\r\n"))
+            name_in_sentence = bool(
+                name_pattern and re.search(name_pattern, sentence, re.IGNORECASE)
+            )
+            if (
+                not name_in_sentence
+                and name_pattern
+                and isinstance(offset, int)
+                and not isinstance(offset, bool)
+                and offset >= 0
+                and source_text[offset : offset + len(offered)] == offered
+            ):
+                # The naive boundary may fall inside the player's own initials.
+                # Do not cross any boundary *after* the complete name.
+                for match in re.compile(name_pattern, re.IGNORECASE).finditer(
+                    source_text, 0, offset
+                ):
+                    if not re.search(r"[.!?\n]", source_text[match.end() : offset]):
+                        name_in_sentence = True
+            quote_names_player = bool(one_sentence and name_in_sentence)
+            is_speaker = bool(
+                raw_name.strip()
+                and speaker
+                and raw_name.strip().casefold() == speaker.value.strip().casefold()
+            )
+            if quote_names_player or is_speaker:
+                label += f" — le texte dit : « {quote} »"
         elif player.get("anchor") == ANCHOR_UNANCHORED:
             # #3556 (c12) — quote_occurs_in failed on the offered string:
             # the measured fact is "this citation was not found verbatim",
@@ -1117,6 +1176,7 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
         has_stakes=has_stakes,
         arena=arena_record,
         speaker=speaker_record,
+        source_text=str(getattr(state, "raw_text", "") or ""),
         audience_reactions=(
             getattr(state, "scene_cues", {}).get("audience", {})
             if isinstance(getattr(state, "scene_cues", None), dict)
@@ -1177,9 +1237,7 @@ _WEAVING_RULE = (
 _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
     "- Si une métadonnée manque, DIS-LE explicitement (« registre non renseigné »),\n"
-    "  ne l'invente JAMAIS.\n"
-    "- Le spectre est soit dérivé du genre, soit général — la note ci-dessous\n"
-    "  dit pourquoi. Ne prétends pas une dérivation que tu n'as pas."
+    "  ne l'invente JAMAIS."
 )
 
 
@@ -1316,15 +1374,12 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
             "Ce texte est caractérisé comme vertueux par le pipeline (zéro\n"
             "sophisme localisé + vertus mesurées). Le spectre ci-dessous reste ce\n"
             "qu'un auditeur averti GUILLETAIT pour ce genre — mais le texte ne\n"
-            "dérape pas : l'anticipation ne s'est pas concrétisée. Cadre donc le\n"
-            "spectre comme « ce qui aurait pu déraper et ne dérape pas », en\n"
-            "honnêteté avec ce qui tient (vertus mesurées). Ne\n"
-            "fabrique JAMAIS de sophisme pour valider l'attente.\n"
+            "dérape pas : l'anticipation ne s'est pas concrétisée. Les vertus\n"
+            "mesurées caractérisent ce qui tient.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
         )
         spectrum_coda = (
-            " Sur un texte vertueux, ces familles sont l'attente NON concrétisée "
-            "— dis ce qui aurait pu déraper et ne dérape pas."
+            " Sur un texte vertueux, ces familles sont l'attente NON concrétisée."
         )
     else:
         virtuous_section = ""
@@ -1412,8 +1467,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
             spectrum_note = (
                 "Spectre : GÉNÉRAL (genre renseigné, "
                 "mais aucun contexte de la taxonomie ne lui correspond ; "
-                "toutes les familles, par ordre de sévérité). Ne présente pas "
-                "cette liste comme dérivée du genre."
+                "toutes les familles, par ordre de sévérité)."
             )
         else:
             spectrum_note = (
@@ -1487,6 +1541,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         evidence.arena_place_check,
         checked_parties["players"],
         omit_vote=omit_vote,
+        speaker=evidence.speaker,
+        source_text=evidence.source_text,
     )
     strategic_intro = (
         "stratège. Tu la REPRENDS et la rends lisible ; tu n'en produis pas une autre.\n\n"
@@ -1689,7 +1745,8 @@ async def build_act1_framing(
         )
 
     outcome = await weave_act1_framing(evidence, llm_callable)
-    if is_act_refusal(outcome.narrative):
+    refusal_retry_used = is_act_refusal(outcome.narrative)
+    if refusal_retry_used:
         outcome = await weave_act1_framing(evidence, llm_callable)
         if not outcome.narrative or is_act_refusal(outcome.narrative):
             detail = (
@@ -1718,7 +1775,42 @@ async def build_act1_framing(
                 **_cut,
             },
         )
-    narrative = outcome.narrative
+    from argumentation_analysis.core.detection_placement import document_text
+    from .unrelated_script import (
+        script_retry_instruction,
+        unrelated_script_sentences,
+        withdraw_unrelated_script_sentences,
+    )
+
+    _document = document_text(state)
+    _scripts = unrelated_script_sentences(outcome.narrative, _document)
+    if _scripts and not refusal_retry_used:
+        retry = await weave(
+            build_act1_prompt(evidence) + script_retry_instruction(_scripts),
+            llm_callable,
+            "Acte I (relance)",
+        )
+        if retry.narrative and not is_act_refusal(retry.narrative):
+            if len(unrelated_script_sentences(retry.narrative, _document)) < len(
+                _scripts
+            ):
+                outcome = retry
+                _cut = {cut_code("act1_framing"): outcome.cut} if outcome.cut else {}
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        outcome.narrative, _document
+    )
+    if _script_withdrawn and not narrative.strip():
+        return Act1Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act1_framing": "Cadrage indisponible après retrait du texte illisible.",
+                "act1_unrelated_script_withdrawal": (
+                    f"Acte I : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **_cut,
+            },
+        )
 
     # #3389 — every « … » span is compared with the document while the text is
     # still in memory. The check runs on the WRITER'S prose, before the
@@ -1758,6 +1850,10 @@ async def build_act1_framing(
     gate = ReadabilityGate()
     verdict = gate.check_body(narrative)
     degraded: Dict[str, str] = dict(_cut)  # #3658 46a — the truncation, if any
+    if _script_withdrawn:
+        degraded["act1_unrelated_script_withdrawal"] = (
+            f"Acte I : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+        )
     # #3310 — the prose was CHANGED here, and an auditor must be able to find
     # it: act, motive, count, never the sentence (#3249). Filed under the
     # #2046 fabrication-note keys, so it is archived in the appendix and never

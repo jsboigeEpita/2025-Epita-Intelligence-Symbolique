@@ -198,6 +198,17 @@ def _require_capability_ran(phase_results: Dict[str, Any], capability: str) -> N
             f"{capability} had no argument to work on.",
             context=context,
         )
+    if result is not None and result.error == "no_arguments_upstream":
+        # #4419 — the phase declared that the extraction found no argument
+        # for it to work on. That is a fact about the text, not a failure of
+        # the server: it belongs with the non-argumentative case above, not
+        # with an upstream error that blames the server for what the text
+        # lacks.
+        raise UnanalyzableInputError(
+            f"The pipeline extracted no argument from the text: "
+            f"{capability} had nothing to work on.",
+            context=context,
+        )
     if extract is not None and extract.status != PhaseStatus.COMPLETED:
         raise UpstreamError(
             f"fact_extraction {_phase_line(extract)}; {capability} did not run",
@@ -472,6 +483,13 @@ async def run_full_analysis(request: TextRequest):
             context=_phase_context(phase_results),
         )
 
+    # #4419 — a phase that declared it had nothing to do is NAMED above, with
+    # its cause, but does not make the answer « degraded »: on an ordinary
+    # server (no local model, no embedding route) two phases of this
+    # workflow declare a skip on every text, and an answer that is always
+    # degraded says nothing. A phase that FAILED still does.
+    degraded = any(r.status == PhaseStatus.FAILED for r in phase_results.values())
+
     duration = round(time.time() - start, 1)
 
     # Count non-empty fields
@@ -482,6 +500,6 @@ async def run_full_analysis(request: TextRequest):
     return FullAnalysisResponse(
         fields_populated=fields_populated,
         duration_seconds=duration,
-        degraded=bool(failed_phases),
+        degraded=degraded,
         failed_phases=failed_phases,
     )

@@ -25,7 +25,7 @@ import pytest
 
 import tests.unit.scripts.test_panel_cycle_3374 as world_module
 from scripts.dataset import writer_lock
-from scripts.panel import pipeline_monitor, run_cycle
+from scripts.panel import pipeline_arms, pipeline_monitor, run_cycle
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCS = ("doc_a", "doc_b", "doc_c", "doc_d")
@@ -245,8 +245,25 @@ class Draw:
         return (self.control / "calls.txt").read_text(encoding="utf-8").splitlines()
 
     def run(self, resume: bool = False) -> dict:
-        cfg = dataclasses.replace(self.cfg, resume=resume)
+        cfg = dataclasses.replace(self.cfg, resume=resume, arms=self._declared_arms())
         return run_cycle.run_cycle(cfg, credit=self.world.credit, head=self.world.head)
+
+    def _declared_arms(self) -> tuple:
+        """#4379 — the seat holds the cut in blocks: a switch that differs
+        from its default is declared, with its reason, or the runner stops
+        the cycle before its first call. The declaration follows the value
+        the seat holds now: this test changes it to prove that a changed
+        draw is not resumed."""
+        value = os.environ.get("ARGUMENTATION_UNIT_CUT")
+        if value is None:
+            return ()
+        return (
+            pipeline_arms.Arm(
+                "ARGUMENTATION_UNIT_CUT",
+                value,
+                "the fake pipeline of this test draws its documents by blocks",
+            ),
+        )
 
     def cut_after(self, documents: int) -> None:
         """Run until the fake holds after ``documents``, then die with it."""
