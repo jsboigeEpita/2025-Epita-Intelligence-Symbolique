@@ -147,7 +147,8 @@ class TestSkipDiscipline:
             "Long texte de discours politique.",
             {"phase_dung_extensions_output": {"arguments": [], "attacks": []}},
         )
-        assert result["status"] == "skipped"
+        # #4419 — the cause rides the status; the executor keeps that code.
+        assert result["status"] == "skipped: no_argumentation_framework"
         assert result["reason"] == "no_argumentation_framework"
         assert "answer_sets" not in result
 
@@ -158,7 +159,7 @@ class TestSkipDiscipline:
             "Long texte de discours politique.",
             {"phase_dung_extensions_output": af},
         )
-        assert result["status"] == "skipped"
+        assert result["status"] == "skipped: no_tweety_stable_extensions"
         assert result["reason"] == "no_tweety_stable_extensions"
 
     async def test_dung_output_routes_to_cross_check_not_prose_parsing(self):

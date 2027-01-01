@@ -863,7 +863,7 @@ async def _run_the_workflow(
         nonlocal announced
         total = ctx.get("phases_total")
         total = total if isinstance(total, int) else 0
-        store.set_progress(run_id, len(results), total)
+        store.set_progress(run_id, _phases_done(results), total)
         # #4347 — the tab reads the state the run is building: it is set as
         # the run moves, so a tab opened during the run reads what has been
         # written so far.
@@ -873,7 +873,9 @@ async def _run_the_workflow(
         fresh = list(results.items())[announced:]
         announced = len(results)
         if fresh:
-            task = _emit_phases(run_id, fresh, announced, total)
+            task = _emit_phases(
+                run_id, fresh, announced, total, _phases_done(results)
+            )
             if task is not None:
                 emissions.append(task)
 
@@ -901,31 +903,66 @@ async def _run_the_workflow(
         await _broadcast_ws(run_id, lambda m: m.broadcast_status(run_id, "failed"))
 
 
+def _phases_done(results: Any) -> int:
+    """The phases that RAN (#4419).
+
+    A phase that was skipped — the debate that found no argument upstream —
+    is not done: the run's own count is what a reader of the page takes for
+    the run's progress. The visit of row 409 announced « completed, 6/6 »
+    for a debate that never took place.
+    """
+    if isinstance(results, dict):
+        items = list(results.values())
+    elif isinstance(results, (list, tuple)):
+        items = list(results)
+    else:
+        items = []
+    done = 0
+    for phase in items:
+        status = getattr(phase, "status", phase)
+        value = getattr(status, "value", status)
+        if str(value) == "completed":
+            done += 1
+    return done
+
+
 def _emit_phases(
-    run_id: str, fresh: List[Tuple[str, Any]], done: int, total: int
+    run_id: str,
+    fresh: List[Tuple[str, Any]],
+    announced: int,
+    total: int,
+    done: int,
 ) -> Optional[asyncio.Task[None]]:
     """Schedule the channel's messages for the phases a level just finished.
 
     The checkpoint is called from the pipeline, in the loop's thread: the
     messages are scheduled there and settle before the run's last one.
+    ``announced`` counts the phases the pipeline has touched (their index);
+    ``done`` counts the ones that RAN (#4419).
     """
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         # No loop here: nothing is listening on a channel.
         return None
-    return loop.create_task(_emit_phase_messages(run_id, fresh, done, total))
+    return loop.create_task(
+        _emit_phase_messages(run_id, fresh, announced, total, done)
+    )
 
 
 async def _emit_phase_messages(
-    run_id: str, fresh: List[Tuple[str, Any]], done: int, total: int
+    run_id: str,
+    fresh: List[Tuple[str, Any]],
+    announced: int,
+    total: int,
+    done: int,
 ) -> None:
     """Say, on the channel, which phases are finished — names and states only.
 
     The phase's own output is not sent: it may carry passages of the text, and
     a reader of the progress needs the names, not the document.
     """
-    first = done - len(fresh)
+    first = announced - len(fresh)
     for index, (name, phase) in enumerate(fresh, start=first):
         status = _phase_status(phase)
 

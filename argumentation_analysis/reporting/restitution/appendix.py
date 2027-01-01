@@ -83,6 +83,19 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
     "axe_aspic": (("aspic_results",), "prose", "acte III"),
     "axe_bipolaire": (("bipolar_results",), "prose", "acte III"),
     "axe_revision": (("belief_revision_results",), "prose", "acte III"),
+    # #4420 — the semantic lens (Arg_Semantic_Index) steers the selection
+    # (#3548); what the conclusion reads of it are the corpus matches (Acte
+    # I). Its own outcome — ran, or skipped with the provider's refusal — is
+    # not read by the prose, so the annexe attests it alone: a lens that was
+    # refused is named, as the modal lens is named when it could not run.
+    # #4419 — the spans are attested too: a state written before the outcome
+    # was kept holds the spans and nothing else about the lens, and they are
+    # the evidence that it ran.
+    "axe_semantique": (
+        ("semantic_index_status", "semantic_priority_spans"),
+        "none",
+        "",
+    ),
     "deliberation": (("debate_transcripts",), "prose", "actes II–III"),
     "gouvernance": (("governance_decisions",), "prose", "actes II–III"),
     # #1676 — stakes & stakeholders reach the Acte I framing (the genre/arena
@@ -302,6 +315,36 @@ def _modal_verdict_of(result: Any) -> Optional[bool]:
     return valid if isinstance(valid, bool) else None
 
 
+def _semantic_axis_status(status: Any, spans: Any = None) -> Any:
+    """The semantic lens's own outcome (#4420).
+
+    The lens refused every embedding on the visit of row 409: the phase was
+    logged a success and no page said so. The annex names it as the modal
+    lens is named when it could not run — with one French sentence per
+    cause, from the closed list the lens declares (never the provider's
+    message, which can carry an address or a key).
+
+    A state written before ``semantic_index_status`` existed says nothing
+    about the lens: the spans are then the evidence. Some spans, the lens
+    ran — « disponible »; none, ``None`` and the row is not written at all:
+    « indisponible » there would be false on every recorded state (the ten
+    of the last cycle all ran the lens).
+    """
+    if isinstance(status, Mapping) and status:
+        if status.get("status") == "ran":
+            return "disponible"
+        if status.get("status") == "skipped":
+            from argumentation_analysis.core.skip_causes import (
+                skip_cause_sentence,
+            )
+
+            return f"indisponible ({skip_cause_sentence(status.get('cause'))})"
+        return "indisponible"
+    if isinstance(spans, (list, tuple)) and len(spans) > 0:
+        return "disponible"
+    return None
+
+
 def _modal_axis_status(modal: Any) -> Any:
     """Coarse Modal-axis status, mirroring :func:`_fol_axis_status`.
 
@@ -430,6 +473,15 @@ def _provenance_counts(state: Mapping[str, Any]) -> Dict[str, Any]:
     counts["axe_revision"] = (
         "disponible" if _g("belief_revision_results") else "indisponible"
     )
+    # #4420 — the semantic lens's own outcome, with the cause of a refusal.
+    # The visit of row 409 refused every embedding: the phase was logged a
+    # success and the annexe said nothing about the lens. A state that holds
+    # no trace of the lens (no outcome, no span) gets no row.
+    semantic = _semantic_axis_status(
+        _g("semantic_index_status"), _g("semantic_priority_spans")
+    )
+    if semantic is not None:
+        counts["axe_semantique"] = semantic
 
     # #1624 item 3 — two axes the Actes II and III genuinely mobilise and that
     # this table did not name at all. A coverage table that omits the
