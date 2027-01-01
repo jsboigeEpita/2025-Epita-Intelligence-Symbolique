@@ -52,6 +52,7 @@ files, append-only.
 from __future__ import annotations
 
 import logging
+import math
 import re
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -2561,36 +2562,27 @@ def _weighted_finding(state: Any) -> Optional[StructuredArgFinding]:
     attack is populated.
     """
     weights: List[float] = []
-    stats_from_sidecar: Optional[Dict[str, float]] = None
     for sidecar_val in _iter_formalism_specific(state, "attack_weights"):
         if not isinstance(sidecar_val, list):
-            continue
+            return None
         for atk in sidecar_val:
             if not isinstance(atk, dict):
-                continue
+                return None
             w = atk.get("weight")
-            if isinstance(w, (int, float)):
-                weights.append(float(w))
-    # weight_statistics is a sibling leaf on the same sidecar; read it directly
-    # (the helper iterates one leaf, so scan the sidecars once more for stats).
-    for sidecar_val in _iter_formalism_specific(state, "weight_statistics"):
-        if isinstance(sidecar_val, dict) and sidecar_val:
-            stats_from_sidecar = sidecar_val  # keep the last non-empty
-            break
+            if (
+                isinstance(w, bool)
+                or not isinstance(w, (int, float))
+                or not math.isfinite(w)
+            ):
+                return None
+            weights.append(float(w))
     if not weights:
         return None
-    # Prefer the producer's aggregate; fall back to computing from the sample.
-    if stats_from_sidecar and all(
-        isinstance(stats_from_sidecar.get(k), (int, float))
-        for k in ("min_weight", "max_weight", "avg_weight")
-    ):
-        lo = float(stats_from_sidecar["min_weight"])
-        hi = float(stats_from_sidecar["max_weight"])
-        avg = float(stats_from_sidecar["avg_weight"])
-    else:
-        lo = min(weights)
-        hi = max(weights)
-        avg = sum(weights) / len(weights)
+    # The sentence describes these weights, not a possibly stale or differently
+    # scoped aggregate from one sidecar (#4443).
+    lo = min(weights)
+    hi = max(weights)
+    avg = sum(weights) / len(weights)
     shown = weights[:_WEIGHTED_DIST_ATTACK_CAP]
     flat = ", ".join(f"{w:.2f}" for w in shown)
     tail = "" if len(weights) <= _WEIGHTED_DIST_ATTACK_CAP else f" (sur {len(weights)})"
