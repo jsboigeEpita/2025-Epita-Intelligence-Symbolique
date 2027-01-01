@@ -1995,6 +1995,19 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
                 verdict = direct_aspic_decision_verdict(state, convergence.unit_id)
                 counts[f"aspic_decision_{verdict}"] += 1
             for signal in convergence.signals:
+                # Record the rendered reading template separately from the
+                # narrower source-record checks; no complete reading is certified.
+                if signal.lens == LENS_BIPOLAR:
+                    template = (
+                        "bipolar_support"
+                        if ROLE_PORTEUR in signal.roles
+                        else "bipolar_cycle"
+                    )
+                elif signal.lens in ("jtms", "aspic", "delp", "fallacy"):
+                    template = signal.lens
+                else:
+                    template = "other"
+                counts[f"reading_{template}_unknown"] += 1
                 if signal.lens == LENS_FALLACY:
                     verdict = direct_fallacy_author_verdict(
                         state, convergence.unit_id, signal.records
@@ -2418,6 +2431,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"withheld={totals['standalone_withheld']} "
         f"missing_records={totals['standalone_missing_records']}"
     )
+    for template in (
+        "bipolar_support",
+        "bipolar_cycle",
+        "jtms",
+        "aspic",
+        "delp",
+        "fallacy",
+        "other",
+    ):
+        unknown = totals[f"direct_reading_{template}_unknown"]
+        print(
+            f"unverified.direct_reading.{template} said={unknown} "
+            f"true=0 false=0 unknown={unknown}"
+        )
     print(
         "direct_convergence.anchor_document_presence "
         f"said={totals['direct_anchor_document_true'] + totals['direct_anchor_document_unknown']} "

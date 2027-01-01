@@ -862,6 +862,7 @@ def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
         "candidates": 1,
         "present_unverified": 1,
         "bipolar_edge_unknown": 1,
+        "reading_bipolar_support_unknown": 1,
         "anchor_document_unknown": 1,
         "already_present": 0,
         "newly_inserted": 1,
