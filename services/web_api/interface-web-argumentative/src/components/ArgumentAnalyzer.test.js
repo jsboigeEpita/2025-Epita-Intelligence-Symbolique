@@ -287,3 +287,154 @@ describe('ArgumentAnalyzer — the readable report, in two steps (#4319)', () =>
     expect(screen.queryByTestId('analyzer-report')).not.toBeInTheDocument();
   });
 });
+
+// The dates of the report and of the analysis (#4399).
+//
+// Measured on 01/01: one run, read twice from two browsers, showed two dates
+// under the report's title — the clock of the page at the moment the block
+// was drawn, not the date of the run. A date under a title says when the
+// thing under it was made.
+//
+// The run's own dates are `completed_at` — the moment the report was finished
+// — and, while it goes on, `started_at`. The API writes them in UTC without
+// a timezone, so the page adds the zone: a string without one is read as
+// local time, which would move the date by the reader's offset.
+describe('ArgumentAnalyzer — the dates of the run and of the analysis (#4399)', () => {
+  const originalFetch = global.fetch;
+  const originalWebSocket = global.WebSocket;
+  const RealDate = Date;
+
+  // A clock the test moves: the page's clock is what the defect was about.
+  const installClock = (start) => {
+    let now = new RealDate(start);
+    class MockDate extends RealDate {
+      constructor(...args) {
+        if (args.length === 0) return new RealDate(now.getTime());
+        return new RealDate(...args);
+      }
+      static now() {
+        return now.getTime();
+      }
+    }
+    global.Date = MockDate;
+    return {
+      set: (value) => {
+        now = new RealDate(value);
+      },
+      restore: () => {
+        global.Date = RealDate;
+      },
+    };
+  };
+
+  // The run's dates, as the route writes them: UTC, without a zone.
+  const RUNNING_WITH_DATES = {
+    ...RUNNING,
+    started_at: '2027-01-01T03:29:52',
+    completed_at: null,
+  };
+  const COMPLETED_WITH_DATES = {
+    ...COMPLETED,
+    started_at: '2027-01-01T03:29:52',
+    completed_at: '2027-01-01T03:30:38',
+  };
+
+  beforeEach(() => {
+    FakeSocket.instances = [];
+    global.WebSocket = FakeSocket;
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    global.WebSocket = originalWebSocket;
+    global.Date = RealDate;
+    jest.restoreAllMocks();
+  });
+
+  test('the date under the report title is the date of the run', async () => {
+    global.fetch = makeFetch([RUNNING_WITH_DATES, COMPLETED_WITH_DATES]);
+    renderAnalyzer();
+    fireEvent.click(screen.getByTestId('render-report-option'));
+    typeAndSubmit(DOCUMENT);
+
+    // The channel wakes the reader: the run is over, and its date is the one
+    // it was finished at.
+    await waitFor(() =>
+      expect(FakeSocket.instances.length).toBeGreaterThan(0)
+    );
+    const socket = FakeSocket.instances[FakeSocket.instances.length - 1];
+    act(() => socket.emit({ type: 'status', status: 'running' }));
+
+    await screen.findByTestId('report-text');
+    const date = screen.getByTestId('report-date');
+    expect(date).toHaveTextContent(
+      new RealDate('2027-01-01T03:30:38Z').toLocaleString()
+    );
+  });
+
+  test('the report block drawn again later keeps the date of the run', async () => {
+    const clock = installClock('2027-01-02T10:00:00Z');
+    global.fetch = makeFetch([RUNNING_WITH_DATES, COMPLETED_WITH_DATES]);
+    renderAnalyzer();
+    fireEvent.click(screen.getByTestId('render-report-option'));
+    typeAndSubmit(DOCUMENT);
+
+    await waitFor(() =>
+      expect(FakeSocket.instances.length).toBeGreaterThan(0)
+    );
+    const socket = FakeSocket.instances[FakeSocket.instances.length - 1];
+    act(() => socket.emit({ type: 'status', status: 'running' }));
+    await screen.findByTestId('report-text');
+    const first = screen.getByTestId('report-date').textContent;
+
+    // Two hours pass, and the page is drawn again.
+    clock.set('2027-01-02T12:00:00Z');
+    act(() => socket.emit({ type: 'status', status: 'running' }));
+
+    expect(screen.getByTestId('report-date').textContent).toBe(first);
+    expect(first).toContain(new RealDate('2027-01-01T03:30:38Z').toLocaleString());
+    clock.restore();
+  });
+
+  test('a run that goes on is dated by the moment it started', async () => {
+    global.fetch = makeFetch([RUNNING_WITH_DATES]);
+    renderAnalyzer();
+    fireEvent.click(screen.getByTestId('render-report-option'));
+    typeAndSubmit(DOCUMENT);
+
+    const date = await screen.findByTestId('report-date');
+    expect(date).toHaveTextContent(
+      new RealDate('2027-01-01T03:29:52Z').toLocaleString()
+    );
+  });
+
+  test('the classic block date does not move when the page is drawn again', async () => {
+    const clock = installClock('2027-01-02T10:00:00Z');
+    global.fetch = jest.fn(() =>
+      answer({
+        analysis_id: 'a1',
+        status: 'ok',
+        results: {
+          argument_structure: { premises: ['p'], conclusion: 'c' },
+          metadata: { duration: 0.2 },
+        },
+      })
+    );
+    renderAnalyzer();
+    typeAndSubmit(DOCUMENT);
+
+    await screen.findByTestId('analyzer-results');
+    const first = screen.getByTestId('analysis-date').textContent;
+    expect(first).toContain(new RealDate('2027-01-02T10:00:00Z').toLocaleString());
+
+    // Two hours pass, and the page is drawn again.
+    clock.set('2027-01-02T12:00:00Z');
+    fireEvent.change(screen.getByLabelText('Texte à analyser'), {
+      target: { value: 'Un autre texte.' },
+    });
+
+    expect(screen.getByTestId('analysis-date').textContent).toBe(first);
+    clock.restore();
+  });
+});
