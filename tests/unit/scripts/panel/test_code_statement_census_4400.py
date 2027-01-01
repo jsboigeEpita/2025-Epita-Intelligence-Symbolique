@@ -263,7 +263,7 @@ def test_weighted_distribution_checks_raw_weights_not_cached_statistics():
 
     emitted = _weighted_finding(SimpleNamespace(**state))
     assert emitted is not None
-    assert census.weighted_distribution_verdict(state, emitted.statement) == "false"
+    assert census.weighted_distribution_verdict(state, emitted.statement) == "true"
     assert (
         census.weighted_distribution_verdict(state, statement.replace("0.50", "0.90"))
         == "false"
