@@ -33,6 +33,13 @@ from .figure_scales import vote_count_phrase  # #3394 — stdlib-only, stays lig
 # calibration and what remains pending.
 CITED_UNIT_TEXT_CAP = 2000
 
+# #4417 — budget for a sentence one of OUR instruments wrote (an objection, the
+# reason of a detection, a debate reply, a persona's read). It is a guard
+# against a runaway answer, not a cut: the longest of the 1,000 recorded on two
+# cycles of ten documents holds 696 characters. At the 200 it replaces, 250
+# objections of 282 reached the writers without their end.
+OWN_SENTENCE_CAP = 1200
+
 # Visible cut marker — the same convention the Act II plugin already used,
 # so a reader of either surface meets one marker, and no cut is silent
 # (#2967 Expected 3: the briefing used to cut with a bare slice).

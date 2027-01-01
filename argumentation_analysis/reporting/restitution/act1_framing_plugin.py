@@ -71,6 +71,10 @@ from argumentation_analysis.agents.core.reading import (
 
 from .act1_vote_setting import act1_vote_appendix_enabled
 from .act_refusal import is_act_refusal
+from .cited_units import (
+    OWN_SENTENCE_CAP,  # #4417 — what our personas wrote is given whole
+    truncate_at_boundary,
+)
 from .arena_record import (
     ArenaRecord,
     arena_naming_clause,
@@ -432,10 +436,9 @@ def reset_taxonomy_cache() -> None:
 
 
 def _truncate(text: Any, cap: int) -> str:
-    if not text:
-        return ""
-    s = str(text).strip()
-    return s if len(s) <= cap else s[:cap].rstrip() + " […]"
+    """Cap length on a boundary — never mid-word (#4417: the rule of #2967
+    had reached Act II only)."""
+    return truncate_at_boundary(text, cap)
 
 
 def _format_stakeholder_line(sh: "StakeholderInfo") -> str:
@@ -455,11 +458,10 @@ def _format_stakeholder_line(sh: "StakeholderInfo") -> str:
     return f"  - {label or sh.detail}"
 
 
-#: Caps on the persona reads in the Act I prompt. The reads are an ORIENTATION
-#: for the writer, not a source document: past these lengths the block would
-#: crowd the framing it is supposed to sharpen.
+#: Cap on a name or a quotation in the persona reads of the Act I prompt. What
+#: a persona says in its own sentences is given whole (#4417): 16 of them were
+#: cut on the ten c30 documents, a situation or a reading without its end.
 _MODEL_READ_CAP = 240
-_STRATEGIC_READ_CAP = 400
 _PIVOT_LINES = 3
 _COALITION_LINES = 2
 
@@ -555,13 +557,13 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
                 f"{dating.get('model_year')} : datation incertaine, ne date pas le "
                 "texte d'après elle."
             )
-    situation = _truncate(context.get("situation", ""), _STRATEGIC_READ_CAP)
+    situation = _truncate(context.get("situation", ""), OWN_SENTENCE_CAP)
     if situation and not place_refuted:
         lines.append(f"  Situation : {situation}")
     for item in context.get("items") or []:
         if not isinstance(item, dict):
             continue
-        claim = _truncate(item.get("claim", ""), _MODEL_READ_CAP)
+        claim = _truncate(item.get("claim", ""), OWN_SENTENCE_CAP)
         if not claim or _places_the_speech_in(claim, refuted_places):
             continue
         try:
@@ -569,7 +571,7 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
         except (TypeError, ValueError):
             confidence = 0.0
         line = f"  - {claim} (confiance {confidence:.2f})"
-        supports = _truncate(item.get("supports", ""), _MODEL_READ_CAP)
+        supports = _truncate(item.get("supports", ""), OWN_SENTENCE_CAP)
         if supports:
             line += f" — explique : {supports}"
         lines.append(line)
@@ -706,7 +708,7 @@ def _format_strategic_block(
         return apply_place_check(str(text if text is not None else ""), place_check)
 
     lines: List[str] = []
-    reading = _truncate(_stated(read.get("reading", "")), _STRATEGIC_READ_CAP)
+    reading = _truncate(_stated(read.get("reading", "")), OWN_SENTENCE_CAP)
     if reading:
         lines.append(f"  Lecture : {reading}")
 
