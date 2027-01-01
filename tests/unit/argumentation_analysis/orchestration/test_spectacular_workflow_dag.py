@@ -238,8 +238,9 @@ class TestSpectacularWorkflowDAG:
         On the panel texts the modal question had no conflict to decide (the
         count of the rule of 29/12 and its table are on the issue), so the
         lens re-checked propositional sentences. The component stays
-        registered: ``formal_extended`` keeps its own modal phase, and the
-        coverage review keeps the only modal route that does work.
+        registered: ``formal_extended`` keeps its own modal phase and asks
+        for the external solver behind it, and the coverage review keeps the
+        only modal route that does work.
         """
         wf = build_spectacular_workflow()
         names = {p.name for p in wf.phases}

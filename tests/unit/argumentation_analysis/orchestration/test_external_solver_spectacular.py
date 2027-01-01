@@ -23,8 +23,8 @@ class TestExternalSolverSpectacular:
     def test_spectacular_has_no_modal_solver_phase(self):
         """#4301 — the external modal solver leaves the spectacular workflow
         with the modal phase it routed: a phase that no longer runs has
-        nothing to route. The service stays registered (the component is
-        not deleted)."""
+        nothing to route. It is asked for by ``formal_extended``, which
+        keeps its own modal phase (the service stays registered)."""
         from argumentation_analysis.orchestration.workflows import (
             build_spectacular_workflow,
         )
@@ -33,6 +33,22 @@ class TestExternalSolverSpectacular:
         phase = {p.name: p for p in wf.phases}
         assert "modal_solver" not in phase
         assert "modal" not in phase
+
+    def test_formal_extended_holds_the_modal_solver_phase(self):
+        """#4301 (review of #4447) — the workflow that chains every formal
+        extension asks for the external modal solver, behind its own modal
+        phase, with the form the spectacular workflow gave it."""
+        from argumentation_analysis.orchestration.workflows import (
+            build_formal_extended_workflow,
+        )
+
+        wf = build_formal_extended_workflow()
+        phase = {p.name: p for p in wf.phases}
+        assert "modal_solver" in phase, "the solver is asked for by nobody"
+        assert phase["modal_solver"].capability == "external_modal_solving"
+        assert phase["modal_solver"].depends_on == ["modal"]
+        assert phase["modal_solver"].optional is True
+        assert phase["modal_solver"].timeout_seconds == 180
 
     def test_spectacular_phase_count_with_solvers(self):
         from argumentation_analysis.orchestration.workflows import (
@@ -74,22 +90,20 @@ class TestExternalSolverSpectacular:
         assert provider.invoke is not None
 
     def test_external_modal_solver_service_registered(self):
-        """#4301 — the service stays registered; its capability declaration
-        leaves with the phase that was its only demander.
-
-        The component is looked up BY NAME now: the declaration it served
-        is gone, so the capability route no longer answers for it.
+        """#4301 — the service keeps its capability declaration: the
+        ``modal_solver`` phase of ``formal_extended`` asks for it, behind
+        that workflow's own modal phase.
         """
         from argumentation_analysis.orchestration.registry_setup import setup_registry
 
         registry = setup_registry()
-        registration = registry.get_registration("external_modal_solver_service")
-        assert registration is not None, "the service left the registry"
-        assert registration.invoke is not None
-        assert (
-            registration.capabilities == []
-        ), "the capability stays declared while no phase demands it"
-        assert registry.find_for_capability("external_modal_solving") == []
+        providers = registry.find_for_capability("external_modal_solving")
+        names = [p.name for p in providers]
+        assert "external_modal_solver_service" in names
+        provider = next(
+            p for p in providers if p.name == "external_modal_solver_service"
+        )
+        assert provider.invoke is not None
 
     def test_external_fol_solver_state_writer(self):
         # #1635: real state, canonical list entry — the old version pinned a

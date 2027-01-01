@@ -760,14 +760,11 @@ def setup_registry(
         ),
         (
             "external_modal_solver_service",
-            # #4301 — the capability DECLARATION exits: the modal phase that
-            # was this pair's only demander left the spectacular workflow, so
-            # the pair has zero production demanders and the census (#1842)
-            # asks the declaration to leave. The triage map must not grow to
-            # absorb that silence. The component stays registered — by name,
-            # with its invoke callable — and can be mounted again; the
-            # declaration is what the census counts.
-            [],
+            # #4301 — asked for by the ``modal_solver`` phase, which follows
+            # the ``modal`` phase it routes into ``formal_extended`` (the
+            # workflow that chains every formal extension): the spectacular
+            # workflow no longer has that phase.
+            ["external_modal_solving"],
             "Route modal formulas to SPASS with TweetyBridge fallback",
             _invoke_external_modal_solver,
         ),

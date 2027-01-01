@@ -1102,8 +1102,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         # and the report told a verdict about a document. The component stays
         # registered, ``formal_extended`` keeps its own modal phase, and the
         # coverage review keeps the only modal route that does work.
-        # The external modal solver leaves with it: it only routes what this
-        # phase produced, and a phase that no longer runs has nothing to route.
+        # The external modal solver follows the phase it routes: it is asked
+        # for by the ``modal_solver`` phase of ``formal_extended``, behind
+        # that workflow's own ``modal`` phase.
         # L2c — external solver routing: FOL→EProver/Prover9 (#504)
         .add_phase(
             "fol_solver",
@@ -1114,7 +1115,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         )
         # L2d — external solver routing: Modal→SPASS (#504). #4301: the phase
         # leaves the spectacular workflow with the modal phase it routed (no
-        # modal phase, nothing to route); the component stays registered.
+        # modal phase, nothing to route); ``formal_extended`` asks for it now,
+        # behind its own ``modal`` phase.
         # L2e — #2928: the Dung-arbitration stage, wired as a STATEMENT, never
         # a filter (coordinator decision 13/11: 8 of 9 cycle-6 documents carry
         # contested detections). The stage joins spectacular WITHOUT the neural
@@ -1518,9 +1520,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
 def build_formal_extended_workflow() -> WorkflowDefinition:
     """Extended formal analysis chaining all Tweety extensions (#480).
 
-    Chains: extract → nl_to_logic → pl → fol → modal → dung_extensions
-    → aspic → aba → adf → bipolar → ranking → probabilistic → dialogue
-    → belief_revision → tweety_interpretation
+    Chains: extract → nl_to_logic → pl → fol → modal → modal_solver
+    → dung_extensions → aspic → aba → adf → bipolar → ranking → probabilistic
+    → dialogue → belief_revision → tweety_interpretation
 
     Inspired by CoursIA notebooks 5/6/7a/7b (Belief-Revision, Abstract-Arg,
     Structured-Arg, Extended-Frameworks).
@@ -1559,6 +1561,18 @@ def build_formal_extended_workflow() -> WorkflowDefinition:
             capability="modal_logic",
             depends_on=["nl_to_logic"],
             optional=True,
+        )
+        # L4b — external solver routing: Modal→SPASS (#504). #4301: the phase
+        # comes here from the spectacular workflow, which no longer has the
+        # modal phase it routes. This workflow chains every formal extension
+        # and keeps its own modal phase, so it asks for the solver. Same form
+        # as it had there: optional, behind ``modal``, 180 s.
+        .add_phase(
+            "modal_solver",
+            capability="external_modal_solving",
+            depends_on=["modal"],
+            optional=True,
+            timeout_seconds=180,
         )
         # L5 — Dung argumentation frameworks (11 semantics)
         .add_phase(
