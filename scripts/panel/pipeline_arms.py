@@ -52,7 +52,7 @@ class Reading(NamedTuple):
 
     @property
     def differs(self) -> bool:
-        return self.value != self.default
+        return bool(self.value != self.default)
 
 
 class Arm(NamedTuple):
@@ -188,11 +188,19 @@ def preflight(
     saved = dict(os.environ)
     try:
         table = readers()
-        readings = {
-            name: _read(name, reader, environment) for name, reader in table.items()
-        }
         declared: Dict[str, Arm] = {}
         problems: List[str] = []
+        readings: Dict[str, Reading] = {}
+        for name, reader in table.items():
+            try:
+                readings[name] = _read(name, reader, environment)
+            except ValueError as exc:
+                # The reader refuses the value the seat holds: the cycle is
+                # stopped with a sentence, not with a traceback.
+                problems.append(
+                    f"{name}={show(environment.get(name))} is not a value the "
+                    f"pipeline accepts: {exc}"
+                )
         for arm in arms:
             if arm.name not in table:
                 problems.append(
@@ -206,24 +214,36 @@ def preflight(
         held = {key: value for key, value in environment.items() if value is not None}
         for name in sorted(readings):
             reading = readings[name]
-            arm = declared.get(name)
+            declared_arm = declared.get(name)
             if not reading.differs:
-                if arm is not None:
+                if declared_arm is not None:
                     problems.append(
                         f"{name} is at its default ({show(reading.default)}): "
-                        f"the arm {arm.name}={arm.value} is not the one running"
+                        f"the arm {declared_arm.name}={declared_arm.value} is "
+                        f"not the one running"
                     )
                 continue
-            if arm is None:
+            if declared_arm is None:
                 problems.append(
                     f"{name}={show(reading.value)} differs from its default "
                     f"({show(reading.default)}) and no reason was given: pass "
                     f'--arm {name}={held.get(name, show(reading.value))} "why"'
                 )
-            elif _answer(table[name], environment, name, arm.value) != reading.value:
+                continue
+            try:
+                armed_value = _answer(
+                    table[name], environment, name, declared_arm.value
+                )
+            except ValueError as exc:
                 problems.append(
-                    f"--arm {name}={arm.value} is not what the seat holds "
-                    f"({name}={show(reading.value)})"
+                    f"--arm {name}={declared_arm.value} is not a value the "
+                    f"pipeline accepts: {exc}"
+                )
+                continue
+            if armed_value != reading.value:
+                problems.append(
+                    f"--arm {name}={declared_arm.value} is not what the seat "
+                    f"holds ({name}={show(reading.value)})"
                 )
         if problems:
             return [], "; ".join(problems)

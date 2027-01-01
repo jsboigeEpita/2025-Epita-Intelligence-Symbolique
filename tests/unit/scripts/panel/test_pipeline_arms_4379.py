@@ -120,6 +120,16 @@ def test_an_unknown_value_stops_before_any_call() -> None:
         pipeline_arms.read_arms({BLIND: "maybe"})
 
 
+def test_a_value_the_reader_refuses_is_a_refusal_and_not_a_crash() -> None:
+    """The seat holds a value the pipeline does not accept: the cycle stops
+    with a sentence it can print, and the runner does not die on a traceback."""
+    armed, refusal = pipeline_arms.preflight({BLIND: "maybe"}, [])
+    assert armed == []
+    assert refusal is not None
+    assert BLIND in refusal
+    assert "maybe" in refusal
+
+
 def test_a_reader_sees_the_runs_environment_and_nothing_else() -> None:
     """The reader is asked under the run's environment: what the seat's shell
     holds outside it does not reach the reading."""
@@ -209,11 +219,16 @@ def test_a_reason_in_another_spelling_is_the_same_arm() -> None:
 
 
 def test_a_reason_that_no_reader_accepts_refuses() -> None:
-    with pytest.raises(ValueError, match="FORMAL_PRIORITY"):
-        pipeline_arms.preflight(
-            {"ARGUMENTATION_FORMAL_PRIORITY": "half_seats"},
-            [pipeline_arms.Arm("ARGUMENTATION_FORMAL_PRIORITY", "maybe", WHY)],
-        )
+    """A declared value the reader refuses is a refusal, not a crash: the
+    cycle stops with a sentence it can print, and the reason is named."""
+    armed, refusal = pipeline_arms.preflight(
+        {"ARGUMENTATION_FORMAL_PRIORITY": "half_seats"},
+        [pipeline_arms.Arm("ARGUMENTATION_FORMAL_PRIORITY", "maybe", WHY)],
+    )
+    assert armed == []
+    assert refusal is not None
+    assert "ARGUMENTATION_FORMAL_PRIORITY" in refusal
+    assert "maybe" in refusal
 
 
 def test_an_undeclared_arm_refuses_even_when_another_is_declared() -> None:

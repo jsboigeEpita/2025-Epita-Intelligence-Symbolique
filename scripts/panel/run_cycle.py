@@ -2263,17 +2263,6 @@ def run_cycle(
             )
         environment = pipeline_environment(cfg.repo_root)
         environment.update(pipeline_step(cfg).env)
-        # #4379 — the arms of this run, read by the code that reads them: a
-        # switch that differs from its default is printed and recorded, and
-        # one that was not declared with its reason stops the cycle here,
-        # before its first call.
-        armed, arm_refusal = pipeline_arms.preflight(environment, cfg.arms)
-        if arm_refusal is not None:
-            status.event("arm_refused", reason=arm_refusal)
-            return finish(f"an arm is not declared: {arm_refusal}", EXIT_STOPPED)
-        for row in armed:
-            print(pipeline_arms.arm_line(row), flush=True)
-        status.event("arms", armed=armed)
         identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
         runs: List[Dict[str, Any]] = []
         pending = list(panel)
@@ -2298,6 +2287,18 @@ def run_cycle(
             print(f"resume: {len(pending)} document(s) to run")
             if comparison is None:
                 comparison = previous.get("act_pins")
+        # #4379 — the arms of this run, read by the code that reads them: a
+        # switch that differs from its default is printed and recorded, and
+        # one that was not declared with its reason stops the cycle here,
+        # before its first call. The refusal comes after the one that says
+        # the draw changed: a draw that is not resumed is not run either.
+        armed, arm_refusal = pipeline_arms.preflight(environment, cfg.arms)
+        if arm_refusal is not None:
+            status.event("arm_refused", reason=arm_refusal)
+            return finish(f"an arm is not declared: {arm_refusal}", EXIT_STOPPED)
+        for row in armed:
+            print(pipeline_arms.arm_line(row), flush=True)
+        status.event("arms", armed=armed)
         memory_stop = None
         rc: Optional[int] = None
         seconds = 0
