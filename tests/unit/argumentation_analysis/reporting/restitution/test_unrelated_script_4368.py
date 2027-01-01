@@ -80,3 +80,38 @@ async def test_acts_retry_then_withdraw_only_if_still_bad(builder, code, rewrite
     assert "Une lecture 稀prudente." in prompts[1]
     assert "稀" not in result.narrative
     assert (code in result.degraded) == ("稀" in rewrite)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rewrite", ["Une lecture prudente.", "Une lecture 稀prudente."]
+)
+async def test_grounded_synthesis_retry_and_withdrawal(monkeypatch, rewrite):
+    from semantic_kernel import Kernel
+    from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+    from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (
+        DeepSynthesisAgent,
+    )
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+
+    kernel = Kernel()
+    kernel.add_service(
+        OpenAIChatCompletion(service_id="default", ai_model_id="m", api_key="dummy")
+    )
+    agent = DeepSynthesisAgent(kernel, service_id="default")
+    state = UnifiedAnalysisState("Un document français sur une lecture prudente.")
+    state.add_argument("Une lecture prudente.")
+    prompts = []
+
+    async def writer(self, *args, **kwargs):
+        prompts.append(kwargs["prompt"])
+        return "Une lecture 稀prudente." if len(prompts) == 1 else rewrite
+
+    monkeypatch.setattr(Kernel, "invoke_prompt", writer)
+    result = await agent.grounded_transversal_synthesis(state, None)
+    assert len(prompts) == 2
+    assert "Une lecture 稀prudente." in prompts[1]
+    assert "稀" not in result
+    assert ("synthesis_unrelated_script_withdrawal" in state.workflow_results) == (
+        "稀" in rewrite
+    )
