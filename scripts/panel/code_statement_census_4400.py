@@ -1415,6 +1415,81 @@ def map_movement_count_screen(state: Mapping[str, Any], report: str) -> Counter[
     return result
 
 
+def map_unexamined_screen(state: Mapping[str, Any], report: str) -> Counter[str]:
+    """Check printed unexamined movement numbers against recorded unit IDs."""
+    result: Counter[str] = Counter()
+    pattern = (
+        r"\*\*Ce que cette carte ne dit pas\.\*\*[^\n]*?"
+        r"Aucun passage n'a été examiné un par un pour les sophismes dans "
+        r"(?:les mouvements |le mouvement )(\d+(?:, \d+)*)\."
+    )
+    matches = re.findall(pattern, report)
+    reading = state.get("argument_map_reading")
+    movements = reading.get("mouvements") if isinstance(reading, Mapping) else None
+    coverage = state.get("analysis_coverage")
+    phase = (
+        coverage.get("fallacy_per_argument") if isinstance(coverage, Mapping) else None
+    )
+    ids = phase.get("unit_ids") if isinstance(phase, Mapping) else None
+    provenance = state.get("argument_provenance")
+    arguments = state.get("identified_arguments")
+    valid = (
+        isinstance(movements, list)
+        and all(isinstance(m, Mapping) for m in movements)
+        and isinstance(ids, list)
+        and all(isinstance(x, str) for x in ids)
+        and isinstance(provenance, Mapping)
+        and isinstance(arguments, Mapping)
+    )
+    bounds: list[tuple[int, int]] = []
+    examined: set[int] = set()
+    if valid:
+        assert isinstance(movements, list)
+        assert isinstance(ids, list)
+        assert isinstance(provenance, Mapping)
+        assert isinstance(arguments, Mapping)
+        last = -1
+        for index, movement in enumerate(movements):
+            start = movement.get("start")
+            if start is None:
+                continue
+            if not isinstance(start, int) or isinstance(start, bool):
+                valid = False
+                break
+            if start > last:
+                bounds.append((index, start))
+                last = start
+        for unit, item in provenance.items():
+            if not isinstance(item, Mapping):
+                valid = False
+                break
+            offset = item.get("offset")
+            if offset is None or unit not in ids:
+                continue
+            try:
+                position = (
+                    int(offset)
+                    + len(str(item.get("source_quote") or arguments.get(unit) or ""))
+                    // 2
+                )
+            except (TypeError, ValueError, OverflowError):
+                valid = False
+                break
+            eligible = [index for index, start in bounds if start <= position]
+            if eligible:
+                examined.add(eligible[-1] + 1)
+    for match in matches:
+        result["said"] += 1
+        if not valid:
+            result["unknown"] += 1
+        else:
+            assert isinstance(movements, list)
+            printed = {int(number) for number in match.split(", ")}
+            expected = set(range(1, len(movements) + 1)) - examined
+            result["true" if printed == expected else "false"] += 1
+    return result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", type=Path, help="directory of recorded states")
@@ -1438,12 +1513,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             report = args.reports / f"{path.stem.removeprefix('state_full_')}.txt"
             if report.is_file():
                 totals["map_reports_read"] += 1
+                text = report.read_text(encoding="utf-8")
                 totals.update(
                     {
                         f"map_movement_{key}": value
-                        for key, value in map_movement_count_screen(
-                            state, report.read_text(encoding="utf-8")
-                        ).items()
+                        for key, value in map_movement_count_screen(state, text).items()
+                    }
+                )
+                totals.update(
+                    {
+                        f"map_unexamined_{key}": value
+                        for key, value in map_unexamined_screen(state, text).items()
                     }
                 )
             else:
@@ -1477,6 +1557,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"missing_reports={totals['map_reports_missing']} "
             f"said={totals['map_movement_said']} true={totals['map_movement_true']} "
             f"false={totals['map_movement_false']} unknown={totals['map_movement_unknown']}"
+        )
+        print(
+            f"map.recorded_unexamined said={totals['map_unexamined_said']} "
+            f"true={totals['map_unexamined_true']} false={totals['map_unexamined_false']} "
+            f"unknown={totals['map_unexamined_unknown']}"
         )
     print(
         f"arbitration.recorded_pair_targets pairs={totals['arbitration_targets_pairs']} "

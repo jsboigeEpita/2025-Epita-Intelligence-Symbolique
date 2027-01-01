@@ -183,6 +183,24 @@ def test_map_movement_count_checks_recorded_reading_only():
     )
 
 
+def test_map_unexamined_checks_recorded_unit_placement():
+    report = (
+        "**Ce que cette carte ne dit pas.** Le texte compte 2 mouvements. "
+        "Aucun passage n'a été examiné un par un pour les sophismes dans le mouvement 2."
+    )
+    state = {
+        "argument_map_reading": {"mouvements": [{"start": 0}, {"start": 20}]},
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["a"]}},
+        "argument_provenance": {"a": {"offset": 2, "source_quote": "abcd"}},
+        "identified_arguments": {},
+    }
+    assert census.map_unexamined_screen(state, report) == {"said": 1, "true": 1}
+    state["argument_provenance"]["a"]["offset"] = 25
+    assert census.map_unexamined_screen(state, report) == {"said": 1, "false": 1}
+    del state["analysis_coverage"]
+    assert census.map_unexamined_screen(state, report) == {"said": 1, "unknown": 1}
+
+
 def test_coverage_count_checks_recorded_ids_not_phase_execution():
     entry = {"k": 2, "N": 5, "unit_ids": ["a", "b"]}
     state = {"analysis_coverage": {"quality": entry}}
