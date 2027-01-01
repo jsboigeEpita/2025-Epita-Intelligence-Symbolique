@@ -10,7 +10,10 @@ Two cases, two surfaces: the fixture refuses to start on such a build, and
 the web app warns about it and still serves the page. Both say the same
 words, and both name the command that repairs the build.
 
-Every witness works on a made-up directory: no browser, no model.
+Every witness works on a made-up directory: no browser, no model. The rule
+and the fixture are witnessed on every seat; the cases on the application's
+lifespan need the built page (``interface_web.app`` mounts ``build/`` as it
+is imported) and skip where there is none.
 """
 
 import logging
@@ -22,12 +25,22 @@ from typing import Optional
 
 import pytest
 
-from interface_web import app as web_app
 from interface_web import frontend_build
 from tests import conftest as root_conftest
 
 FRONTEND_DIR = Path("services") / "web_api" / "interface-web-argumentative"
+ROOT = Path(__file__).resolve().parents[3]
+BUILT_PAGE = ROOT / FRONTEND_DIR / "build"
 ADDRESS = "http://localhost:8095"
+
+# ``interface_web.app`` mounts ``build/`` when it is imported, so importing it
+# from this module's head stopped the collection of every run that has no
+# built page (the replay band of ``requires_api_band.yml``). The application
+# is imported inside the cases that need it, which skip without the page as
+# ``test_proxy_cors_2739.py`` does; ``automated-tests`` builds the page.
+needs_built_page = pytest.mark.skipif(
+    not BUILT_PAGE.exists(), reason="React build prerequisite absent"
+)
 
 
 def _make_project(
@@ -100,12 +113,15 @@ def test_the_fixture_accepts_a_sound_build(tmp_path):
     assert index.is_file()
 
 
+@needs_built_page
 @pytest.mark.parametrize(
     "case",
     [{"address": ADDRESS}, {"stale": True}],
     ids=["absolute-address", "older-than-sources"],
 )
 async def test_the_app_warns_and_still_serves(case, tmp_path, monkeypatch, caplog):
+    from interface_web import app as web_app
+
     project = _make_project(tmp_path, **case)
     monkeypatch.setattr(web_app, "STATIC_FILES_DIR", project / FRONTEND_DIR / "build")
     monkeypatch.setattr(web_app, "FRONTEND_SRC_DIR", project / FRONTEND_DIR / "src")
@@ -123,7 +139,10 @@ async def test_the_app_warns_and_still_serves(case, tmp_path, monkeypatch, caplo
     assert "npm run build" in message
 
 
+@needs_built_page
 async def test_the_app_says_nothing_about_a_sound_build(tmp_path, monkeypatch, caplog):
+    from interface_web import app as web_app
+
     project = _make_project(tmp_path)
     monkeypatch.setattr(web_app, "STATIC_FILES_DIR", project / FRONTEND_DIR / "build")
     monkeypatch.setattr(web_app, "FRONTEND_SRC_DIR", project / FRONTEND_DIR / "src")
