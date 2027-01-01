@@ -1177,9 +1177,7 @@ _WEAVING_RULE = (
 _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
     "- Si une métadonnée manque, DIS-LE explicitement (« registre non renseigné »),\n"
-    "  ne l'invente JAMAIS.\n"
-    "- Le spectre est soit dérivé du genre, soit général — la note ci-dessous\n"
-    "  dit pourquoi. Ne prétends pas une dérivation que tu n'as pas."
+    "  ne l'invente JAMAIS."
 )
 
 
@@ -1409,8 +1407,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
             spectrum_note = (
                 "Spectre : GÉNÉRAL (genre renseigné, "
                 "mais aucun contexte de la taxonomie ne lui correspond ; "
-                "toutes les familles, par ordre de sévérité). Ne présente pas "
-                "cette liste comme dérivée du genre."
+                "toutes les familles, par ordre de sévérité)."
             )
         else:
             spectrum_note = (

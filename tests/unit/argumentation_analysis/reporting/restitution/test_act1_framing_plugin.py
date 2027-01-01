@@ -215,6 +215,8 @@ class TestKnownGenreGeneralSpectrum:
         assert "genre renseigné" in prompt
         assert "parliamentary debate" in prompt
         assert "aucun contexte de la taxonomie ne lui correspond" in prompt
+        assert "Ne présente pas cette liste" not in prompt
+        assert "Ne prétends pas une dérivation" not in prompt
         assert "genre non renseigné" not in prompt
         assert "on ne sait pas quel genre" not in prompt
 
