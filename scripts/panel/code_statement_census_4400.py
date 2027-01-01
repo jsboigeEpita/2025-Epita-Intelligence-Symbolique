@@ -28,6 +28,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (  # noqa: E402
+    DeepSynthesisAgent,
+)
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (  # noqa: E402
     build_act2_evidence,
 )
@@ -1134,6 +1137,32 @@ def direct_aspic_counter_verdict(state: Mapping[str, Any], unit: str) -> str:
     )
 
 
+def standalone_fallacy_span_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Replay standalone diagnoses; compare quoted spans to the recorded document.
+
+    This is a current-code replay, not evidence that a standalone report was read.
+    """
+    counts: Counter[str] = Counter()
+    document = state.get("raw_text")
+    fallacies = state.get("identified_fallacies")
+    if not isinstance(fallacies, Mapping):
+        counts["missing_records"] += 1
+        return counts
+    diagnoses = DeepSynthesisAgent._build_fallacy_diagnoses(SimpleNamespace(**state))
+    for diagnosis in diagnoses:
+        if diagnosis.fallacy_id not in fallacies:
+            continue
+        span = diagnosis.textual_span
+        counts["said"] += 1
+        if not isinstance(span, str) or not span or not isinstance(document, str):
+            counts["unknown"] += 1
+        elif span in document:
+            counts["in_document"] += 1
+        else:
+            counts["not_in_document"] += 1
+    return counts
+
+
 def direct_fallacy_author_verdict(
     state: Mapping[str, Any], unit: str, records: Any
 ) -> str:
@@ -1231,6 +1260,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         totals.update(
             {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
         )
+        totals.update(
+            {
+                f"standalone_{k}": v
+                for k, v in standalone_fallacy_span_screen(state).items()
+            }
+        )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
     print(
@@ -1241,6 +1276,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"missing_narrative={totals['direct_missing_narrative']} "
         f"missing_sources={totals['direct_missing_sources']} "
         f"dung_unclassified={totals['direct_dung_unclassified']}"
+    )
+    print(
+        f"standalone_replay.fallacy_span said={totals['standalone_said']} "
+        f"in_document={totals['standalone_in_document']} "
+        f"not_in_document={totals['standalone_not_in_document']} "
+        f"unknown={totals['standalone_unknown']} "
+        f"missing_records={totals['standalone_missing_records']}"
     )
     print(
         "direct_convergence.bipolar_recorded_edge "

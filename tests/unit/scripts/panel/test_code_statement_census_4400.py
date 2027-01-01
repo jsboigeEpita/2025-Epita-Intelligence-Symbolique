@@ -521,3 +521,23 @@ def test_direct_fallacy_requires_explicit_cited_speaker():
     assert check(state, "a", link) == "unknown"
     assert check(state, "b", link) == "unknown"
     assert check(state, "a", ()) == "unknown"
+
+
+def test_standalone_fallacy_span_replay_checks_document_not_justification():
+    state = {
+        "raw_text": "A real statement appears here.",
+        "identified_fallacies": {
+            "f": {
+                "type": "example",
+                "justification": "This is the generated explanation.",
+                "problematic_quote": "A real statement",
+            }
+        },
+    }
+    assert census.standalone_fallacy_span_screen(state) == {
+        "said": 1,
+        "not_in_document": 1,
+    }
+    state["raw_text"] = ""
+    state["identified_fallacies"]["f"]["justification"] = ""
+    assert census.standalone_fallacy_span_screen(state) == {"said": 1, "unknown": 1}
