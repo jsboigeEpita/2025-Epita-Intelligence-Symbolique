@@ -790,7 +790,7 @@ class TestDeLPValueGate:
 
 
 class TestBipolarValueGate:
-    """Assert Bipolar fallback discriminates TWO failure states, never conflates them.
+    """The bipolar phase fabricates no verdict, and consults no JVM.
 
     Contract evolution (the anti-pendule trail — do not collapse it back to one
     branch):
@@ -801,23 +801,29 @@ class TestBipolarValueGate:
       - #1645: the single ``except`` relabeled EVERY failure as
         "JVM/Tweety required" (the #1634 fabrication), so "no JVM", "handler
         broken", and "analysis failed" were indistinguishable downstream. The
-        fix restores the discrimination: JVM-absent ⇒ honest-absent dict (phase
-        continues, supports echoed), handler/analysis failure WITH the JVM up ⇒
-        fail loud with the REAL cause. Three states, never two.
+        fix restored the discrimination: JVM-absent ⇒ honest-absent dict
+        (phase continues, supports echoed), handler/analysis failure WITH the
+        JVM up ⇒ fail loud with the REAL cause. Three states, never two.
+      - #3544: the solver's call LEFT the phase. 0 of the 204 attacks the
+        phase builds on the recorded states of c30 reach the solver, 0
+        document of 10 — and the extension it returned was dropped by the
+        writer on every run, so no field ever received it. What the reader
+        takes from this lens never came from the solver. The two states the
+        call needed are gone with it: there is no handler to import and
+        nothing to fail. The gate that survives is the one that always
+        mattered — the phase must not put a fabricated verdict in the state.
 
-    #1645 is NOT a return to the #964 dict — it is the discrimination of the two
-    failure states the #1252 raise had merged. Do not "correct" it back toward
-    either single extreme.
+    The supports the caller supplied are echoed, and the phase says the
+    solver did not run. What it does NOT do is claim an extension set it
+    never computed.
     """
 
-    async def test_jvm_absent_returns_honest_absent_dict(self):
-        """State 1 — JVM not started ⇒ honest-absent dict (the phase continues).
+    async def test_the_phase_does_not_consult_the_jvm(self):
+        """The JVM's state is irrelevant to the phase: it answers either way.
 
-        The handler is patched to raise (it would, with no JVM) and is_jvm_started
-        is forced False. The phase MUST continue: a degraded dict with
-        extensions=None (tri-state, never a fabricated verdict), NOT a raise. The
-        supports the caller supplied are echoed — the relation was established
-        before the handler ran; only the Dung reasoning on top did not compute.
+        Both states are forced at once — the JVM reads as not started, and
+        the solver's thread-pool call explodes on contact. The phase MUST
+        still return its payload: no solver, no thread, no failure.
         """
         from argumentation_analysis.orchestration.invoke_callables import (
             _invoke_bipolar,
@@ -834,23 +840,24 @@ class TestBipolarValueGate:
             result = await _invoke_bipolar("test", ctx)
 
         assert isinstance(result, dict)
-        assert result.get("degraded") is True
-        assert result.get("absent_reason") == "jvm_not_started"
-        assert result.get("extensions") is None  # tri-state, not a verdict
-        # The caller's supports survive the degraded branch (not zeroed to []).
-        # #3014: the echo is keyed by the frame's nodes — the positional unit
-        # ids the caller's texts minted (a=arg_1, b=arg_2, c=arg_3).
+        # No degradation, and above all no verdict: there is no extension
+        # set at all, so nothing can enter the state as a formal analysis
+        # that never happened (#1019).
+        assert result.get("degraded") is None
+        assert "extensions" not in result
+        assert result["statistics"]["solver"] == "not_called"
+        # The caller's supports survive (not zeroed to []). #3014: the echo
+        # is keyed by the frame's nodes — the positional unit ids the
+        # caller's texts minted (a=arg_1, b=arg_2, c=arg_3).
         assert result.get("supports") == [["arg_1", "arg_2"], ["arg_2", "arg_3"]]
 
-    async def test_jvm_present_handler_failure_raises_real_cause(self):
-        """State 2 — JVM up + handler raises ⇒ fail loud with the REAL cause.
+    async def test_the_solver_is_never_called(self):
+        """The thread-pool call the solver ran on is never made.
 
-        The JVM runs (is_jvm_started True), the handler raises. The failure is
-        ours, not the environment's: it MUST surface as a RuntimeError naming the
-        real cause and MUST NOT be relabeled "JVM/Tweety required" (that
-        fabrication was the #1634 defect the whole family shares). The regex is
-        NOT relaxed — the test asserts something specific (the real cause named,
-        the fabrication absent) and so keeps its power to discriminate.
+        The failure the old gate watched for — a handler raising inside the
+        JVM — cannot happen: the handler is not called. The test pins the
+        absence rather than the verdict, so a future re-introduction of a
+        solver call would red here.
         """
         from argumentation_analysis.orchestration.invoke_callables import (
             _invoke_bipolar,
@@ -858,21 +865,14 @@ class TestBipolarValueGate:
 
         real_cause = RuntimeError("handler exploded")
         with patch(
-            "argumentation_analysis.core.jvm_setup.is_jvm_started",
-            return_value=True,
-        ), patch(
             "argumentation_analysis.orchestration.invoke_callables.asyncio.to_thread",
             side_effect=real_cause,
-        ):
-            with pytest.raises(RuntimeError) as exc_info:
-                await _invoke_bipolar("test", {"arguments": ["a", "b", "c"]})
+        ) as to_thread:
+            result = await _invoke_bipolar("test", {"arguments": ["a", "b", "c"]})
 
-        msg = str(exc_info.value)
-        assert "handler exploded" in msg
-        assert "RuntimeError" in msg
-        assert "JVM/Tweety required" not in msg
-        assert "Install JVM" not in msg
-        assert exc_info.value.__cause__ is real_cause
+        to_thread.assert_not_called()
+        assert isinstance(result, dict)
+        assert result.get("supports") == []
 
 
 # ============================================================

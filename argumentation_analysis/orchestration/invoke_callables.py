@@ -7480,7 +7480,14 @@ async def _derive_dung_attacks(
 
 
 async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str, Any]:
-    """Invoke bipolar argumentation handler with JVM fallback.
+    """The bipolar axis, JVM-free: the support relation and its two properties.
+
+    #3544 — the solver's call left the phase. The frame, the ``supports`` the
+    translator establishes and the two structural properties of that relation
+    (support cycles, articulation points) are computed here without a JVM and
+    without a handler; what the reader takes from this lens never came from the
+    solver, whose extension the writer dropped on every run. The count that
+    decided it is in the comment at the return site below.
 
     #3014 — the frame's nodes are the merged population's unit ids (see
     :func:`_af_family_frame`): the ``supports`` edges the export and the
@@ -7518,8 +7525,8 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # phase output (additive key) whether or not an edge survived — a frame
     # where 30 of 40 passages went unexamined is a fact about the RUN, and a
     # reader that only sees ``supports == []`` cannot tell it from a text with
-    # no support. Declared before the translator block so both return sites
-    # (handler + honest-degraded) carry it below.
+    # no support. Declared before the translator block so the return site
+    # below carries it.
     supports_counts: Optional[Dict[str, Any]] = None
     if not supports:
         try:
@@ -7561,7 +7568,7 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # (circular authority: A backs B which backs A, no external anchor) — is
     # pure graph theory over the ``supports`` edges: no JVM, no Tweety reasoner.
     # Computing it here (not inside the JVM-bound handler) keeps the insight
-    # available on the honest-degraded path below, where the handler never runs.
+    # available wherever the handler does not run.
     # Measured firsthand (E pass 1): without this, a planted cycle was rendered
     # by ``_bipolar_finding`` as two innocuous "appuie" pairs — structurally
     # present in the input, invisible in the prose (anti-théâtre #1019).
@@ -7570,10 +7577,12 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # logic agents (propositional/fol/modal) which pull ``TweetyBridge`` →
     # ``import jpype`` at module level. In a jpype-less environment (#1677
     # probe, or jpype genuinely uninstalled) importing the package raises
-    # ImportError HERE — outside the JVM try below — which would crash
-    # _invoke_bipolar and defeat the #1670/#1677 honest-absent contract (the
-    # probe regressed from RETURNED to RAISED). Degrade the INSIGHT honestly
-    # (no cycles computable without the import) rather than the pipeline.
+    # ImportError HERE — which would crash _invoke_bipolar. Degrade the
+    # INSIGHT honestly (no cycle, no articulation point computable without the
+    # import) rather than the pipeline: the support relation itself — the
+    # axis's payload — is computed above and survives.
+    # #3544: since the solver's call left the phase, this guard no longer
+    # protects a JVM-absent branch but the axis's own two properties.
     try:
         from argumentation_analysis.agents.core.logic.bipolar_insight import (
             detect_support_articulation_points,
@@ -7586,116 +7595,76 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
         support_cycles = []
         articulation_points = []
 
-    # #1645: resolve the JVM state ONCE, before the try. Resolving it inside the
-    # except (the earlier ``import jpype; jpype.isJVMStarted()``) would let an
-    # ImportError from a jpype-less environment mask the original cause — in the
-    # exact environment the honest-absent path targets. Reuses the helper already
-    # used at l.4490 instead of touching jpype directly. (coordinator point 3)
+    # #3544 (row 399 of #3533): the SOLVER'S CALL LEAVES THE PHASE.
     #
-    # #1677: the resolution itself must be survivable. ``jvm_setup`` imports
-    # ``jpype`` at module level, so in a jpype-less environment the line
-    # ``from ...jvm_setup import is_jvm_started`` raises ImportError HERE —
-    # outside the try below — and the honest-absent branch (the exact env it
-    # targets) becomes unreachable (the whole promise of #1670's honest-absent
-    # contract). Treat a missing jpype/jvm_setup as "JVM not available":
-    # ``jvm_up = False``, so the try's ``bipolar_handler`` import raises the
-    # same ImportError, is caught by the except, and the honest-absent dict
-    # fires. Mirrors the solver-absence boundary at _invoke_sat.
-    try:
-        from argumentation_analysis.core.jvm_setup import is_jvm_started
-
-        jvm_up = is_jvm_started()
-    except ImportError:
-        jvm_up = False
-
-    try:
-        from argumentation_analysis.agents.core.logic.bipolar_handler import (
-            BipolarHandler,
-        )
-
-        handler = BipolarHandler()
-        result = await asyncio.to_thread(
-            handler.analyze_bipolar_framework, args, attacks, supports, fw_type
-        )
-        result["support_cycles"] = support_cycles
-        result["articulation_points"] = articulation_points
-        result.update(identity_payload)
-        return result
-    except Exception as e:
-        # #1645: three states, never two (coordinator review). Pre-fix this block
-        # had TWO defects of the #1634 family:
-        #   (1) diagnostic FABRICATED — every failure (ImportError, TypeError, a
-        #       real Tweety reasoning error, OR the JVM simply being absent) was
-        #       relabeled "JVM/Tweety required, install JVM". The cause was
-        #       rewritten toward the most reassuring reading ("environment"), so
-        #       three genuinely different situations (no JVM / handler broken /
-        #       analysis failed) were indistinguishable downstream.
-        #   (2) the message CONTRADICTED the flow — it announced "Reporting
-        #       unverified status" (i.e. "I continue and signal") and the very
-        #       next line raised. The message documented an intent it abandoned.
-        # Fix: distinguish JVM-absent (honest-absent, the phase continues
-        # degraded — mirrors _invoke_sat's solver-absence boundary at l.4045)
-        # from handler/analysis failure WITH the JVM up (fail loud with the REAL
-        # cause, preserved via `from e`, never relabeled as an environment gap).
-        # Anti-pendule: do NOT swap the raise for a silent `return {}` — that
-        # would trade this defect for its mirror (#1019).
-        if not jvm_up:
-            logger.warning(
-                "Bipolar analysis unavailable: JVM not started (honest-absent, "
-                "the phase continues degraded). Underlying signal: %s",
-                e,
-            )
-            output = {
-                "framework_type": fw_type,
-                "arguments": list(args),
-                # Echo the supports the translator established BEFORE this try
-                # (translation needs no JVM). supports is the ONLY non-empty
-                # payload of the two mode-3 axes on the 8 real artefacts; zeroing
-                # it would erase the relation the translator produced — which is
-                # exactly what _write_bipolar_to_state (l.823) and the #1667
-                # presence channel read from this dict. Mirrors the handler's own
-                # echo at bipolar_handler.py:105. extensions: None = not computed.
-                "supports": [[s, t] for s, t in supports],
-                # #1645: structural insight (support cycles) computed JVM-free
-                # above — survives the honest-degraded path so the reader can
-                # name "autorité circulaire" even when the handler never ran.
-                "support_cycles": [list(c) for c in support_cycles],
-                # #1645 PR2: articulation points (sole-supporter) — same JVM-free
-                # structural insight, survives the degraded path.
-                "articulation_points": [dict(ap) for ap in articulation_points],
-                "attacks": list(attacks),
-                # tri-state None = not computed (JVM absent), never a fabricated
-                # empty extension set that would read as "consistent sur vide".
-                "extensions": None,
-                "statistics": {
-                    "handler": "BipolarHandler",
-                    "backend": "jvm-unavailable",
-                },
-                "degraded": True,
-                "absent_reason": "jvm_not_started",
-                "message": (
-                    "bipolar analysis unavailable: JVM not started (honest-absent)"
-                ),
-                "error": f"{type(e).__name__}: {e}",
-            }
-            # #3014: the degraded payload carries the node identity fields too
-            # — every return site, degraded or not, is joinable (#3009 parity).
-            output.update(identity_payload)
-            return output
-        # JVM is up — the failure is in OUR handler or analysis, not the
-        # environment. Fail loud with the real cause; do not relabel it
-        # "JVM/Tweety required" (that fabrication was the #1634 defect).
-        logger.warning(
-            "Bipolar analysis FAILED with JVM running (real cause, not an "
-            "environment gap): %s",
-            e,
-        )
-        raise RuntimeError(
-            f"Bipolar analysis ({fw_type}) failed with JVM running: "
-            f"{type(e).__name__}: {e}. "
-            "This is a handler/analysis failure, not a missing-JVM gap — "
-            "see the original exception above."
-        ) from e
+    # Measured on the recorded states of cycle c30 — the instrument of #4345,
+    # ``scripts/panel/bipolar_attacks_census_3544.py``: the phase builds 204
+    # attacks between the frame's arguments and 0 of them reach the solver;
+    # 0 document of 10 receives one, at or below the bar of 3 the issue set
+    # (c29a, measured the same way: 186 built, 0 reaching, 0 of 9). The solver
+    # had nothing to decide on any document.
+    #
+    # The extension it returned was never kept: the payload reached
+    # ``_write_bipolar_to_state``, which writes no ``extensions`` field — no
+    # field received it, on any run (measured 29/12). What the reader takes
+    # from this lens — the support between two passages, and the two
+    # structural properties of that relation — never came from the solver: it
+    # is computed here, JVM-free, over the recorded ``supports`` edges.
+    #
+    # So the phase needs no JVM and no handler: the frame, the supports (the
+    # translator's own work), the support cycles and the articulation points
+    # are all computed without one. The two branches the call needed are gone
+    # with it — the JVM-absent honest-absent dict (#1670/#1677) and the
+    # fail-loud dict (#1645). There is nothing left to be absent and nothing
+    # left to fail; a real error now propagates instead of being caught by a
+    # broad ``except`` (the fail-loud half of #1645 is now the default, not a
+    # branch).
+    output = {
+        "framework_type": fw_type,
+        "arguments": list(args),
+        # The attacks are still built and joined: the state's
+        # ``dropped_unresolved`` counts the endpoints the join could not
+        # resolve, attacks and supports alike, and the census instrument
+        # (#4345) reads that figure as its fidelity control. No solver
+        # consumes them any more.
+        "attacks": list(attacks),
+        # The support relation the translator established (translation needs
+        # no JVM). It is the ONLY payload of this axis on the real artefacts,
+        # and it is what _write_bipolar_to_state and the #1667 presence
+        # channel read from this dict.
+        "supports": [[s, t] for s, t in supports],
+        # The two structural properties of that relation, computed JVM-free
+        # above (#1645 section A and PR2).
+        "support_cycles": [list(c) for c in support_cycles],
+        "articulation_points": [dict(ap) for ap in articulation_points],
+        "statistics": {
+            "arguments_count": len(args),
+            "attacks_count": len(attacks),
+            "supports_count": len(supports),
+            # The solver's verdict is not computed — the phase says so rather
+            # than leaving a reader to guess what the missing key means.
+            "backend": "not-called",
+            "solver": "not_called",
+            "solver_reason": (
+                "no attack reaches the bipolar solver (204 built, 0 reaching, "
+                "0 document of 10 on the recorded states of c30); the "
+                "extension it returned was dropped by the writer on every "
+                "run, and the support relation the reader uses never came "
+                "from it (#3544)"
+            ),
+        },
+    }
+    # NO ``extensions`` key — deliberately. The honest-absence ledger counts
+    # the members of ``extensions`` and falls back to ``supports`` only when
+    # the key is ABSENT; an empty list reads as "the framework ran and
+    # arbitrated nothing", which files the axis degraded and drops the very
+    # sentence the supports earn (#1671, #2844). No list at all is the right
+    # record: the solver's verdict was never computed and never kept.
+    #
+    # #3014: the node identity fields ride every return site, joinable
+    # (#3009 parity).
+    output.update(identity_payload)
+    return output
 
 
 def _aba_derived_contraries(
