@@ -61,7 +61,7 @@ def measure(
                     not definition for _, definition in observed
                 )
                 counts["missing_rendered_definitions"] += sum(
-                    bool(definition) and f"{name} ({definition})" not in full
+                    bool(definition) and f"{definition} ({name})" not in full
                     for name, definition in observed
                 )
                 counts["added_characters"] += len(full) - len(bare)

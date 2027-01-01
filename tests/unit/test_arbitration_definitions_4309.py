@@ -17,7 +17,7 @@ def test_counts_definitions_once_and_restores_loader():
         names = ["A", "B", "unknown"]
         values = [loader.taxonomy_definition(name) for name in names]
         text = " ".join(
-            f"{name} ({value})" if value else name for name, value in zip(names, values)
+            f"{value} ({name})" if value else name for name, value in zip(names, values)
         )
         return text + (
             " » résiste à « "

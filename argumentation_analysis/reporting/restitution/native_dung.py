@@ -667,7 +667,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             return name
         defined_names.add(key)
         definition = taxonomy_definition(name, path or None)
-        return f"{name} ({definition})" if definition else name
+        return f"{definition} ({name})" if definition else name
 
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
@@ -743,8 +743,6 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             "LECTURES RIVALES D'UN MÊME PASSAGE (deux procédés se disputent le "
             "passage, l'un résiste à l'autre ; aucun n'est retiré) :\n"
             + "\n".join(lines)
-            + "\nDis-le dans le battement du passage, comme deux lectures possibles "
-            "dont l'une est la mieux appuyée."
         )
     overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
     overflow_parts = []
@@ -770,11 +768,4 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         "ARBITRAGE DUNG ENTRE FAMILLES RIVALES (éclairage, JAMAIS un filtre — "
         "chaque détection, même écartée, RESTE dans le rapport) :\n"
     )
-    if not contests:
-        return header + body
-    return (
-        header + body + "\n"
-        "Consigne : tisse chaque concours dans le battement de l'unité qu'il "
-        "nomme, comme une contestation entre lectures rivales — jamais comme "
-        "un retrait ou une hiérarchie de détections."
-    )
+    return header + body

@@ -366,6 +366,7 @@ LENSES: Tuple[Lens, ...] = (
             "perdre tout soutien",
             "s'appuient sur ce passage",
             "s'appuie sur ce passage",
+            "appuie au moins un autre argument sur le passage qui dit",
             # The support cycle's named figure (#4010).
             "autorité circulaire",
         ),

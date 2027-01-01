@@ -78,7 +78,7 @@ class TestWhatTheActSaysOfASupport:
     def test_a_shared_passage_is_said_in_one_sentence_and_its_words(self) -> None:
         after, annex = _act(_shared(f"{_WELL}.", f"{_WELL}. Le champ sera arrosé."))
         assert after.endswith(
-            f"2 arguments s'appuient sur le passage qui dit « {_WELL} »."
+            f"Le texte appuie au moins un autre argument sur le passage qui dit « {_WELL} »."
         )
         # The dependents are the full form's: the annex prints them.
         assert "arrosé" not in after
