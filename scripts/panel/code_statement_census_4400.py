@@ -957,6 +957,62 @@ def quality_percentage_verdict(
     return "true" if displayed == f"{match.group(1)}%" else "false"
 
 
+def arbitration_target_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Check raw attack endpoints' target IDs, not the arbitration narrative."""
+    result: Counter[str] = Counter()
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, dict):
+        return result
+    frame = next(
+        (
+            v
+            for v in frameworks.values()
+            if isinstance(v, dict) and v.get("name") == "dung_arbitration"
+        ),
+        None,
+    )
+    if frame is None:
+        return result
+    ext = frame.get("extensions")
+    if not isinstance(ext, dict) or not ext.get("enabled"):
+        return result
+    provenance = ext.get("candidates_provenance")
+    candidates: dict[str, list[Any]] = {}
+    if isinstance(provenance, list):
+        for item in provenance:
+            if isinstance(item, dict) and item.get("id"):
+                candidates.setdefault(str(item["id"]), []).append(
+                    item.get("target_argument")
+                )
+    attacks = frame.get("attacks")
+    if not isinstance(attacks, list):
+        return result
+    pairs = {
+        frozenset((str(pair[0]), str(pair[1])))
+        for pair in attacks
+        if isinstance(pair, (list, tuple))
+        and len(pair) >= 2
+        and str(pair[0]) != str(pair[1])
+    }
+    for pair in pairs:
+        targets = [
+            (
+                str(candidates[cid][0] or "").strip()
+                if len(candidates.get(cid, [])) == 1
+                else ""
+            )
+            for cid in pair
+        ]
+        verdict = (
+            "unknown"
+            if not all(targets)
+            else "same" if targets[0] == targets[1] else "different"
+        )
+        result["pairs"] += 1
+        result[verdict] += 1
+    return result
+
+
 def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Compare printed selection counts to recorded IDs, not actual phase execution."""
     result: Counter[str] = Counter()
@@ -1362,6 +1418,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         totals.update({f"anchor_{k}": v for k, v in anchor_count_screen(state).items()})
         totals.update(
+            {
+                f"arbitration_targets_{k}": v
+                for k, v in arbitration_target_screen(state).items()
+            }
+        )
+        totals.update(
             {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
         )
         totals.update(
@@ -1372,6 +1434,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    print(
+        f"arbitration.recorded_pair_targets pairs={totals['arbitration_targets_pairs']} "
+        f"same={totals['arbitration_targets_same']} "
+        f"different={totals['arbitration_targets_different']} "
+        f"unknown={totals['arbitration_targets_unknown']}"
+    )
     print(
         f"unverified.arbitration full_bundles={totals['arbitration_full_bundles_unknown']} "
         f"decided_bundles={totals['arbitration_decided_bundles_unknown']}"

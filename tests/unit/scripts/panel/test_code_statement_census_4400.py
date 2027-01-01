@@ -142,6 +142,35 @@ def test_arbitration_note_is_counted_without_certifying_its_claim():
     assert measure(state)["arbitration_full_bundles_unknown"] == 0
 
 
+def test_arbitration_pair_targets_use_raw_provenance():
+    frame = {
+        "name": "dung_arbitration",
+        "extensions": {
+            "enabled": True,
+            "candidates_provenance": [
+                {"id": "a", "target_argument": "one"},
+                {"id": "b", "target_argument": "one"},
+                {"id": "c", "target_argument": "two"},
+                {"id": "d"},
+            ],
+        },
+        "attacks": [["a", "b"], ["b", "a"], ["a", "c"], ["a", "d"]],
+    }
+    state = {"dung_frameworks": {"frame": frame}}
+    assert census.arbitration_target_screen(state) == {
+        "pairs": 3,
+        "same": 1,
+        "different": 1,
+        "unknown": 1,
+    }
+    frame["extensions"]["candidates_provenance"].append(
+        {"id": "b", "target_argument": "two"}
+    )
+    assert census.arbitration_target_screen(state)["unknown"] == 2
+    frame["extensions"]["enabled"] = False
+    assert census.arbitration_target_screen(state) == {}
+
+
 def test_coverage_count_checks_recorded_ids_not_phase_execution():
     entry = {"k": 2, "N": 5, "unit_ids": ["a", "b"]}
     state = {"analysis_coverage": {"quality": entry}}
