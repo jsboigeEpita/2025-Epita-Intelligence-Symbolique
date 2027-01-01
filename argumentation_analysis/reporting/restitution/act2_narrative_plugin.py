@@ -43,6 +43,7 @@ from .figure_scales import (  # #3394 — a figure prints on its own scale
 )
 from .cited_units import (  # #2967: shared cited-unit budget + boundary cut
     CITED_UNIT_TEXT_CAP,
+    OWN_SENTENCE_CAP,  # #4417 — what our instruments wrote is given whole
     cited_unit_ids,
     divergent_winner_texts,
     render_governance_lead,
@@ -80,6 +81,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     is_speaker_move,
     move_author_note,
     move_author_of,
+    reason_of,  # #4271 — the reason, without our trace
 )
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
@@ -218,7 +220,6 @@ _KIND_READABLE = {
 # Truncation caps for corpus-derived fields entering the prompt (privacy +
 # prompt-budget discipline). The LLM is told to paraphrase, not echo.
 _DESC_CAP = 220
-_JUSTIFICATION_CAP = 200
 # #3231 — the head keeps the reasoning, this cap bounds the FINAL sentence the
 # cut re-appends: a detector states its hedge at the end of its justification,
 # and the qualifier must survive the cap (same order of magnitude as the head).
@@ -228,10 +229,7 @@ _JUSTIFICATION_TAIL_CAP = 200
 # receives — a list without a cap would grow with the corpus.
 _UNATTACHED_MAX_FINDINGS = 6
 _UNATTACHED_PASSAGE_CAP = 220
-_COUNTER_CAP = 200
-# SV (#1182): truncation + count caps for governance/debate evidence (privacy
-# + prompt-budget discipline; the LLM paraphrases, never echoes).
-_DEBATE_CAP = 220
+# SV (#1182): count cap for the debate evidence (prompt-budget discipline).
 _DEBATE_MAX_EXCHANGES = 6
 
 # Fallacy families form the mouvement theme (taxonomy constants, not source
@@ -1564,7 +1562,7 @@ def _unattached_finding(
         family=_reconcile_family(fdata),
         type=str(fdata.get("type", "inconnu")),
         justification=truncate_head_and_tail(
-            justification, _JUSTIFICATION_CAP, _JUSTIFICATION_TAIL_CAP
+            reason_of(justification), OWN_SENTENCE_CAP, _JUSTIFICATION_TAIL_CAP
         ),
         passage=truncate_at_boundary(passage, _UNATTACHED_PASSAGE_CAP),
         examined=bool(given_quote)
@@ -1650,8 +1648,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             family=_reconcile_family(fdata),
             type=str(fdata.get("type", "inconnu")),
             justification=truncate_head_and_tail(
-                fdata.get("justification", ""),
-                _JUSTIFICATION_CAP,
+                reason_of(fdata.get("justification", "")),
+                OWN_SENTENCE_CAP,
                 _JUSTIFICATION_TAIL_CAP,
             ),
             target_arg_id=str(tid),
@@ -1693,7 +1691,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             CounterEvidence(
                 strategy=str(ca.get("strategy", "")),
                 target_arg_id=str(tid),
-                snippet=_truncate(ca.get("counter_content", ""), _COUNTER_CAP),
+                snippet=_truncate(ca.get("counter_content", ""), OWN_SENTENCE_CAP),
                 reply_note=reply_note(ca),
                 outside_note=outside_fact_note(ca),
             )
@@ -2102,8 +2100,8 @@ def _collect_debate(state: Any) -> List[DebateExchange]:
         for ex in exchanges:
             if not isinstance(ex, dict):
                 continue
-            point = _truncate(ex.get("point", ""), _DEBATE_CAP)
-            rebuttal = _truncate(ex.get("rebuttal", ""), _DEBATE_CAP)
+            point = _truncate(ex.get("point", ""), OWN_SENTENCE_CAP)
+            rebuttal = _truncate(ex.get("rebuttal", ""), OWN_SENTENCE_CAP)
             # Fail-loud: skip empty exchanges (no point AND no rebuttal) — they
             # would read as fabricated debate matter (#1019).
             if not point and not rebuttal:
@@ -2807,10 +2805,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 # no passage: say why, in the vocabulary's own sentence.
                 line += f" — {unattached_reason_label_fr(finding.reason)}"
             if finding.justification:
-                line += (
-                    " — raison du détecteur : "
-                    f"{truncate_at_boundary(finding.justification, _JUSTIFICATION_CAP)}"
-                )
+                line += f" — raison du détecteur : {finding.justification}"
             named_lines.append(line)
         unnamed = n_unattr - len(named_lines)
         if unnamed > 0 and not document_only:
@@ -3639,6 +3634,7 @@ def build_act2_retry_prompt(
     evidence: Act2Evidence,
     flagged: List[str],
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The bounded ONE writer retry (#3343) — the writer rewrites its own prose.
 
@@ -3695,6 +3691,10 @@ def build_act2_retry_prompt(
             "un identifiant interne. Ne commente pas cette consigne et ne cite "
             "pas les phrases repérées : rends le récit complet, prêt à lire.\n"
         )
+    if script_flagged:
+        from .unrelated_script import script_retry_instruction
+
+        blocks.append(script_retry_instruction(script_flagged))
     return build_act2_prompt(evidence) + "".join(blocks)
 
 
@@ -3703,10 +3703,11 @@ async def weave_act2_narrative_retry(
     llm_callable: LlmCallable,
     flagged: List[str],
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> WeaveOutcome:
     """The bounded ONE retry (#3343/#3367), under the same fail-loud contract."""
     return await weave(
-        build_act2_retry_prompt(evidence, flagged, letter_flagged),
+        build_act2_retry_prompt(evidence, flagged, letter_flagged, script_flagged),
         llm_callable,
         "Acte II (relance)",
     )
@@ -3877,20 +3878,38 @@ async def build_act2_narrative(
     # motive joins the same single retry, it does not open a second one.
     _retry_motif = ""
     _letter_retry_motif = ""
+    from argumentation_analysis.core.detection_placement import document_text
+    from .unrelated_script import (
+        unrelated_script_sentences,
+        withdraw_unrelated_script_sentences,
+    )
+
+    _document = document_text(state)
     _first_flagged = _dressed.superlative_sentences
     _first_letters = _dressed.letter_sentences
-    if not refusal_retry_used and (_dressed.superlative_note or _first_letters):
+    _first_scripts = unrelated_script_sentences(_dressed.text, _document)
+    if not refusal_retry_used and (
+        _dressed.superlative_note or _first_letters or _first_scripts
+    ):
         from .readability_gate import designation_letter_retry_motif
         from .whole_scope_superlative_check import superlative_retry_motif
 
         _retry = await weave_act2_narrative_retry(
-            evidence, llm_callable, _first_flagged, _first_letters
+            evidence,
+            llm_callable,
+            _first_flagged,
+            _first_letters,
+            **({"script_flagged": _first_scripts} if _first_scripts else {}),
         )
         if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act2_prose(_retry.narrative, state, evidence)
-            _before_total = len(_first_flagged) + len(_first_letters)
-            _after_total = len(_second.superlative_sentences) + len(
-                _second.letter_sentences
+            _before_total = (
+                len(_first_flagged) + len(_first_letters) + len(_first_scripts)
+            )
+            _after_total = (
+                len(_second.superlative_sentences)
+                + len(_second.letter_sentences)
+                + len(unrelated_script_sentences(_second.text, _document))
             )
             if _after_total < _before_total:
                 _dressed = _second
@@ -3942,6 +3961,21 @@ async def build_act2_narrative(
     narrative, _letter_named_motif = name_printed_letters(
         narrative, _assemble_act2_prompt(evidence), state, "Acte II"
     )
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        narrative, _document
+    )
+    if _script_withdrawn and not narrative.strip():
+        return Act2Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act2_narrative": "Récit indisponible après retrait du texte illisible.",
+                "act2_unrelated_script_withdrawal": (
+                    f"Acte II : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **({cut_code("act2_narrative"): _cut_motif} if _cut_motif else {}),
+            },
+        )
     # #3349 — the Dung annex ref must ride the sentence it proves (#1914
     # citation contract). The prompt carries the rule; this is the guarantee:
     # a ref on a sentence that names another formal axis and no graph
@@ -4039,6 +4073,10 @@ async def build_act2_narrative(
     degraded: Dict[str, str] = (
         {cut_code("act2_narrative"): _cut_motif} if _cut_motif else {}
     )  # #3658 46a — the truncation of the draft the reader receives
+    if _script_withdrawn:
+        degraded["act2_unrelated_script_withdrawal"] = (
+            f"Acte II : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+        )
     if verdict.band != "PASS":
         degraded["act2_narrative_gate"] = (
             f"Autocontrôle de lisibilité = {verdict.band}: "

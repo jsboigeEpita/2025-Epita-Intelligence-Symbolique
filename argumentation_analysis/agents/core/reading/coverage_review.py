@@ -92,7 +92,10 @@ from argumentation_analysis.agents.core.reading.first_reading import (
     anchor_quote_in,
     defining_moves,
 )
-from argumentation_analysis.core.fallacy_attribution import detector_confidence_note
+from argumentation_analysis.core.fallacy_attribution import (
+    detector_confidence_note,
+    reason_of,
+)
 from argumentation_analysis.core.shared_state import unit_extent
 from argumentation_analysis.utils.taxonomy_loader import (
     fallacy_taxonomy_label,
@@ -863,8 +866,9 @@ def coverage_procede_lines(item: Dict[str, Any]) -> List[str]:
     adds nothing then. No entry in ``identified_fallacies`` (the attribution
     stays the review's; the downstream counters stay untouched) and no consigne
     sentence: the binding is structural, or it does not hold the next time the
-    prompt grows. #3505 part 3: the label and the explanation go through
-    ``_one_line`` (#3504) — a line break in either renders as one line.
+    prompt grows. #3505 part 3: a line break in the label or in the
+    explanation renders as one line (#3504); the explanation is the reason
+    alone, without the walk's trace (``reason_of``, #4417).
     """
     routed_any = item.get("routed")
     routed = routed_any if isinstance(routed_any, dict) else {}
@@ -890,7 +894,7 @@ def coverage_procede_lines(item: Dict[str, Any]) -> List[str]:
             if isinstance(raw_conf, (int, float)) and not isinstance(raw_conf, bool)
             else None
         )
-        explanation = _one_line(str(data.get("explanation") or ""))
+        explanation = reason_of(data.get("explanation"))
         lines.append(
             f"{COVERAGE_PROCEDE_LEAD}"
             f"{label} — {detector_confidence_note(confidence)}. "

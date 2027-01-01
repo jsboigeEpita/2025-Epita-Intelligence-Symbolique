@@ -34,7 +34,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Set, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 import pytest
 
@@ -181,7 +181,13 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
     PrintedFinding(
         "bipolar_argumentation",
         "_cycle_phrase",
-        "sans ancrage externe (autorité circulaire)",
+        # #4408 — the phrase states the cycle and nothing more: the absence of
+        # an external anchor is a claim the cycle alone cannot support, so it
+        # left the statement. #4416 — the figure « autorité circulaire » is
+        # left out when the record holds a support from outside the cycle,
+        # so the words the tracer reads are the ones the phrase always
+        # carries.
+        "se soutiennent mutuellement",
     ),
     # #4060 — belief_maintenance has no printed finding any more: the JTMS
     # counterfactual finding is gone; its old stem stays for old cycles.
@@ -451,6 +457,10 @@ LEGACY_STATEMENT_STEMS = {
 
 # Each witness is the statement as its producer builds it; the atoms are
 # synthetic. On main every one of these read no lens of its own.
+#
+# #4408 — the bipolar witness keeps the OLD wording on purpose: the panel's
+# recorded states carry it and the tracer must still name them. The stem
+# (« autorité circulaire ») did not move when the producer's phrase did.
 WITNESS_STATEMENTS = {
     "bipolar": (
         "« une_these » et « une_suite » se soutiennent mutuellement, "
@@ -500,10 +510,13 @@ WITNESS_OUTPUT = {
 WITNESS_CODE = {"bipolar": "S2", "jtms": "S3", "aspic": "S2", "belief_revision": "S3"}
 
 
-def _witness_dirs(tmp_path: Path, lens: str) -> Tuple[Path, List[Path], Dict[str, str]]:
+def _witness_dirs(
+    tmp_path: Path, lens: str, statement: Optional[str] = None
+) -> Tuple[Path, List[Path], Dict[str, str]]:
     """One document whose Act III carries the lens's statement; three passes
-    each keep one S item quoting it."""
-    statement = WITNESS_STATEMENTS[lens]
+    each keep one S item quoting it. ``statement`` replaces the witness of
+    ``lens`` when a second form of it is witnessed."""
+    statement = WITNESS_STATEMENTS[lens] if statement is None else statement
     state = dict(WITNESS_OUTPUT[lens])
     state.update(
         {
@@ -553,6 +566,66 @@ def test_a_credit_on_the_statement_is_credited_to_its_lens(tmp_path: Path, lens:
     assert block["unnamed_by_code"] == {}
     assert block["lenses"][lens]["credited_docs"] == 1
     assert block["lenses"][lens]["credited_passes"] == 3
+
+
+# --- review of #4416: the support cycle the record shows held -----------------
+#
+# A cycle an outside support reaches is stated without its figure: « A et B se
+# soutiennent mutuellement — C soutient A ». The stem « autorité circulaire »
+# does not read that form, and the lens would lose a credit it earned. Each
+# stem is one form of ``_cycle_phrase`` with the figure left out.
+HELD_CYCLE_STEMS = (
+    "se soutient lui-même",
+    "se soutiennent mutuellement",
+    "forment un cycle de soutien",
+)
+HELD_CYCLE_STATEMENT = (
+    "« une_these » et « une_suite » se soutiennent mutuellement — "
+    "« un_appui » soutient « une_these »"
+)
+
+
+def test_a_held_cycle_statement_names_the_bipolar_lens_and_not_the_figure():
+    assert "autorité circulaire" not in HELD_CYCLE_STATEMENT
+    assert ci.lenses_named(HELD_CYCLE_STATEMENT) == ["bipolar"]
+    # The clause that follows the cycle is ordinary prose, like « appuie »:
+    # alone, it names no lens. The lens is named by the mutual support.
+    assert ci.lenses_named("« une_source » soutient « une_these »") == []
+
+
+@pytest.mark.parametrize("stem", HELD_CYCLE_STEMS)
+def test_each_held_cycle_stem_is_printed_by_the_cycle_phrase_alone(stem: str):
+    lens = "bipolar"
+    assert stem in next(l.stems for l in ci.LENSES if l.name == lens)
+    holders = {
+        row.holder
+        for row in PRINTED_FINDINGS
+        if ci.LENS_OF_CAPABILITY.get(row.capability) == lens
+    }
+    pattern = ci._stem_pattern(stem)
+    carriers = sorted(
+        name
+        for name, texts in _printed(_plugin()).items()
+        if any(pattern.search(ci.c.normalized(text)[0]) for text in texts)
+    )
+    assert (
+        carriers == ["_cycle_phrase"] and carriers[0] in holders
+    ), f"« {stem} » is printed by {carriers}, not by the cycle phrase alone"
+
+
+def test_a_credit_on_a_held_cycle_is_credited_to_the_bipolar_lens(tmp_path: Path):
+    """Without the stems the three items read ["unnamed:S2"]."""
+    states, passes, judged = _witness_dirs(
+        tmp_path, "bipolar", statement=HELD_CYCLE_STATEMENT
+    )
+    items, lens_rows, passes_n = ci.trace(states, passes, judged=judged)
+    kept = [i for i in items if i["code"] == "S2"]
+    assert [i["lenses"] for i in kept] == [["bipolar"]] * 3
+
+    block = ci.ledger(items, lens_rows, passes_n)["l6"]
+    assert block["unnamed_by_code"] == {}
+    assert block["lenses"]["bipolar"]["credited_docs"] == 1
+    assert block["lenses"]["bipolar"]["credited_passes"] == 3
 
 
 def test_the_new_bipolar_support_stems_are_printed_and_read():

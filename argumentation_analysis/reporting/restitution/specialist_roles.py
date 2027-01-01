@@ -323,12 +323,26 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
             f"applicable) — la faiblesse mesurée n'y distingue rien.",
             ("qualite", "évaluateur de vertus"),
         )
-    for label in decode_native_dung(state).non_concluable:
+    decoding = decode_native_dung(state)
+    for label in decoding.non_concluable:
         _add(
             ROLE_NON_DISCRIMINANT,
             f"L'extension Dung {label} n'est pas décodable — aucun rejet "
             f"dérivable, l'axe ne peut pas trancher.",
             (f"Dung {label}",),
+        )
+    # #4406 — the attack graph is not the extension. An extension that reads
+    # fine under a graph that cannot be read is NOT an undecodable extension:
+    # the role says the true cause, and cites the GRAPH it is about (the
+    # census reads a « Dung … » citation as a claim on the extension, so a
+    # claim about the graph must not wear that citation).
+    for label in decoding.graph_undecodable:
+        _add(
+            ROLE_NON_DISCRIMINANT,
+            f"Le graphe d'attaque de l'axe Dung {label} n'est pas décodable : "
+            f"l'extension est lisible, mais aucun rejet n'en est dérivable — "
+            f"l'axe ne peut pas trancher.",
+            (f"graphe Dung {label}",),
         )
 
     out: List[RoleAssignment] = []
