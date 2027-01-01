@@ -48,6 +48,21 @@ def test_restored_penalised_corroboration_is_detected(monkeypatch):
     assert counts["unknown"] == 0
 
 
+def test_tension_target_component_does_not_certify_interpretation(monkeypatch):
+    role = RoleAssignment(role="contradictoire", statement="tension", cites=("a",))
+    monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [role])
+    for fallacies, verdict in [
+        ({"f": {"target_argument_id": "a"}}, "true"),
+        ({"f": {"target_argument_id": "b"}}, "false"),
+        (None, "unknown"),
+    ]:
+        state = _state(False)
+        state["identified_fallacies"] = fallacies
+        counts = measure(state)
+        assert counts[f"tension_target_{verdict}"] == 1
+        assert counts["tension_unknown"] == 1
+
+
 def test_unpenalised_is_not_proof_of_independence():
     counts = measure(_state(False))
     assert counts["said"] == 1

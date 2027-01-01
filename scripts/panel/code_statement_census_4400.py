@@ -1483,6 +1483,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts[f"dung_opposition_edge_{verdict}"] += 1
         elif role.role == "contradictoire":
             counts["tension_unknown"] += 1
+            verdict = global_fallacy_verdict(state, role.cites[0])
+            counts[f"tension_target_{verdict}"] += 1
         elif role.role == "non_discriminant":
             if role.cites[0] == "qualite":
                 counts["quality_nondiscriminant_unknown"] += 1
@@ -2389,6 +2391,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
         )
+    print(
+        f"specialist_roles.tension_recorded_target said={totals['tension_unknown']} "
+        f"true={totals['tension_target_true']} false={totals['tension_target_false']} "
+        f"unknown={totals['tension_target_unknown']}"
+    )
     print(
         f"dung.recorded_opposition said={totals['dung_opposition_unknown']} "
         f"true={totals['dung_opposition_edge_true']} false={totals['dung_opposition_edge_false']} "
