@@ -2,6 +2,7 @@
 
 import bisect
 import re
+from itertools import islice
 from typing import Any
 
 Record = dict[str, Any]
@@ -115,6 +116,12 @@ def join(
     # in the document. Recorded readings are checked like fresh ones; the check
     # only withdraws, so a window's refusal stands.
     for m in mv:
+        # A location matched without punctuation does not certify a quotation.
+        # Never trust a previously recorded rendering annotation.
+        m["_heading_quote"] = verified_heading(doc, m.get("debut"), 8, m.get("start"))
+        m["_group_heading_quote"] = verified_heading(
+            doc, m.get("debut"), 6, m.get("start")
+        )
         quote = m.get("citation")
         if m.get("quote_at") is not None and (
             not isinstance(quote, str) or _locate_full(doc, quote) is None
@@ -360,6 +367,30 @@ def first_words(s: Any, n: int = 8) -> str:
     return " ".join(one_line(s).split(" ")[:n])
 
 
+def verified_heading(document: str, beginning: Any, n: int, start: Any = None) -> str:
+    """Quote document words at an aligned location, or a uniquely verified snippet."""
+    snippet = first_words(beginning, n)
+    if not snippet:
+        return ""
+    normalized, _ = norm_map(snippet)
+    if (
+        isinstance(start, int)
+        and not isinstance(start, bool)
+        and 0 <= start < len(document)
+    ):
+        words = list(
+            islice(re.finditer(r"\S+", document[start:]), len(snippet.split()))
+        )
+        if words:
+            actual = one_line(document[start : start + words[-1].end()])
+            actual_normalized, _ = norm_map(actual)
+            if len(normalized) >= 12 and actual_normalized == normalized:
+                return actual
+    pattern = r"\s+".join(re.escape(word) for word in snippet.split())
+    matches = list(re.finditer(f"(?={pattern})", document))
+    return snippet if len(matches) == 1 else ""
+
+
 #: The part of the target an objection aims at is recorded as an English key
 #: (``premise`` / ``inference`` / ``conclusion``, stamped lower-case by
 #: ``_stamp_counter_targets``). #4271 point 3 — the reader reads French.
@@ -588,10 +619,10 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
     run = mv[k : e + 1]
     kinds = {str(m.get("role") or "autre") for m in run}
     what = "de récit" if kinds == {"recit"} else "de récit ou de transition"
-    head = (
-        f"**{k + 1} à {e + 1}. « {first_words(mv[k].get('debut'), 6)} […] » … "
-        f"« {first_words(mv[e].get('debut'), 6)} […] »** — {len(run)} mouvements {what}"
-    )
+    first = mv[k].get("_group_heading_quote")
+    last = mv[e].get("_group_heading_quote")
+    quotes = f" « {first} […] » … « {last} […] »" if first and last else ""
+    head = f"**{k + 1} à {e + 1}.{quotes}** — {len(run)} mouvements {what}"
     return [head, ""]
 
 
@@ -785,7 +816,8 @@ def render_map(
                 continue
         i = k + 1
         role = ROLE.get(str(m.get("role") or ""), "")
-        head = f"**{i}. « {first_words(m.get('debut'))} […] »**"
+        quote = m.get("_heading_quote")
+        head = f"**{i}. « {quote} […] »**" if quote else f"**{i}.**"
         tags = [t for t in [role] if t]
         s = m.get("sert")
         if isinstance(s, int) and 1 <= s <= n and s != i:
