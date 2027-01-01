@@ -25,6 +25,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from argumentation_analysis.reporting.restitution.global_projection import (  # noqa: E402
+    project_global_findings,
+)
 from argumentation_analysis.reporting.restitution.specialist_roles import (  # noqa: E402
     ROLE_CORROBORANT,
     classify_specialist_roles,
@@ -84,6 +87,48 @@ def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) ->
     return "true"
 
 
+def dung_extension_verdict(state: Mapping[str, Any], cited: str) -> str:
+    """Check the extension's shape independently, not the graph's shape."""
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, dict) or not cited.startswith("Dung "):
+        return "unknown"
+    label = cited.removeprefix("Dung ")
+    matches = []
+    for frame in frameworks.values():
+        if not isinstance(frame, dict):
+            continue
+        name = str(frame.get("name") or "")
+        if not name.startswith("verification_"):
+            continue
+        if (
+            str(frame.get("semantics") or name[len("verification_") :] or "grounded")
+            == label
+        ):
+            matches.append(frame)
+    if len(matches) != 1:
+        return "unknown"
+    ext = matches[0].get("extensions")
+
+    def list_shape(value: Any) -> bool:
+        return isinstance(value, list) and all(
+            isinstance(item, str)
+            or (isinstance(item, list) and all(isinstance(part, str) for part in item))
+            for item in value
+        )
+
+    if isinstance(ext, dict):
+        if "all_members" in ext:
+            members = ext["all_members"]
+            decodable = isinstance(members, list) and all(
+                isinstance(item, str) for item in members
+            )
+        else:
+            decodable = bool(ext) and all(list_shape(value) for value in ext.values())
+    else:
+        decodable = list_shape(ext)
+    return "false" if decodable else "true"
+
+
 def quality_percentage_verdict(
     state: Mapping[str, Any], argument: str, statement: str
 ) -> str:
@@ -111,7 +156,25 @@ def quality_percentage_verdict(
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
-    for role in classify_specialist_roles(SimpleNamespace(**state)):
+    view = SimpleNamespace(**state)
+    for role in classify_specialist_roles(view):
+        if role.role == "decisif":
+            counts["dung_opposition_unknown"] += 1
+        elif role.role == "contradictoire":
+            counts["tension_unknown"] += 1
+        elif role.role == "non_discriminant":
+            if role.cites[0] == "qualite":
+                counts["quality_nondiscriminant_unknown"] += 1
+            elif role.cites[0].startswith("Dung "):
+                counts["dung_extension_said"] += 1
+                verdict = dung_extension_verdict(state, role.cites[0])
+                counts[f"dung_extension_{verdict}"] += 1
+            elif role.cites[0] in ("PL", "FOL", "modal"):
+                counts[f"{role.cites[0]}_interpretation_unknown"] += 1
+            else:
+                counts["unclassified_role_unknown"] += 1
+        elif role.role != ROLE_CORROBORANT:
+            counts["unclassified_role_unknown"] += 1
         if role.role == ROLE_CORROBORANT:
             counts["said"] += 1
             counts[penalty_verdict(state, role.cites[0])] += 1
@@ -129,6 +192,7 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts[f"{axis}_said"] += 1
             verdict = formal_count_verdict(state, axis, role.statement)
             counts[f"{axis}_{verdict}"] += 1
+    counts["global_convergence_unknown"] = len(project_global_findings(view))
     return counts
 
 
@@ -156,6 +220,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         "specialist_roles.corroborant "
         f"said={totals['said']} false={totals['false']} "
         f"unknown={totals['unknown']} affected_states={affected}"
+    )
+    for template in (
+        "dung_opposition",
+        "tension",
+        "quality_nondiscriminant",
+        "PL_interpretation",
+        "FOL_interpretation",
+        "modal_interpretation",
+        "unclassified_role",
+        "global_convergence",
+    ):
+        print(
+            f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
+        )
+    print(
+        f"specialist_roles.dung_extension said={totals['dung_extension_said']} "
+        f"true={totals['dung_extension_true']} false={totals['dung_extension_false']} "
+        f"unknown={totals['dung_extension_unknown']}"
     )
     for kind in ("corroborant", "contradictoire"):
         prefix = f"{kind}_percentage"

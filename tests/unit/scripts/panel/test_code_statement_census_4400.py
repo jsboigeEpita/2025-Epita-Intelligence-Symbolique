@@ -3,6 +3,7 @@
 from argumentation_analysis.reporting.restitution.specialist_roles import RoleAssignment
 from scripts.panel import code_statement_census_4400 as census
 from scripts.panel.code_statement_census_4400 import (
+    dung_extension_verdict,
     formal_count_verdict,
     measure,
     penalty_verdict,
@@ -84,6 +85,19 @@ def test_quality_percentage_is_checked_against_original_score():
     assert (
         quality_percentage_verdict({}, "a", "(20% du maximum applicable)") == "unknown"
     )
+
+
+def test_extension_decodability_is_not_graph_decodability():
+    frame = {"name": "verification_grounded", "extensions": {"all_members": ["a"]}}
+    state = {"dung_frameworks": {"one": frame}}
+    assert dung_extension_verdict(state, "Dung grounded") == "false"
+    counts = measure(state)
+    assert counts["dung_extension_said"] == 1
+    assert counts["dung_extension_false"] == 1
+    frame["extensions"] = {}
+    assert dung_extension_verdict(state, "Dung grounded") == "true"
+    state["dung_frameworks"]["two"] = frame.copy()
+    assert dung_extension_verdict(state, "Dung grounded") == "unknown"
 
 
 def test_modal_count_excludes_unasked_propositional_bases():
