@@ -476,7 +476,14 @@ def delp_recorded_answers_verdict(state: Mapping[str, Any], statement: str) -> s
 
 def bipolar_template(statement: str) -> str:
     """Classify the emitted template without deciding whether it is true."""
-    if "(autorité circulaire)" in statement:
+    if any(
+        marker in statement
+        for marker in (
+            "se soutient lui-même",
+            "se soutiennent mutuellement",
+            "forment un cycle de soutien",
+        )
+    ):
         return "cycle"
     if (
         "s'appuient sur ce passage" in statement

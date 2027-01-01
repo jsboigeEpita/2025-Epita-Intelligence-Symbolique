@@ -667,7 +667,20 @@ def test_delp_named_strict_exclusion_checks_heads_independently():
 
 
 def test_bipolar_templates_are_classified_without_a_truth_verdict():
-    assert census.bipolar_template("a (autorité circulaire)") == "cycle"
+    assert (
+        census.bipolar_template("« a » se soutient lui-même (autorité circulaire)")
+        == "cycle"
+    )
+    assert (
+        census.bipolar_template(
+            "« a » et « b » se soutiennent mutuellement — « c » soutient « a »"
+        )
+        == "cycle"
+    )
+    assert (
+        census.bipolar_template("« a », « b », « c » forment un cycle de soutien")
+        == "cycle"
+    )
     assert (
         census.bipolar_template("2 arguments s'appuient sur ce passage")
         == "multi_dependent"
