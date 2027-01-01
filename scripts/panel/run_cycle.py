@@ -35,6 +35,12 @@ that sequence with the stops a paid run has already cost us:
 - **a stopped draw is resumed, not restarted** (#4111) — ``--resume`` runs
   only the documents the cycle does not hold, after taking the writer lock of
   the knowledge base, and refuses a changed commit, panel, switch or route;
+- **no arm without its reason** (#4379) — before its first call the cycle
+  reads every switch through the code that reads it, prints and records the
+  ones that differ from their default, and stops when such a switch was not
+  declared on the command line (``--arm NAME=VALUE "why"``) or when the
+  declaration is not the one the seat holds; a switch left at its default
+  needs nothing;
 - **this cycle's states, not the last one's** — the harvest takes each panel
   document's state and signature only if the pipeline wrote them during this
   run; a missing or older file stops the cycle;
@@ -107,6 +113,7 @@ from scripts.dataset import writer_lock  # noqa: E402
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
+from scripts.panel import pipeline_arms  # noqa: E402
 from scripts.panel import pipeline_monitor  # noqa: E402
 from scripts.panel import pipeline_resume  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
@@ -245,6 +252,11 @@ class Config:
     #: so. A declared change reaches the condition-2 counter as a new
     #: series (the counter cannot chain a counter across a change).
     declared_pin_changes: Sequence[str] = ()
+    #: #4379 — the arms this run declares: a switch whose value differs from
+    #: its default, and the reason it is armed. A switch left at its default
+    #: needs none, and a difference without a reason stops the cycle before
+    #: its first call.
+    arms: Sequence[pipeline_arms.Arm] = ()
     min_available_gb: Optional[float] = None
     max_commit_gb: Optional[float] = None
     #: #4111 — run only what this tag's recorded pipeline has not finished.
@@ -2251,6 +2263,17 @@ def run_cycle(
             )
         environment = pipeline_environment(cfg.repo_root)
         environment.update(pipeline_step(cfg).env)
+        # #4379 — the arms of this run, read by the code that reads them: a
+        # switch that differs from its default is printed and recorded, and
+        # one that was not declared with its reason stops the cycle here,
+        # before its first call.
+        armed, arm_refusal = pipeline_arms.preflight(environment, cfg.arms)
+        if arm_refusal is not None:
+            status.event("arm_refused", reason=arm_refusal)
+            return finish(f"an arm is not declared: {arm_refusal}", EXIT_STOPPED)
+        for row in armed:
+            print(pipeline_arms.arm_line(row), flush=True)
+        status.event("arms", armed=armed)
         identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
         runs: List[Dict[str, Any]] = []
         pending = list(panel)
@@ -2321,6 +2344,7 @@ def run_cycle(
                 "identity": identity,
                 "output_root": str(source_root),
                 "act_pins": comparison,
+                "arms": armed,
                 "runs": runs,
             }
             _atomic_write(
@@ -2398,6 +2422,9 @@ def run_cycle(
             # declaration that let it through: a resumed cycle reads them
             # back here.
             "act_pins": comparison,
+            # #4379 — the switches that ran other than at their default, and
+            # the reason each was armed.
+            "arms": armed,
             "runs": runs,
         }
         if memory_stop:
@@ -2593,6 +2620,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         "and the run declares the change (repeat per pin): the cycle is not "
         "refused on it, and the condition-2 counter starts a new series",
     )
+    parser.add_argument(
+        "--arm",
+        action="append",
+        default=[],
+        nargs=2,
+        metavar=("NAME=VALUE", "WHY"),
+        help="a switch of the pipeline whose value differs from its default, "
+        "and the reason it is armed (repeat per switch): a difference "
+        "without a reason stops the cycle before its first call. A switch "
+        "left at its default needs none.",
+    )
     parser.add_argument("--seed", type=int, default=c.DEFAULT_SEED)
     parser.add_argument(
         "--pipeline-timeout", type=int, default=DEFAULT_PIPELINE_TIMEOUT
@@ -2635,6 +2673,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             partial_consensus=args.partial_consensus,
             compare_with_tag=args.compare_with_tag,
             declared_pin_changes=args.declare_act_pin_change,
+            arms=[pipeline_arms.parse_arm(spec, why) for spec, why in args.arm],
             seed=args.seed,
             pipeline_timeout=args.pipeline_timeout,
             min_credit=args.min_credit,
