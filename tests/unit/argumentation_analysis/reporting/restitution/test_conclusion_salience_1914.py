@@ -33,6 +33,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution import conclusion_salience as cs
+from argumentation_analysis.reporting.restitution import specialist_roles as sr
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     StructuredArgFinding,
     build_act3_evidence,
@@ -162,7 +163,7 @@ class TestSchema:
             )
             assert item.cites, f"a {item.kind} item without anchors is untraceable"
             assert item.statement
-            assert len(item.statement) <= cs._STATEMENT_CAP
+            assert len(item.statement) <= sr._STATEMENT_CAP
 
     def test_ranked_ordering_is_descending_evidential_weight(self):
         sal = cs.assess_conclusion_salience(_violation_state())

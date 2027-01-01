@@ -42,6 +42,7 @@ from argumentation_analysis.agents.core.context.strategist import (
     build_strategic_read,
 )
 from argumentation_analysis.agents.core.reading import ANCHOR_UNANCHORED
+from argumentation_analysis.reporting.restitution.speaker_record import SpeakerRecord
 from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
     Act1Evidence,
     _format_strategic_block,
@@ -277,7 +278,7 @@ class TestActOneTellsTheTwoApart:
                 },
             ]
         }
-        block = _format_strategic_block(read)
+        block = _format_strategic_block(read, speaker=SpeakerRecord(value="P1"))
 
         assert f"le texte dit : « {QUOTE_A} »" in block
         # #3461 — the no-quote label says UNVERIFIED, never absent.
@@ -314,7 +315,9 @@ class TestActOneTellsTheTwoApart:
                 }
             ]
         }
-        prompt = build_act1_prompt(_evidence(read))
+        evidence = _evidence(read)
+        evidence.speaker = SpeakerRecord(value="P1")
+        prompt = build_act1_prompt(evidence)
 
         assert f"le texte dit : « {QUOTE_B} »" in prompt
 

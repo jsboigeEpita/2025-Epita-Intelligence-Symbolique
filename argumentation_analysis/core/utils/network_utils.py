@@ -352,6 +352,14 @@ class LoggingHttpTransport(httpx.AsyncBaseTransport):
     """
     Transport HTTP asynchrone personnalisé pour `httpx` qui logge les détails
     des requêtes et des réponses.
+
+    #4392 — le niveau de chaque ligne suit ce qu'elle porte : la méthode,
+    l'URL et le statut restent à INFO (la part utile à l'exploitation, sans
+    contenu) ; le corps de la requête — le prompt entier, le texte soumis
+    par le visiteur, les instructions des agents — passe à DEBUG. Mesuré le
+    01/01 : 2,4 Mo de prompts pour 130 appels sur une course de 57 minutes,
+    sans drapeau pour l'éviter. Le chemin DEBUG reste là : le corps est la
+    preuve qu'on cherche quand une course se comporte mal.
     """
 
     def __init__(
@@ -364,17 +372,29 @@ class LoggingHttpTransport(httpx.AsyncBaseTransport):
         self.logger.info(f"--- RAW HTTP REQUEST (LLM Service) ---")
         self.logger.info(f"  Method: {request.method}")
         self.logger.info(f"  URL: {request.url}")
-        if request.content:
+        # #4405 — the body is READ, not asked for. ``request.content`` raises
+        # ``RequestNotRead`` when the body is a stream that was not read yet
+        # (a generated body), and the line that followed wrote
+        # ``stream._buffer`` — an attribute httpx 0.28.1 does not read.
+        # Reading with ``aread()`` is what hands the body back to the next
+        # transport: httpx replaces a consumed stream with a ``ByteStream``
+        # it can iterate again (httpx 0.28.1, épinglé par conda-lock).
+        #
+        # Review of #4413 — the body is read, parsed and laid out only when
+        # the line is going to be written. Since #4392 that line is DEBUG,
+        # and the transport was still doing all of it on every call, at
+        # INFO, for a line nobody printed.
+        if self.logger.isEnabledFor(logging.DEBUG):
             try:
                 content_bytes = await request.aread()
-                request.stream._buffer = [content_bytes]  # Re-buffer for next transport
-                json_content = json.loads(content_bytes.decode("utf-8"))
-                pretty_json_content = json.dumps(
-                    json_content, indent=2, ensure_ascii=False
-                )
-                self.logger.info(f"  Body (JSON):\n{pretty_json_content}")
+                if content_bytes:
+                    json_content = json.loads(content_bytes.decode("utf-8"))
+                    pretty_json_content = json.dumps(
+                        json_content, indent=2, ensure_ascii=False
+                    )
+                    self.logger.debug(f"  Body (JSON):\n{pretty_json_content}")
             except (json.JSONDecodeError, UnicodeDecodeError):
-                self.logger.info(f"  Body: (Contenu non-JSON ou binaire)")
+                self.logger.debug(f"  Body: (Contenu non-JSON ou binaire)")
 
         response = await self._wrapped_transport.handle_async_request(request)
 
