@@ -31,7 +31,9 @@ from argumentation_analysis.orchestration.workflow_dsl import (
     WorkflowDefinition,
     WorkflowExecutor,
 )
-from argumentation_analysis.orchestration.workflows import build_formal_extended_workflow
+from argumentation_analysis.orchestration.workflows import (
+    build_formal_extended_workflow,
+)
 
 #: The first two lines of the table of #4454 — both bases carry an operator.
 CONSISTENT_KB = ["type(rain)", "type(wet)", "[](rain => wet)", "rain"]
@@ -82,9 +84,7 @@ def _modal_pair() -> WorkflowDefinition:
     modal = replace(phases["modal"], depends_on=[])
     solver = phases["modal_solver"]
     assert solver.depends_on == ["modal"]
-    return WorkflowDefinition(
-        name="formal_extended_modal_pair", phases=[modal, solver]
-    )
+    return WorkflowDefinition(name="formal_extended_modal_pair", phases=[modal, solver])
 
 
 async def _run_the_pair(formulas):

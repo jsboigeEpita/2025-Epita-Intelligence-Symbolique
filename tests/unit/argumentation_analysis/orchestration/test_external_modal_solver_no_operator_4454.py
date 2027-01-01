@@ -35,7 +35,9 @@ from argumentation_analysis.orchestration.workflow_dsl import (
     WorkflowDefinition,
     WorkflowExecutor,
 )
-from argumentation_analysis.orchestration.workflows import build_formal_extended_workflow
+from argumentation_analysis.orchestration.workflows import (
+    build_formal_extended_workflow,
+)
 
 #: The third line of the table of #4454: a base that carries NO modal
 #: operator — the modal parser would read it as propositional.
@@ -57,9 +59,7 @@ def _modal_pair() -> WorkflowDefinition:
     modal = replace(phases["modal"], depends_on=[])
     solver = phases["modal_solver"]
     assert solver.depends_on == ["modal"]
-    return WorkflowDefinition(
-        name="formal_extended_modal_pair", phases=[modal, solver]
-    )
+    return WorkflowDefinition(name="formal_extended_modal_pair", phases=[modal, solver])
 
 
 async def _run_the_pair(formulas):
@@ -87,9 +87,9 @@ class TestExternalModalSolverOnABaseWithoutOperator:
 
         solver = results["modal_solver"]
         output = solver.output
-        assert isinstance(output, dict), (
-            f"#4454: the solver phase must answer a dict, got {type(output)!r}."
-        )
+        assert isinstance(
+            output, dict
+        ), f"#4454: the solver phase must answer a dict, got {type(output)!r}."
         assert output.get("valid") is None, (
             f"#4454 REGRESSION: no modal question was asked, so no verdict may "
             f"be decided; got valid={output.get('valid')!r}."
@@ -102,9 +102,9 @@ class TestExternalModalSolverOnABaseWithoutOperator:
             f"#4454: no solver may be named — none was called; got "
             f"{output.get('solver')!r}."
         )
-        assert "no modal operator" in str(output.get("message")), (
-            f"#4454: the message must say why; got {output.get('message')!r}."
-        )
+        assert "no modal operator" in str(
+            output.get("message")
+        ), f"#4454: the message must say why; got {output.get('message')!r}."
 
     async def test_the_modal_phase_says_the_same_thing(self):
         """The pair does not contradict itself: both phases record the same
@@ -117,9 +117,7 @@ class TestExternalModalSolverOnABaseWithoutOperator:
             f"#4454: the modal phase must keep its own answer; got "
             f"{modal.get('modal_status')!r}."
         )
-        assert (
-            solver.get("modal_status") == modal.get("modal_status")
-        ), (
+        assert solver.get("modal_status") == modal.get("modal_status"), (
             f"#4454: the pair may not disagree on a base that carries no modal "
             f"operator; modal={modal.get('modal_status')!r}, "
             f"solver={solver.get('modal_status')!r}."
@@ -143,9 +141,9 @@ class TestExternalModalSolverOnABaseWithoutOperator:
             f"#4454: the lane must answer, not fail; status={solver.status!r}, "
             f"error={solver.error!r}."
         )
-        assert not (isinstance(solver.output, dict) and solver.output.get("error")), (
-            f"#4454: the lane must answer, not fail; output={solver.output!r}."
-        )
+        assert not (
+            isinstance(solver.output, dict) and solver.output.get("error")
+        ), f"#4454: the lane must answer, not fail; output={solver.output!r}."
 
         decided = [
             entry
