@@ -757,6 +757,28 @@ def test_selected_act2_reasons_follow_ids_and_detect_changes():
     assert check({}, evidence, "A complete […]") == {"selected": 1, "unknown": 1}
 
 
+def test_selected_act3_reasons_require_unique_source_and_respect_cap():
+    point = SimpleNamespace(source="fallacy", target_arg_id="a", detail="A reason.")
+    evidence = SimpleNamespace(weak_points=[point], carrying_fallacies=None)
+    row = {"justification": "A reason. [trace:x]"}
+    check = census.selected_act3_reasons_screen
+    assert check({"identified_fallacies": {"f": row}}, evidence, "A reason.") == {
+        "selected": 1,
+        "whole_in_prompt": 1,
+    }
+    assert check(
+        {"identified_fallacies": {"f": row, "g": row}}, evidence, "A reason."
+    ) == {
+        "selected": 1,
+        "unknown": 1,
+    }
+    evidence.weak_points = [point] * 9
+    assert (
+        check({"identified_fallacies": {"f": row}}, evidence, "A reason.")["selected"]
+        == 8
+    )
+
+
 def test_selected_act2_objections_follow_movement_arguments():
     row = {"target_arg_id": "a", "counter_content": "A complete objection."}
     item = SimpleNamespace(target_arg_id="a", snippet="A complete objection.")

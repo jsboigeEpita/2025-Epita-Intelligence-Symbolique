@@ -1445,6 +1445,53 @@ def selected_act2_reasons_screen(
     return counts
 
 
+def selected_act3_reasons_screen(
+    state: Mapping[str, Any], evidence: Any, prompt: str
+) -> Counter[str]:
+    """Check selected fallacy details against uniquely matching raw reasons."""
+    counts: Counter[str] = Counter()
+    records = state.get("identified_fallacies")
+    points = evidence.weak_points
+    carrying = evidence.carrying_fallacies
+    cap = 8
+    if carrying is not None:
+
+        def on_claim(point: Any) -> bool:
+            return point.source == "fallacy" and bool(
+                carrying.has_claim.get(point.target_arg_id)
+            )
+
+        points = sorted(points, key=lambda point: 0 if on_claim(point) else 1)
+        cap = max(cap, sum(1 for point in points if on_claim(point)))
+    prompt = " ".join(prompt.split())
+    for point in points[:cap]:
+        if point.source != "fallacy":
+            continue
+        counts["selected"] += 1
+        text = " ".join(point.detail.split())
+        if not text or not isinstance(records, Mapping):
+            counts["unknown"] += 1
+            continue
+        matches = []
+        for row in records.values():
+            if not isinstance(row, Mapping) or not isinstance(
+                row.get("justification"), str
+            ):
+                continue
+            value = row["justification"].split("| Reasoning path", 1)[0]
+            value = re.sub(r"\s*\[(?:taxonomy|trace):[^\]]*\]", "", value)
+            value = " ".join(value.split())
+            if value.startswith(text.removesuffix(" […]")):
+                matches.append(value)
+        if len(matches) != 1:
+            counts["unknown"] += 1
+        elif text == matches[0] and text in prompt:
+            counts["whole_in_prompt"] += 1
+        else:
+            counts["different_or_absent"] += 1
+    return counts
+
+
 def selected_act2_objections_screen(
     state: Mapping[str, Any], evidence: Any, prompt: str
 ) -> Counter[str]:
@@ -1808,6 +1855,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         totals.update(writer_source_presence_screen(state, prompts))
         totals.update(
             {
+                f"selected_act3_reason_{key}": value
+                for key, value in selected_act3_reasons_screen(
+                    state, act3_evidence, prompts["act3"]
+                ).items()
+            }
+        )
+        totals.update(
+            {
                 f"selected_act2_reason_{key}": value
                 for key, value in selected_act2_reasons_screen(
                     state, act2_evidence, prompts["act2"]
@@ -1858,6 +1913,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"different_or_absent={totals['selected_act2_reason_different_or_absent']} "
         f"empty_source={totals['selected_act2_reason_empty_source']} "
         f"unknown={totals['selected_act2_reason_unknown']}"
+    )
+    print(
+        "writer.selected_act3_reasons "
+        f"selected={totals['selected_act3_reason_selected']} "
+        f"whole_in_prompt={totals['selected_act3_reason_whole_in_prompt']} "
+        f"different_or_absent={totals['selected_act3_reason_different_or_absent']} "
+        f"unknown={totals['selected_act3_reason_unknown']}"
     )
     for act in ("act2", "act3"):
         prefix = f"selected_{act}"
