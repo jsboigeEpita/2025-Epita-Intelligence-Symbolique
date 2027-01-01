@@ -1,6 +1,11 @@
 """Standalone synthesis must not present generated explanations as quotations."""
 
+import json
 from types import SimpleNamespace
+
+import pytest
+
+from scripts.panel import replay_deep_synthesis_spans_4400 as replay
 
 from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (
     DeepSynthesisAgent,
@@ -44,3 +49,21 @@ def test_render_uses_only_a_verified_document_passage():
     state.raw_text = f"{quote}. {quote}."
     state.identified_fallacies["f"]["problematic_quote"] = quote
     assert DeepSynthesisAgent._build_fallacy_diagnoses(state)[0].textual_span == ""
+
+
+def test_replay_counts_source_membership_and_refuses_empty_input(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        replay.main([str(tmp_path)])
+    quote = "A sufficiently long exact passage from the source"
+    state = {
+        "raw_text": quote,
+        "identified_fallacies": {
+            "f": {"type": "example", "problematic_quote": quote},
+            "g": {"type": "example", "problematic_quote": "fabricated"},
+        },
+    }
+    (tmp_path / "state_full_one.json").write_text(json.dumps(state), encoding="utf-8")
+    assert replay.main([str(tmp_path)]) == 0
+    assert capsys.readouterr().out.strip() == (
+        "states=1 diagnoses=2 in_document=1 withheld=1 not_in_document=0 unknown=0"
+    )
