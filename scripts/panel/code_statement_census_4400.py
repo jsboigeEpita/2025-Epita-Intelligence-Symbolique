@@ -101,6 +101,35 @@ def bipolar_pairs_verdict(state: Mapping[str, Any], statement: str) -> str:
     return "true" if all(claim in rendered_edges for claim in claims) else "false"
 
 
+def bipolar_multi_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check whether at least one named dependent has a recorded support edge."""
+    clauses = re.findall(
+        r"« (.*?) » : au moins un argument parmi (.*?) s'appuie sur ce passage",
+        statement,
+        flags=re.DOTALL,
+    )
+    if not clauses or len(clauses) != statement.count(" : au moins un argument parmi "):
+        return "unknown"
+    verdicts = []
+    for node, listed in clauses:
+        dependents = re.findall(r"« (.*?) »", listed, flags=re.DOTALL)
+        if not dependents or ", ".join(f"« {item} »" for item in dependents) != listed:
+            verdicts.append("unknown")
+            continue
+        matches = [
+            bipolar_pairs_verdict(state, f"« {node} » appuie « {dependent} »")
+            for dependent in dependents
+        ]
+        verdicts.append(
+            "true"
+            if "true" in matches
+            else "unknown" if "unknown" in matches else "false"
+        )
+    if "false" in verdicts:
+        return "false"
+    return "unknown" if "unknown" in verdicts else "true"
+
+
 def bipolar_cycle_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Count recorded cycles and incoming support, not emitted statements or anchors."""
     result: Counter[str] = Counter()
@@ -558,6 +587,9 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             if template == "pairs":
                 verdict = bipolar_pairs_verdict(state, finding.statement)
                 counts[f"bipolar_pairs_{verdict}"] += 1
+            elif template == "multi_dependent":
+                verdict = bipolar_multi_verdict(state, finding.statement)
+                counts[f"bipolar_multi_{verdict}"] += 1
         if capability == "setaf_reasoning":
             counts["setaf_members_said"] += 1
             verdict = setaf_member_verdict(state, finding.statement)
@@ -655,6 +687,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"bipolar.recorded_pairs said={totals['bipolar_template_pairs']} "
         f"true={totals['bipolar_pairs_true']} false={totals['bipolar_pairs_false']} "
         f"unknown={totals['bipolar_pairs_unknown']}"
+    )
+    print(
+        f"bipolar.recorded_multi said={totals['bipolar_template_multi_dependent']} "
+        f"true={totals['bipolar_multi_true']} false={totals['bipolar_multi_false']} "
+        f"unknown={totals['bipolar_multi_unknown']}"
     )
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]

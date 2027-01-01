@@ -140,6 +140,19 @@ def test_bipolar_pairs_are_checked_against_recorded_edges():
     assert check(state, "« first\ncontinued » appuie « second »") == "true"
 
 
+def test_bipolar_multi_checks_an_edge_in_the_correct_direction():
+    entry = {
+        "argument_labels": {"a": "first", "b": "second", "c": "third"},
+        "supports": [["a", "b"]],
+    }
+    state = {"bipolar_results": [entry]}
+    statement = "« first » : au moins un argument parmi « second », « third » s'appuie sur ce passage"
+    assert census.bipolar_multi_verdict(state, statement) == "true"
+    entry["supports"] = [["b", "a"]]
+    assert census.bipolar_multi_verdict(state, statement) == "false"
+    assert census.bipolar_multi_verdict({}, statement) == "unknown"
+
+
 def test_bipolar_cycle_screen_counts_incoming_edges_not_anchors():
     entry = {
         "support_cycles": [["a", "b"]],
