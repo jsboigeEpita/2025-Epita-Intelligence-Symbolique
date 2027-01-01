@@ -221,6 +221,40 @@ def test_coverage_span_checks_printed_extent_against_recorded_positions():
     }
 
 
+def test_per_argument_span_resolves_reconstructed_anchor(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(census, "merged_population_units", lambda state: [])
+    monkeypatch.setattr(
+        census,
+        "anchored_units_for_named_moves",
+        lambda state, population: [
+            SimpleNamespace(
+                unit_id="reading_0", offset=2, source_quote="abc", text="abc"
+            )
+        ],
+    )
+    state = {
+        "raw_text": "0123456789",
+        "identified_arguments": {},
+        "argument_provenance": {},
+        "analysis_coverage": {
+            "fallacy_per_argument": {
+                "k": 1,
+                "N": 1,
+                "unit_ids": ["reading_0"],
+                "span_start": 0.2,
+                "span_end": 0.5,
+            }
+        },
+    }
+    assert census.coverage_span_screen(state) == {"said": 1, "matches": 1}
+    state["analysis_coverage"]["fallacy_per_argument"]["span_end"] = 0.6
+    assert census.coverage_span_screen(state) == {"said": 1, "different": 1}
+    state["analysis_coverage"]["fallacy_per_argument"]["unit_ids"] = ["missing"]
+    assert census.coverage_span_screen(state)["unknown_unresolved"] == 1
+
+
 def test_synthesis_span_uses_fallacy_ids_and_target_positions():
     state = {
         "raw_text": "0123456789",

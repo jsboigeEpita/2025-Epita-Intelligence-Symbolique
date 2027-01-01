@@ -31,6 +31,10 @@ if str(ROOT) not in sys.path:
 from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (  # noqa: E402
     DeepSynthesisAgent,
 )
+from argumentation_analysis.orchestration.selection import (  # noqa: E402
+    anchored_units_for_named_moves,
+    merged_population_units,
+)
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (  # noqa: E402
     _UNATTACHED_MAX_FINDINGS,
     build_act2_evidence,
@@ -1256,7 +1260,26 @@ def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
             continue
         spans = []
         unresolved = False
+        anchors: dict[str, Any] = {}
+        if phase == "fallacy_per_argument":
+            view = SimpleNamespace(**state)
+            population = [
+                item
+                for item in merged_population_units(view)
+                if len(item.text.strip()) > 20
+            ]
+            anchors = {
+                item.unit_id: item
+                for item in anchored_units_for_named_moves(view, population)
+            }
         for unit in ids:
+            if unit in anchors:
+                anchor = anchors[unit]
+                offset = anchor.offset
+                if isinstance(offset, int) and not isinstance(offset, bool):
+                    key = anchor.source_quote or anchor.text
+                    spans.append((offset, min(offset + len(key), len(text))))
+                continue
             if phase == "synthesis_fallacies":
                 fallacies = state.get("identified_fallacies")
                 finding = fallacies.get(unit) if isinstance(fallacies, dict) else None
