@@ -107,8 +107,8 @@ REWORDED: List[Reworded] = [
     Reworded(
         "#4309",
         ("act3",),
-        "- Les axes manquants de la liste n'ont pas fourni de résultat concluant\n"
-        "  dans cette analyse.\n",
+        "- Les axes manquants de la liste ne sont pas comptés parmi les axes\n"
+        "  non triviaux de cette bande.\n",
         "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
         "  qualité n'est pas concluable dans cette analyse »), ne le simule JAMAIS.\n",
     ),

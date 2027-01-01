@@ -4150,8 +4150,8 @@ _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
     "- La bande de verdict ci-dessous gouverne la force de ta caractérisation.\n"
     "  Ne formule JAMAIS un claim au-delà de ce que la bande autorise.\n"
-    "- Les axes manquants de la liste n'ont pas fourni de résultat concluant\n"
-    "  dans cette analyse.\n"
+    "- Les axes manquants de la liste ne sont pas comptés parmi les axes\n"
+    "  non triviaux de cette bande.\n"
     "- Si aucun point faible n'est localisé, titre sur les vertus mesurées.\n"
     "  Ne fabrique pas de sophisme pour remplir un bloc."
 )
