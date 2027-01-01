@@ -13,6 +13,13 @@ test('renders folded report structures as text-safe React elements', () => {
   expect(container.textContent).not.toContain('&quot;');
 });
 
+test('retains all eighteen provenance rows', () => {
+  const rows = Array.from({ length: 18 }, (_, i) => `| dimension ${i + 1} | valeur ${i + 1} |`);
+  const { container } = render(<ReportText text={['| Dimension | Valeur |', '|---|---|', ...rows].join('\n')} />);
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(18);
+  expect(screen.getByText('valeur 18')).toBeInTheDocument();
+});
+
 test('keeps every line of a long list reachable in a second fold', () => {
   const lines = Array.from({ length: 125 }, (_, i) => `contest ${i + 1}`);
   const { container } = render(<ReportText text={`<pre>${lines.join('\n')}</pre>`} />);
