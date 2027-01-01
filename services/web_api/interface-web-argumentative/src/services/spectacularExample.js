@@ -241,8 +241,8 @@ export const EXAMPLE_SPECTACULAR = {
             "sans lui, l'autre ne se contredit pas. " +
             "L'ensemble entier, lui, se contredit. " +
             'Ce que ces ensembles disent du texte vient de là : ' +
-            'ici, un ensemble ne se contredit que si ' +
-            "il garde un argument signalé. " +
+            'ici, un ensemble ne se contredit que ' +
+            "s'il garde un argument signalé. " +
             'Les ensembles formés par rang et par note — tous sauf le dernier, ' +
             'les mieux notés, le premier seul — ne sont pas montrés : ' +
             "ce qu'ils en concluent s'appuie sur la place des arguments " +

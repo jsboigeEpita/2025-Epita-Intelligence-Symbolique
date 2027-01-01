@@ -186,5 +186,11 @@ describe("#4374 — les mots du visiteur", () => {
     expect(section.textContent).toContain(
       'la gratuité coûterait moins que la construction',
     );
+    // The whole sentence, as the reader writes it: the render showed a
+    // wording the tests had not caught (the example said « que si il garde »).
+    expect(section.textContent).toContain(
+      "un ensemble ne se contredit que s'il garde un argument signalé.",
+    );
+    expect(section.textContent).not.toContain('que si il garde');
   });
 });
