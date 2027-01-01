@@ -324,6 +324,7 @@ _ASPIC_SCOPE_GLOSS: Dict[str, str] = {
 _FORMALISM_NODE_CAP = 120  # truncate corpus-derived atoms (privacy HARD, #1702)
 _ABA_CONTRARY_PAIR_CAP = 3  # max assumption↔contrary pairs named in prose
 _SETAF_JOINT_ATTACK_CAP = 3  # max collective-attack coalitions named
+_SETAF_TOLD_CAP = 2  # max coalitions the act tells, each with all its passages
 # #3162 item 2 — the reading rule the Act III briefing carries ONLY when a
 # SETAF line is qualified « (position rapportée) ». It states the direction of
 # the defeat (the reported position's camp loses, the attacker is not weakened)
@@ -2340,6 +2341,41 @@ def _setaf_target_side(state: Any, target: str) -> str:
     return reported_position_qualifier(state, target)
 
 
+def _setaf_reader_sentence(
+    state: Any, attackers: Sequence[str], target: str, side: str
+) -> str:
+    """What the act says of reasons that bear only together (#3560).
+
+    The passages in the document's own words. The full form names the units by
+    their ids, which no reader can open, and the act then told the finding
+    without its content. The last clause says what the frame records: none of
+    them is kept as enough on its own, not that none could be. A passage that
+    cannot be quoted, or that two units share: ``""``, and the act prints no
+    line.
+    """
+    document = str(getattr(state, "raw_text", "") or "")
+    anchors = [
+        verbatim_anchor(
+            _unit_text(state, {}, unit),
+            document,
+            admit=lambda printed: reads_clean(
+                f"Le passage dit {in_guillemets(printed)}."
+            ),
+        )
+        for unit in (target, *attackers)
+    ]
+    if not all(anchors) or any(
+        a in b or b in a for i, a in enumerate(anchors) for b in anchors[:i]
+    ):
+        return ""
+    against, *joined = [in_guillemets(anchor) for anchor in anchors]
+    return (
+        f"Contre {against}{side}, le document avance ensemble "
+        + ", ".join(joined[:-1])
+        + f" et {joined[-1]} ; l'analyse n'en retient aucun comme suffisant seul."
+    )
+
+
 def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the COLLECTIVE attack — what SETAF alone says (#1667).
 
@@ -2354,10 +2390,12 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
     only binary attacks added nothing the Dung projection did not already say).
 
     The statement NAMES the joint coalitions (truncated atoms — privacy HARD,
-    same bar as ABA/ASPIC+). Not a count. Returns ``None`` when no joint attack
-    is populated.
+    same bar as ABA/ASPIC+) and is the annex's. What the act tells is
+    :func:`_setaf_reader_sentence`: the passages themselves (#3560). Returns
+    ``None`` when no joint attack is populated.
     """
     joint: List[str] = []
+    reader_parts: List[str] = []
     for set_attacks in _iter_formalism_specific(state, "set_attacks"):
         if not isinstance(set_attacks, list):
             continue
@@ -2403,6 +2441,14 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
                 f"une coalition de {len(named)} arguments ({listed}) renverse "
                 f"« {t} »{side} qu'aucun ne renverse seul"
             )
+            reader_parts.append(
+                _setaf_reader_sentence(
+                    state,
+                    [str(a).strip() for a in attackers if str(a).strip()],
+                    str(target).strip(),
+                    side,
+                )
+            )
             if len(joint) >= _SETAF_JOINT_ATTACK_CAP:
                 break
         if len(joint) >= _SETAF_JOINT_ATTACK_CAP:
@@ -2415,6 +2461,9 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
         statement=(
             "le cadre SETAF qualifie des attaques collectives irréductibles à "
             "des attaques binaires : " + " ; ".join(joint)
+        ),
+        reader_statement=" ".join(
+            [part for part in reader_parts if part][:_SETAF_TOLD_CAP]
         ),
     )
 
