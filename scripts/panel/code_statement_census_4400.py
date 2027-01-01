@@ -1247,6 +1247,7 @@ def coverage_population_screen(state: Mapping[str, Any]) -> Counter[str]:
         "propositional_logic": "identified_arguments",
         "fol_reasoning": "identified_arguments",
         "af_family_frame": "identified_arguments",
+        "fallacy_per_argument": "identified_arguments",
     }
     for index, (phase, _) in enumerate(entries):
         if phase not in fields:
@@ -1269,9 +1270,16 @@ def coverage_population_screen(state: Mapping[str, Any]) -> Counter[str]:
         ):
             verdict = "unknown"
         else:
-            verdict = (
-                "matches" if int(match.group(1)) == len(population) else "different"
-            )
+            size = len(population)
+            if phase == "fallacy_per_argument":
+                view = SimpleNamespace(**state)
+                units = [
+                    unit
+                    for unit in merged_population_units(view)
+                    if len(unit.text.strip()) > 20
+                ]
+                size = len(units) + len(anchored_units_for_named_moves(view, units))
+            verdict = "matches" if int(match.group(1)) == size else "different"
         result[f"{phase}_{verdict}"] += 1
     return result
 
@@ -2267,6 +2275,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "propositional_logic",
         "fol_reasoning",
         "af_family_frame",
+        "fallacy_per_argument",
     ):
         print(
             f"coverage.population.{phase} said={totals[f'{phase}_said']} "

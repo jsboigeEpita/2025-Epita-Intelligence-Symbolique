@@ -272,6 +272,12 @@ def test_per_argument_span_resolves_reconstructed_anchor(monkeypatch):
         },
     }
     assert census.coverage_span_screen(state) == {"said": 1, "matches": 1}
+    state["identified_arguments"] = {"a": "text"}
+    assert census.coverage_population_screen(state)["fallacy_per_argument_matches"] == 1
+    state["analysis_coverage"]["fallacy_per_argument"]["N"] = 2
+    assert (
+        census.coverage_population_screen(state)["fallacy_per_argument_different"] == 1
+    )
     state["analysis_coverage"]["fallacy_per_argument"]["span_end"] = 0.6
     assert census.coverage_span_screen(state) == {"said": 1, "different": 1}
     state["analysis_coverage"]["fallacy_per_argument"]["unit_ids"] = ["missing"]
