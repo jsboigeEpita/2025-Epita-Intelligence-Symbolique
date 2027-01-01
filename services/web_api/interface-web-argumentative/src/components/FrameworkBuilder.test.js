@@ -6,8 +6,11 @@ import FrameworkBuilder from './FrameworkBuilder';
 // words the visitor already reads on it.
 //
 // It used to be « Constructeur de Framework de Dung »: the name of a
-// formalism as the only word of the title. The name is kept, as the name of
-// a lens — on its own line under the title, said with what it looks at.
+// formalism as the only word of the title. The name has its own line under
+// the title, said with what it looks at.
+//
+// #4374 — that line names the formalism by its kind (« Le formalisme »), not
+// by the name of the person who wrote it down.
 
 jest.mock('../context/AppContext', () => ({
   useAppContext: () => ({ isLoading: false, setIsLoading: jest.fn() }),
@@ -33,11 +36,15 @@ describe('FrameworkBuilder — le titre dit ce que fait l’onglet (#4365)', () 
     expect(title).not.toMatch(/Dung/);
   });
 
-  test('le nom du formalisme est dit comme le nom d’une lentille, sous le titre', () => {
+  test('le formalisme est dit comme le nom d’une lentille, sous le titre', () => {
     render(<FrameworkBuilder />);
     const lens = document.querySelector('.framework-header .framework-lens');
     expect(lens).not.toBeNull();
-    expect(lens.textContent).toMatch(/Phan Minh Dung/);
+    // #4374 — the lens is named by its kind, not by the name of the person
+    // who wrote it down: a visitor reads our instrument's own vocabulary as
+    // ours, and the sentence that follows is about the formalism.
+    expect(lens.textContent).toMatch(/Le formalisme :/);
+    expect(lens.textContent).not.toMatch(/Phan Minh Dung/);
     // Said with what it looks at, not as a bare label.
     expect(lens.textContent).toMatch(/un ensemble d'arguments/);
     expect(lens.textContent).toMatch(/les attaques qui les visent/);

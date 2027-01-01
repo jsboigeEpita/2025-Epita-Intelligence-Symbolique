@@ -771,7 +771,7 @@ def _set_aside_bilan(count: int, fallen: int) -> str:
     parts = [f"{count} {noun} {verb} été mis de côté par la recherche de sophismes"]
     if not fallen:
         parts.append(
-            f"La course n'a enregistré aucun autre argument qui tombe avec {pronoun}"
+            f"L'analyse n'a enregistré aucun autre argument qui tombe avec {pronoun}"
         )
     elif fallen == 1:
         parts.append(f"avec {pronoun} tombe 1 autre argument")
@@ -940,7 +940,7 @@ def _ensembles_constat(count: int, size: int, held: int, failed: int) -> str:
     the text take the blame for our label.
     """
     noun = "ensemble" if count == 1 else "ensembles"
-    sentence = f"La course a essayé {count} {noun} d'arguments acceptés ensemble"
+    sentence = f"L'analyse a essayé {count} {noun} d'arguments acceptés ensemble"
     if size:
         arguments = "argument" if size == 1 else "arguments"
         sentence += f", bâti{'s' if count > 1 else ''} sur {size} {arguments}"
@@ -1081,7 +1081,7 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
         key="ensembles",
         title="Arguments acceptés ensemble",
         capabilities=("atms_reasoning",),
-        fields=(FieldSpec("constat", "Ce que la course a enregistré", "text"),),
+        fields=(FieldSpec("constat", "Ce que l'analyse a enregistré", "text"),),
         read=_read_ensembles,
     ),
     SectionSpec(

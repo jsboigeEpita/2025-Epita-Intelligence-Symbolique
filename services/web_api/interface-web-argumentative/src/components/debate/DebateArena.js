@@ -290,7 +290,7 @@ export default function DebateArena() {
                   : 'Débat commencé…'}
               </p>
               <p className="debate-run-id" data-testid="debate-run-id">
-                Course {runId}
+                Analyse {runId}
               </p>
             </div>
           )}
