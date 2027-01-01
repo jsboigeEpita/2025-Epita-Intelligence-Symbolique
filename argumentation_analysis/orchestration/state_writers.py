@@ -8,6 +8,7 @@ Split from unified_pipeline.py (#310).
 """
 
 import logging
+import unicodedata
 from typing import Dict, Any, List, Optional, Tuple
 
 from argumentation_analysis.plugins.identification_models import (
@@ -2396,6 +2397,41 @@ def _mark_declared_indeterminate(state: Any, arg_id: str, spans: List[Any]) -> N
     }
 
 
+def _normalized_shape(text: str) -> str:
+    """The text's own shape: no accents, no case, one space between words.
+
+    #4425 — the comparison that tells a unit from the document must not
+    depend on the extractor's typos: the measured unit carried the whole
+    text with its accents stripped.
+    """
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(stripped.lower().split())
+
+
+def _unit_is_the_document(unit_text: str, document: str) -> bool:
+    """Is this unit the document itself? (#4425)
+
+    An argument is a position the text takes; the text is not one. The
+    measured defect (visit of the three pages, 01/01): one of the fifteen
+    units the Spectacular tab showed was the whole document — 1 710
+    characters, 262 words, the accents stripped — so the tab showed
+    fifteen rows where the report's annex counted fourteen, and every
+    per-argument figure downstream could carry the document as its own
+    argument.
+
+    The rule is derived from the text's OWN length: a unit that covers the
+    whole document is the document. It is not a list of lengths, and a unit
+    that quotes a long passage of the document without being the document
+    stays.
+    """
+    unit = _normalized_shape(unit_text)
+    doc = _normalized_shape(document)
+    if not unit or not doc:
+        return False
+    return doc in unit
+
+
 def _write_fact_extraction_to_state(
     output: Any, state: Any, ctx: dict[str, Any]
 ) -> None:
@@ -2489,6 +2525,21 @@ def _write_fact_extraction_to_state(
                         )
                         continue
                 if text:
+                    # #4425 — a unit that IS the document is not an
+                    # argument: the text does not take a position, it is the
+                    # material the positions are read from. The refusal is
+                    # named and counted like the others, and it says both
+                    # lengths so the reader sees what was refused.
+                    if _unit_is_the_document(text, raw_text):
+                        refused["the_document_itself"] = (
+                            refused.get("the_document_itself", 0) + 1
+                        )
+                        state.add_task(
+                            "[extraction_refused] unit is the document itself "
+                            f"— unit {len(text)} chars, "
+                            f"document {len(raw_text)} chars"
+                        )
+                        continue
                     # #3584 — the form gate, on the extractor's own text
                     # (before the quote annotation is appended).
                     form = non_propositional_form(text)
@@ -2551,8 +2602,20 @@ def _write_fact_extraction_to_state(
                     if declared_spans:
                         _mark_declared_indeterminate(state, arg_id, declared_spans)
             elif isinstance(arg, str) and arg.strip():
-                # #3584 — same form gate on the bare-string shape.
+                # #4425 — same rule on the bare-string shape: a unit that is
+                # the document is not a position the text takes.
                 _bare = arg.strip()
+                if _unit_is_the_document(_bare, raw_text):
+                    refused["the_document_itself"] = (
+                        refused.get("the_document_itself", 0) + 1
+                    )
+                    state.add_task(
+                        "[extraction_refused] unit is the document itself "
+                        f"— unit {len(_bare)} chars, "
+                        f"document {len(raw_text)} chars"
+                    )
+                    continue
+                # #3584 — same form gate on the bare-string shape.
                 _form = non_propositional_form(_bare)
                 if _form:
                     refused[_form] = refused.get(_form, 0) + 1
