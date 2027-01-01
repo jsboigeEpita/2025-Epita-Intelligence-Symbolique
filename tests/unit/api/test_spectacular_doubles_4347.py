@@ -262,14 +262,12 @@ class TestWhatTheStubSends:
 
 
 class TestTheExampleCarriesTheClosedList:
-    """The invented example answers the same shape as a run."""
+    """The invented example answers the same shape as a run.
 
-    #: #4374 — the section « Arguments acceptés ensemble » is off the page and
-    #: off the example until #4370's cause is repaired: the one set that was
-    #: meant to say something is never formed, so the section says nothing of
-    #: the text. The route still reads it — its reader and its trip-wire stay
-    #: for that repair — but the example shows a visitor a page that exists.
-    OFF_THE_PAGE = ("ensembles",)
+    The section « Arguments acceptés ensemble » was off the example while
+    #4370's cause stood (the one set that was meant to say something was
+    never formed); it is back with its repair, like on the page.
+    """
 
     def test_the_sections_and_their_fields_are_the_readers(
         self, example_text: str
@@ -279,14 +277,10 @@ class TestTheExampleCarriesTheClosedList:
         A field the route would leave empty may be missing from the example
         (the route sends no empty field) — but every field it does carry is
         one the route names, with the same label and the same kind.
-
-        One section is missing, and only that one: the section whose cause
-        #4370 names. It is off the page and off the example until that
-        repair; the route keeps reading it.
         """
         shape = _example_shape(example_text)
         assert [section["key"] for section in shape] == [
-            spec.key for spec in SECTION_SPECS if spec.key not in self.OFF_THE_PAGE
+            spec.key for spec in SECTION_SPECS
         ]
         specs = {spec.key: spec for spec in SECTION_SPECS}
         for section in shape:
@@ -357,15 +351,30 @@ class TestTheStubsRunOfBeliefs:
         assert len(supports[0]["Perdrait son appui"]) == 1
         assert supports[0]["Le reste"] == "tient"
 
-    def test_three_sets_were_tried_and_one_holds(self, answer: Dict[str, Any]) -> None:
+    def test_three_sets_were_tried_and_two_hold(self, answer: Dict[str, Any]) -> None:
         assert self._value(self._section(answer, "ensembles"), "constat") == (
             "L'analyse a essayé 3 ensembles d'arguments acceptés ensemble, "
-            "bâtis sur 3 arguments : 1 tient, 2 se contredisent. "
+            "bâtis sur 3 arguments : 2 tiennent, 1 se contredit. "
             "Un ensemble ne se contredit ici que parce qu'il accepte un argument "
             "que notre recherche de sophismes a signalé. "
-            "Aucun n'est montré : ces ensembles sont formés par rang et par note — "
-            "tous les arguments, tous sauf le dernier, les mieux notés, le premier "
-            "seul — et ce qu'ils en concluent s'appuie sur la place des arguments "
-            "dans le texte, non sur ce qu'ils disent. "
-            "Ils ne disent rien du texte."
+            "Notre recherche de sophismes signale 1 des 3 arguments retenus ; "
+            "sans lui, les 2 autres ne se contredisent pas. "
+            "L'ensemble entier, lui, se contredit. "
+            "Ce que ces ensembles disent du texte vient de là : ici, un ensemble "
+            "ne se contredit que s'il garde un argument signalé. "
+            "Les ensembles formés par rang et par note — tous sauf le dernier, "
+            "les mieux notés, le premier seul — ne sont pas montrés : ce qu'ils "
+            "en concluent s'appuie sur la place des arguments dans le texte, "
+            "non sur ce qu'ils disent."
         )
+
+    def test_the_two_arguments_that_hold_together_are_shown(
+        self, stub: ModuleType, answer: Dict[str, Any]
+    ) -> None:
+        """#4370 — the set that leaves out the flagged argument is formed;
+        the page shows the two it keeps, by their words."""
+        section = self._section(answer, "ensembles")
+        assert self._value(section, "ensemble") == [
+            {"Argument": stub._ARG_OPEN},
+            {"Argument": stub._ARG_HOME},
+        ]

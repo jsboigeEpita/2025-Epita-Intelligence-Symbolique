@@ -12,15 +12,20 @@ import { EXAMPLE_SPECTACULAR } from '../../services/spectacularExample';
 // and the example it draws in their place — not the source files: a string
 // that sits in the source and is never drawn is not what a visitor reads.
 //
-// It also holds the section « Arguments acceptés ensemble » off the page:
-// #4370 names the cause (the one set that was meant to say something is never
-// formed, so the section says nothing of the text), and its fix brings the
-// section back.
+// It also holds the section « Arguments acceptés ensemble » **on** the page:
+// #4370 forms the set that leaves out the arguments the fallacy search
+// flagged — the one set that says something of the text — and the page
+// draws the section again, after #4374 had taken it off.
 
 const RUN_ID = 'analyse-1';
 
 // The word of ours that a visitor reads as a race.
 const THE_WORD = /\bcourse\b/i;
+
+// An argument of the run that holds with another once the flagged one is
+// left out.
+const HELD_TOGETHER =
+  'Les bibliothèques de quartier devraient rester ouvertes le dimanche aussi.';
 
 const section = (key, title, status, fields = [], cause = null) => ({
   key,
@@ -43,14 +48,21 @@ const RUN_SECTIONS = [
       ],
     },
   ]),
-  // The section #4370 names. The page does not draw it while its cause stands.
+  // #4370 — the set that leaves out the argument our fallacy search
+  // flagged: what it holds is worth, and the argument it keeps.
   section('ensembles', 'Arguments acceptés ensemble', 'written', [
     {
       key: 'constat',
       label: "Ce que l'analyse a enregistré",
       kind: 'text',
       value:
-        "L'analyse a essayé 3 ensembles d'arguments acceptés ensemble, bâtis sur 3 arguments : 2 tiennent, 1 se contredit.",
+        "L'analyse a essayé 2 ensembles d'arguments acceptés ensemble, bâtis sur 2 arguments : 1 tient, 1 se contredit.",
+    },
+    {
+      key: 'ensemble',
+      label: 'Les arguments qui tiennent ensemble',
+      kind: 'items',
+      value: [{ Argument: HELD_TOGETHER }],
     },
   ]),
 ];
@@ -132,21 +144,47 @@ describe("#4374 — les mots du visiteur", () => {
     every.forEach((text) => expect(text).not.toMatch(THE_WORD));
   });
 
-  test('la section « Arguments acceptés ensemble » est hors de la page', async () => {
+  test('la section « Arguments acceptés ensemble » est sur la page', async () => {
     window.localStorage.setItem('epita:report-run', RUN_ID);
     render(<SpectacularDashboard />);
     await screen.findByTestId('spectacular-sections');
-    // The section is drawn by the API — it is the page that keeps it off,
-    // until #4370's fix brings it back.
-    expect(screen.queryByTestId('section-ensembles')).not.toBeInTheDocument();
-    // Its neighbours are still drawn: the page does not lose a section it can
-    // draw.
+    // #4370 — the set that leaves out the flagged argument is formed: the
+    // page draws the section again, after #4374 had taken it off.
+    const section = screen.getByTestId('section-ensembles');
+    expect(section.textContent).toContain('Arguments acceptés ensemble');
+    expect(section.textContent).toContain(
+      "L'analyse a essayé 2 ensembles",
+    );
+    expect(section.textContent).toContain(
+      'Les arguments qui tiennent ensemble',
+    );
+    // And the argument the set keeps, by its words.
+    expect(section.textContent).toContain(HELD_TOGETHER);
     expect(screen.getByTestId('section-extraction')).toBeInTheDocument();
   });
 
-  test('l’exemple ne montre pas la section non plus', () => {
+  test('l’exemple montre la section, à la place de l’analyse', async () => {
     const keys = EXAMPLE_SPECTACULAR.sections.map((one) => one.key);
-    expect(keys).not.toContain('ensembles');
-    expect(keys.length).toBeGreaterThan(0);
+    expect(keys).toContain('ensembles');
+    // After the arguments set aside, before the debate: the route's order.
+    expect(keys.indexOf('ensembles')).toBeGreaterThan(keys.indexOf('retraits'));
+    expect(keys.indexOf('ensembles')).toBeLessThan(keys.indexOf('debat'));
+    const together = EXAMPLE_SPECTACULAR.sections.find(
+      (one) => one.key === 'ensembles',
+    );
+    expect(together.fields.map((one) => one.key)).toEqual([
+      'constat',
+      'ensemble',
+    ]);
+
+    // And the page draws it when the example is asked for: what it holds,
+    // and the argument the set keeps.
+    render(<SpectacularDashboard />);
+    fireEvent.click(screen.getByTestId('load-example'));
+    const section = await screen.findByTestId('section-ensembles');
+    expect(section.textContent).toContain('1 tient, 2 se contredisent');
+    expect(section.textContent).toContain(
+      'la gratuité coûterait moins que la construction',
+    );
   });
 });

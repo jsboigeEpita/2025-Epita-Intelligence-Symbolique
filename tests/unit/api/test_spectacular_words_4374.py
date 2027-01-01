@@ -9,10 +9,10 @@ page, their titles, their field labels and their values — on a synthetic
 state. It does not read the source files: a string that sits in the source and
 never travels to the page is not what a visitor reads.
 
-It also holds the section « Arguments acceptés ensemble » **in the API**: the
-page keeps it off while #4370's cause stands (the one set that was meant to
-say something is never formed, so the section says nothing of the text), and
-this reader — with its trip-wire — stays for that repair.
+It also holds the section « Arguments acceptés ensemble » **in the API**:
+it was kept there while #4370's cause stood (the page took it off), for its
+reader and its trip-wire; #4370's repair forms the set, and the page shows
+it again.
 
 The document is synthetic and names nobody. No network, no paid call, no JVM.
 """
@@ -130,9 +130,9 @@ class TestTheWordsTheVisitorReads:
         assert constat["label"] == "Ce que l'analyse a enregistré"
 
 
-class TestTheSectionOfTheSetsStaysInTheApi:
-    """#4370's repair needs this reader and its trip-wire: the page takes the
-    section off, the API keeps producing it."""
+class TestTheSectionOfTheSetsKeepsItsWords:
+    """#4370's repair needed this reader and its trip-wire while the page
+    took the section off: the API kept producing it, and still does."""
 
     def test_the_section_is_still_produced(self) -> None:
         keys = [section["key"] for section in _produced()]
@@ -145,3 +145,18 @@ class TestTheSectionOfTheSetsStaysInTheApi:
         )
         assert "2 ensembles" in constat["value"]
         assert "1 tient" in constat["value"] or "1 se contredit" in constat["value"]
+
+    def test_a_run_that_said_nothing_of_its_flagged_arguments_is_told_so(
+        self,
+    ) -> None:
+        """This state records no flagged argument: the page names the
+        absence and shows no argument as holding together."""
+        section = next(one for one in _produced() if one["key"] == "ensembles")
+        constat = next(
+            field for field in section["fields"] if field["key"] == "constat"
+        )
+        assert (
+            "Cette analyse n'a pas dit quels arguments retenus notre recherche "
+            "de sophismes a signalés."
+        ) in constat["value"]
+        assert [field["key"] for field in section["fields"]] == ["constat"]
