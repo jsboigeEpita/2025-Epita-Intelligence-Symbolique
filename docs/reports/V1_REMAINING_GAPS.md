@@ -1,12 +1,13 @@
 # V1 remaining gaps — working inventory
 
-**Status, 1 January 2027: incomplete; not an exhaustion declaration.** This
-inventory starts with c29a and c29b. It must be completed against the open
-issues, the judging grid and the c30 manual reading before it can support the
-third condition of #3374. An unmeasured document count is not zero. Historical
-measurements below describe the code and population named in each row, not the
-current code or c30. Counts of sentences, findings or judge passes are not
-counts of documents.
+**Status, 1 January 2027: working inventory; not an exhaustion declaration.**
+The overview separates today's open gaps from post-c30 repairs, scoped limits
+and synthetic defects. The open-issue listing was checked on 1 January; this
+is not proof that every reader-facing gap has an issue. The second c30 judge
+and the coordinator's decision remain outstanding. An unmeasured document
+count is not zero. Historical measurements describe the code and population
+named in each row, not necessarily today's code or c30. Counts of sentences,
+findings or judge passes are not counts of documents.
 
 Severity is reported only where the cited reading classed it; **undecided**
 means that this inventory cannot establish the classification. **Fixable**
@@ -414,12 +415,13 @@ before this inventory is read. If those events have not occurred by the
 checkpoint, the corresponding classification remains undecided with that reason;
 it must not be recast as out of reach merely to complete the table.
 
-## Remaining work before use
+## Remaining evidence and decisions
 
-- Cross-check all relevant open issues and the judging-grid classes; this table
-  does **not** yet claim complete coverage of remaining gaps.
-- Add c30 counts only after the private readings and their denominators arrive;
-  distinguish its frozen code and settings from repairs merged later.
+- The 1 January open-issue listing was checked against the overview and grid.
+  Infrastructure-only issues and epics are not counted as report defects;
+  the absence of an issue is not proof that no gap remains.
+- Add the second judge's c30 counts when the readings and denominators arrive;
+  distinguish the frozen code and settings from repairs merged later.
 - For every unclassified class, obtain a severity decision and the evidence to
   decide whether a concrete repair is viable; open an issue for any uncovered
   class rather than burying it in this table.
