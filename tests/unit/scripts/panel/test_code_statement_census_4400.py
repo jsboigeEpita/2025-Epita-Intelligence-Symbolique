@@ -688,6 +688,12 @@ def test_bipolar_pairs_are_checked_against_recorded_edges():
     assert check(state, "« first\ncontinued » appuie « second »") == "true"
     assert check(state, "« first […] » appuie « second »") == "true"
     assert check(state, "« wrong […] » appuie « second »") == "false"
+    entry["supports"].append(["incomplete"])
+    assert check(state, "« wrong […] » appuie « second »") == "unknown"
+    assert check(state, "« first […] » appuie « second »") == "true"
+    entry["supports"].pop()
+    state["bipolar_results"].append({})
+    assert check(state, "« wrong […] » appuie « second »") == "unknown"
 
 
 def test_bipolar_multi_checks_an_edge_in_the_correct_direction():

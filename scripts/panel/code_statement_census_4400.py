@@ -498,8 +498,10 @@ def bipolar_pairs_verdict(state: Mapping[str, Any], statement: str) -> str:
         return "unknown"
     rendered_edges = set()
     readable = False
+    incomplete = False
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("supports"), list):
+            incomplete = True
             continue
         readable = True
         labels = entry.get("argument_labels")
@@ -519,6 +521,8 @@ def bipolar_pairs_verdict(state: Mapping[str, Any], statement: str) -> str:
         for pair in entry["supports"]:
             if isinstance(pair, (list, tuple)) and len(pair) == 2:
                 rendered_edges.add((display(pair[0]), display(pair[1])))
+            else:
+                incomplete = True
     if not readable:
         return "unknown"
 
@@ -541,7 +545,7 @@ def bipolar_pairs_verdict(state: Mapping[str, Any], statement: str) -> str:
             )
             for source, target in claims
         )
-        else "false"
+        else "unknown" if incomplete else "false"
     )
 
 
