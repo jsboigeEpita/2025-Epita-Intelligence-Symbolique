@@ -1096,24 +1096,14 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             optional=True,
             timeout_seconds=300,
         )
-        .add_phase(
-            "modal",
-            capability="modal_logic",
-            depends_on=["nl_to_logic"],
-            optional=True,
-            # #1234: align the modal ceiling with pl(420)/fol(600). #705 raised
-            # those two but left modal at 180, so a decidable modal KB (or the
-            # 2-pass nl_to_logic generator feeding it) could be timed out → the
-            # phase failed (the "error" matrix cell) instead of deciding. The
-            # OOM itself is fixed by ACTIVATING SPASS (the SOTA modal prover):
-            # SimpleMlReasoner enumerates Kripke models and OOMs at ~12 atoms
-            # (FP-16 #1231), whereas SPASS decides by saturation without that
-            # explosion (see scripts/solvers/spass_eml_adapter.sh). This ceiling
-            # bump is the secondary alignment (anti-pendule: it does NOT exist to
-            # "let an OOM finish" — an OOM is exponential and never finishes — only
-            # to give a genuinely-decidable phase the same room pl/fol already got).
-            timeout_seconds=420,
-        )
+        # #4301 — no modal phase here: on the panel texts the modal question
+        # had no conflict to decide (the count of the rule of 29/12, and its
+        # table, are on #4301), so the lens re-checked propositional sentences
+        # and the report told a verdict about a document. The component stays
+        # registered, ``formal_extended`` keeps its own modal phase, and the
+        # coverage review keeps the only modal route that does work.
+        # The external modal solver leaves with it: it only routes what this
+        # phase produced, and a phase that no longer runs has nothing to route.
         # L2c — external solver routing: FOL→EProver/Prover9 (#504)
         .add_phase(
             "fol_solver",
@@ -1122,14 +1112,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             optional=True,
             timeout_seconds=180,
         )
-        # L2d — external solver routing: Modal→SPASS (#504)
-        .add_phase(
-            "modal_solver",
-            capability="external_modal_solving",
-            depends_on=["modal"],
-            optional=True,
-            timeout_seconds=180,
-        )
+        # L2d — external solver routing: Modal→SPASS (#504). #4301: the phase
+        # leaves the spectacular workflow with the modal phase it routed (no
+        # modal phase, nothing to route); the component stays registered.
         # L2e — #2928: the Dung-arbitration stage, wired as a STATEMENT, never
         # a filter (coordinator decision 13/11: 8 of 9 cycle-6 documents carry
         # contested detections). The stage joins spectacular WITHOUT the neural
@@ -1384,7 +1369,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             # program, its per-line sources, the answers), by Act III's
             # coverage and by the convergence's DeLP lens. Before, DeLP was
             # there by level order only (the #2969 class).
-            depends_on=["fol", "modal", "aspic_analysis", "delp_reasoning"],
+            # #4301: the modal phase leaves this workflow; a dependency on a
+            # phase that no longer exists is not a dependency (anti-pendule).
+            depends_on=["fol", "aspic_analysis", "delp_reasoning"],
             optional=True,
         )
         # NOTE (#1115): the template `narrative_synthesis` phase was REMOVED from
@@ -1415,7 +1402,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "tweety_interpretation",
             capability="formal_result_interpretation",
-            depends_on=["fol", "modal", "dung_extensions", "aspic_analysis", "ranking"],
+            # #4301: the modal phase leaves this workflow (see above).
+            depends_on=["fol", "dung_extensions", "aspic_analysis", "ranking"],
             optional=True,
         )
         # L6b — Belief revision (Levi contraction + expansion under contradictions) (#507)

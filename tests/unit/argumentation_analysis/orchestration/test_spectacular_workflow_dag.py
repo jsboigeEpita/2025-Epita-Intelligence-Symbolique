@@ -62,7 +62,10 @@ class TestSpectacularWorkflowDAG:
         # line of the three acts. 48 → 47.
         # #4183 removes aba_reasoning: its frames record no attack. 47 → 46.
         # #4277 removes weighted_reasoning from this workflow. 46 → 45.
-        assert len(wf.phases) == 45
+        # #4301 removes modal and modal_solver: the modal question had no
+        # conflict to decide on the panel texts (the count and its table on
+        # the issue). 45 → 43.
+        assert len(wf.phases) == 43
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -83,9 +86,7 @@ class TestSpectacularWorkflowDAG:
             "hierarchical_fallacy",
             "pl",
             "fol",
-            "modal",
             "fol_solver",
-            "modal_solver",
             "dung_extensions",
             # #2928: the arbitration stage — a statement on contested
             # detections, never a filter.
@@ -172,7 +173,7 @@ class TestSpectacularWorkflowDAG:
 
     def test_formal_logic_depends_on_nl_to_logic(self):
         wf = build_spectacular_workflow()
-        for name in ("pl", "fol", "modal"):
+        for name in ("pl", "fol"):
             phase = wf.get_phase(name)
             assert "nl_to_logic" in phase.depends_on
 
@@ -213,7 +214,6 @@ class TestSpectacularWorkflowDAG:
         wf = build_spectacular_workflow()
         phase = wf.get_phase("formal_synthesis")
         assert "fol" in phase.depends_on
-        assert "modal" in phase.depends_on
         assert "aspic_analysis" in phase.depends_on
 
     def test_catalog_includes_spectacular(self):
@@ -232,10 +232,20 @@ class TestSpectacularWorkflowDAG:
         spectacular = build_spectacular_workflow()
         assert len(spectacular.phases) > len(standard.phases)
 
-    def test_spectacular_includes_modal_logic(self):
+    def test_spectacular_has_no_modal_phase(self):
+        """#4301 — the modal phase leaves this workflow.
+
+        On the panel texts the modal question had no conflict to decide (the
+        count of the rule of 29/12 and its table are on the issue), so the
+        lens re-checked propositional sentences. The component stays
+        registered: ``formal_extended`` keeps its own modal phase, and the
+        coverage review keeps the only modal route that does work.
+        """
         wf = build_spectacular_workflow()
-        caps = wf.get_required_capabilities()
-        assert "modal_logic" in caps
+        names = {p.name for p in wf.phases}
+        assert "modal" not in names
+        assert "modal_solver" not in names
+        assert "modal_logic" not in wf.get_required_capabilities()
 
     def test_spectacular_includes_atms(self):
         wf = build_spectacular_workflow()
