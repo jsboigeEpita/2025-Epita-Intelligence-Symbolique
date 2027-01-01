@@ -36,6 +36,7 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_prompt,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (  # noqa: E402
+    _COUNTER_LIST_CAP,
     _collect_structured_arg_findings,
     build_act3_evidence,
     build_act3_prompt,
@@ -1410,6 +1411,43 @@ def writer_source_presence_screen(
     return counts
 
 
+def selected_act3_objections_screen(
+    state: Mapping[str, Any], evidence: Any, prompt: str
+) -> Counter[str]:
+    """Check selected snippets against uniquely matched raw records and the prompt."""
+    counts: Counter[str] = Counter()
+    rows = state.get("counter_arguments")
+    shown = sorted(evidence.counter_strategies, key=lambda item: not item.reply_note)[
+        :_COUNTER_LIST_CAP
+    ]
+    prompt = " ".join(prompt.split())
+    for item in shown:
+        counts["selected"] += 1
+        snippet = " ".join(item.snippet.split())
+        if not snippet or not isinstance(rows, list):
+            counts["unknown"] += 1
+            continue
+        matches = [
+            row
+            for row in rows
+            if isinstance(row, Mapping)
+            and str(row.get("target_arg_id") or "") == item.target_arg_id
+            and isinstance(row.get("counter_content"), str)
+            and " ".join(row["counter_content"].split()).startswith(
+                snippet.removesuffix(" […]")
+            )
+        ]
+        if len(matches) != 1:
+            counts["unknown"] += 1
+            continue
+        text = " ".join(matches[0]["counter_content"].split())
+        if text == snippet and text in prompt:
+            counts["whole_in_prompt"] += 1
+        else:
+            counts["not_whole_or_absent"] += 1
+    return counts
+
+
 def standalone_fallacy_span_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Replay standalone diagnoses; compare quoted spans to the recorded document.
 
@@ -1707,11 +1745,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 totals["map_reports_missing"] += 1
         view = SimpleNamespace(**state)
+        act3_evidence = build_act3_evidence(view)
         prompts = {
             "act2": build_act2_prompt(build_act2_evidence(view)),
-            "act3": build_act3_prompt(build_act3_evidence(view)),
+            "act3": build_act3_prompt(act3_evidence),
         }
         totals.update(writer_source_presence_screen(state, prompts))
+        selected = selected_act3_objections_screen(
+            state, act3_evidence, prompts["act3"]
+        )
+        totals.update(
+            {f"selected_act3_{key}": value for key, value in selected.items()}
+        )
         counts = measure(state)
         totals.update(counts)
         totals.update(
@@ -1735,6 +1780,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    print(
+        "writer.selected_act3_objections "
+        f"selected={totals['selected_act3_selected']} "
+        f"whole_in_prompt={totals['selected_act3_whole_in_prompt']} "
+        f"not_whole_or_absent={totals['selected_act3_not_whole_or_absent']} "
+        f"unknown={totals['selected_act3_unknown']}"
+    )
     for act in ("act2", "act3"):
         for kind in ("reason", "objection"):
             prefix = f"{act}_{kind}"

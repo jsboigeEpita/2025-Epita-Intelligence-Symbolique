@@ -736,6 +736,35 @@ def test_writer_source_presence_does_not_infer_truncation_from_absence():
     }
 
 
+def test_selected_act3_objections_compare_unique_source_and_prompt():
+    row = {"target_arg_id": "a", "counter_content": "A complete objection."}
+    evidence = SimpleNamespace(
+        counter_strategies=[
+            SimpleNamespace(
+                target_arg_id="a", snippet="A complete objection.", reply_note=""
+            )
+        ]
+    )
+    check = census.selected_act3_objections_screen
+    assert check({"counter_arguments": [row]}, evidence, "A complete objection.") == {
+        "selected": 1,
+        "whole_in_prompt": 1,
+    }
+    assert check({"counter_arguments": [row]}, evidence, "Absent") == {
+        "selected": 1,
+        "not_whole_or_absent": 1,
+    }
+    evidence.counter_strategies[0].snippet = "A complete […]"
+    assert check({"counter_arguments": [row]}, evidence, "A complete […]") == {
+        "selected": 1,
+        "not_whole_or_absent": 1,
+    }
+    assert check({"counter_arguments": [row, row]}, evidence, "A complete […]") == {
+        "selected": 1,
+        "unknown": 1,
+    }
+
+
 def test_standalone_fallacy_span_replay_checks_document_not_justification(monkeypatch):
     state = {
         "raw_text": "A real statement appears here.",
