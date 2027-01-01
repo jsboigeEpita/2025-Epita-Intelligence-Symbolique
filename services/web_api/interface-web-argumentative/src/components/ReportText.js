@@ -40,7 +40,8 @@ const renderLines = (lines, start = 0, inDetails = false) => {
       parts[parts.length - 1] = parts[parts.length - 1].replace(/<\/pre>$/, '');
       const contents = decode(parts.join('\n')).split('\n');
       if (contents.length > 10) {
-        nodes.push(<div key={key}><p>{contents.length} lignes enregistrées :</p><pre>{contents.slice(0, 5).join('\n')}</pre><details><summary>Voir les {contents.length - 5} lignes restantes</summary><pre>{contents.slice(5).join('\n')}</pre></details></div>);
+        const contests = contents.filter(item => item.includes('se contestent sur la même unité')).length;
+        nodes.push(<div key={key}><p>{contests ? `${contests} concours détaillé${contests === 1 ? '' : 's'}` : `${contents.length} lignes enregistrées`} :</p><pre>{contents.slice(0, 5).join('\n')}</pre><details><summary>Voir les {contents.length - 5} lignes restantes</summary><pre>{contents.slice(5).join('\n')}</pre></details></div>);
       } else {
         nodes.push(<pre key={key}>{contents.join('\n')}</pre>);
       }

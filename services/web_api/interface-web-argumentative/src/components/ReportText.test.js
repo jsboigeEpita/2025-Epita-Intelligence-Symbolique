@@ -29,6 +29,14 @@ test('keeps every line of a long list reachable in a second fold', () => {
   expect(container.textContent).toContain('contest 125');
 });
 
+test('counts contests rather than headers in a long contest list', () => {
+  const lines = ['ARBITRAGE', ...Array.from({ length: 126 }, (_, i) => `• pair ${i + 1} se contestent sur la même unité`)];
+  const { container } = render(<ReportText text={`<pre>${lines.join('\n')}</pre>`} />);
+  expect(screen.getByText('126 concours détaillés :')).toBeInTheDocument();
+  expect(screen.getByText('Voir les 122 lignes restantes')).toBeInTheDocument();
+  expect(container.textContent).toContain('pair 126 se contestent');
+});
+
 test('does not execute literal markup from a report', () => {
   const { container } = render(<ReportText text={'<img src=x onerror=alert(1)>\n&lt;script&gt;bad&lt;/script&gt;'} />);
   expect(container.querySelector('img, script')).toBeNull();
