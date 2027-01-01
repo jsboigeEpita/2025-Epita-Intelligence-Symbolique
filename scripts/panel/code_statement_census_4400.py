@@ -1238,6 +1238,10 @@ def coverage_population_screen(state: Mapping[str, Any]) -> Counter[str]:
         "counter": "identified_arguments",
         "atms": "identified_arguments",
         "jtms": "identified_arguments",
+        "debate": "identified_arguments",
+        "governance": "identified_arguments",
+        "governance_vote": "identified_arguments",
+        "nl_to_logic": "identified_arguments",
     }
     for index, (phase, _) in enumerate(entries):
         if phase not in fields:
@@ -1253,7 +1257,10 @@ def coverage_population_screen(state: Mapping[str, Any]) -> Counter[str]:
             match is None
             or match.group(1) == "?"
             or not isinstance(population, dict)
-            or (phase in {"counter", "atms", "jtms"} and not population)
+            or (
+                phase not in {"synthesis_args", "synthesis_fallacies"}
+                and not population
+            )
         ):
             verdict = "unknown"
         else:
@@ -2240,7 +2247,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['coverage_ids_true']} false={totals['coverage_ids_false']} "
         f"unknown={totals['coverage_ids_unknown']}"
     )
-    for phase in ("synthesis_args", "synthesis_fallacies", "counter", "atms", "jtms"):
+    for phase in (
+        "synthesis_args",
+        "synthesis_fallacies",
+        "counter",
+        "atms",
+        "jtms",
+        "debate",
+        "governance",
+        "governance_vote",
+        "nl_to_logic",
+    ):
         print(
             f"coverage.population.{phase} said={totals[f'{phase}_said']} "
             f"matches={totals[f'{phase}_matches']} "
