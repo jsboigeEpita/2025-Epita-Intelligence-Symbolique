@@ -6,11 +6,11 @@ solver outputs — the "très difficile à lire" artifact) is relegated here, be
 a collapsed ``<details>`` block, for traceability only. It is no longer what the
 reader meets first.
 
-Privacy HARD: the appendix summarises *counts and verdicts* by default. The full
-state JSON is opt-in (``include_full_state_json=True``) and is meant only for
-emission under a gitignored path (the renderer never writes to disk — the caller
-chooses the path). ``raw_text`` and any ``*snippet*`` key are stripped defensively
-regardless, so a careless caller cannot leak the corpus through the appendix.
+Privacy HARD: the appendix includes short recorded passages for contests and
+votes as well as counts and verdicts. Treat rendered reports as corpus-derived
+content and keep them off GitHub-indexed surfaces. Full state JSON is opt-in
+(``include_full_state_json=True``); ``raw_text`` and ``*snippet*`` keys are
+stripped defensively, but that stripping does not remove all derived passages.
 """
 
 from __future__ import annotations
@@ -1042,6 +1042,13 @@ def render_appendix(
             "</details>\n"
         )
 
+    from types import SimpleNamespace
+
+    from .native_dung import arbitration_note
+    from .vote_appendix import vote_appendix_section
+
+    contests = arbitration_note(SimpleNamespace(**state), appendix=True)
+    vote_section = vote_appendix_section(state)
     counts = _provenance_counts(state)
     mobilisation = _mobilisation_notes(state)
     lines = [
@@ -1073,9 +1080,13 @@ def render_appendix(
     lines.extend(
         [
             (
-                "Traçabilité : agrégats et détail expérimental du vote ci-dessous."
-                if state.get("strategic_vote")
-                else "Agrégats de traçabilité uniquement — pas de contenu de corpus."
+                "Traçabilité : agrégats et détails des lectures ou du vote."
+                if contests or vote_section
+                else (
+                    "Traçabilité : agrégats et détail expérimental du vote ci-dessous."
+                    if state.get("strategic_vote")
+                    else "Agrégats de traçabilité uniquement — pas de contenu de corpus."
+                )
             ),
             "",
             "La colonne *Mobilisation* dit si la conclusion a lu la dimension. Une "
@@ -1140,6 +1151,19 @@ def render_appendix(
                 "",
             ]
         )
+
+    # #4309: contests live in the fold, not in the act writers' evidence.
+    if contests:
+        lines.extend(
+            [
+                "### Lectures en concurrence",
+                "",
+                "<pre>" + html.escape(contests) + "</pre>",
+                "",
+            ]
+        )
+
+    lines.extend(vote_section)
 
     # #3054 (#1914 criterion 6): confidence provenance — same folded block,
     # right after the table it completes. Absent when nothing to report.
