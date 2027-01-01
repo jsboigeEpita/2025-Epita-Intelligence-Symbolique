@@ -1216,8 +1216,8 @@ def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
-def synthesis_population_screen(state: Mapping[str, Any]) -> Counter[str]:
-    """Compare printed synthesis denominators with current recorded populations."""
+def coverage_population_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Compare printed denominators with current recorded populations."""
     result: Counter[str] = Counter()
     table = state.get("analysis_coverage")
     if not isinstance(table, dict):
@@ -1235,6 +1235,9 @@ def synthesis_population_screen(state: Mapping[str, Any]) -> Counter[str]:
     fields = {
         "synthesis_args": "identified_arguments",
         "synthesis_fallacies": "identified_fallacies",
+        "counter": "identified_arguments",
+        "atms": "identified_arguments",
+        "jtms": "identified_arguments",
     }
     for index, (phase, _) in enumerate(entries):
         if phase not in fields:
@@ -1246,7 +1249,12 @@ def synthesis_population_screen(state: Mapping[str, Any]) -> Counter[str]:
             else None
         )
         population = state.get(fields[phase])
-        if match is None or match.group(1) == "?" or not isinstance(population, dict):
+        if (
+            match is None
+            or match.group(1) == "?"
+            or not isinstance(population, dict)
+            or (phase in {"counter", "atms", "jtms"} and not population)
+        ):
             verdict = "unknown"
         else:
             verdict = (
@@ -2108,7 +2116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         totals.update(
             {f"coverage_ids_{k}": v for k, v in coverage_count_screen(state).items()}
         )
-        totals.update(synthesis_population_screen(state))
+        totals.update(coverage_population_screen(state))
         totals.update({f"anchor_{k}": v for k, v in anchor_count_screen(state).items()})
         totals.update(
             {f"coverage_span_{k}": v for k, v in coverage_span_screen(state).items()}
@@ -2232,7 +2240,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['coverage_ids_true']} false={totals['coverage_ids_false']} "
         f"unknown={totals['coverage_ids_unknown']}"
     )
-    for phase in ("synthesis_args", "synthesis_fallacies"):
+    for phase in ("synthesis_args", "synthesis_fallacies", "counter", "atms", "jtms"):
         print(
             f"coverage.population.{phase} said={totals[f'{phase}_said']} "
             f"matches={totals[f'{phase}_matches']} "

@@ -230,14 +230,18 @@ def test_synthesis_population_compares_printed_denominator():
             "synthesis_fallacies": {"k": 1, "N": 2, "unit_ids": ["f"]},
         },
     }
-    assert census.synthesis_population_screen(state) == {
+    assert census.coverage_population_screen(state) == {
         "synthesis_args_said": 1,
         "synthesis_args_matches": 1,
         "synthesis_fallacies_said": 1,
         "synthesis_fallacies_different": 1,
     }
     del state["identified_fallacies"]
-    assert census.synthesis_population_screen(state)["synthesis_fallacies_unknown"] == 1
+    assert census.coverage_population_screen(state)["synthesis_fallacies_unknown"] == 1
+    state["analysis_coverage"]["counter"] = {"k": 1, "N": 2, "unit_ids": ["a"]}
+    assert census.coverage_population_screen(state)["counter_matches"] == 1
+    state["identified_arguments"] = {}
+    assert census.coverage_population_screen(state)["counter_unknown"] == 1
 
 
 def test_per_argument_span_resolves_reconstructed_anchor(monkeypatch):
