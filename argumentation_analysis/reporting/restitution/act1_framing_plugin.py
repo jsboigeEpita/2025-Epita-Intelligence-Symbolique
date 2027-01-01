@@ -844,18 +844,15 @@ def _format_strategic_block(
             # "known only from outside the text" — but no citation ran on the
             # stance itself: it stays an unverified reading (#3461).
             label += (
-                " — savoir du modèle, sans citation (le texte n'a pas été "
-                "vérifié pour cette position) ; le texte nomme ce joueur"
+                " — position connue par ailleurs, sans citation du texte ; "
+                "le texte nomme ce joueur"
             )
             # #3556 (c13) — the naming sentence, when it carries the reply's
             # role/interests vocabulary: quoted as the text's own words at
             # the naming place, never as the stance.
             label += _naming_quote(player)
         else:
-            label += (
-                " — savoir du modèle, sans citation (le texte n'a pas été "
-                "vérifié pour cette position)"
-            )
+            label += " — position connue par ailleurs, sans citation du texte"
         players.append(label)
     if players:
         lines.append("  Joueurs :\n    - " + "\n    - ".join(players))
@@ -1236,8 +1233,9 @@ _WEAVING_RULE = (
 
 _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
-    "- Si une métadonnée manque, DIS-LE explicitement (« registre non renseigné »),\n"
-    "  ne l'invente JAMAIS."
+    "- N'invente JAMAIS une date, un lieu, un genre ou un régime qu'aucun bloc ne\n"
+    "  donne. Ce qui n'est pas donné ne s'écrit pas : le lecteur n'a pas à savoir\n"
+    "  quel champ est vide."
 )
 
 
@@ -1386,8 +1384,11 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         spectrum_coda = ""
 
     # --- Le texte (metadata) ---
-    if evidence.metadata:
-        meta_block = "\n".join(f"  - {k} : {v}" for k, v in evidence.metadata.items())
+    # #4322 — a field that holds nothing is not handed over: on c30 two first
+    # paragraphs in three told the reader which of our fields are empty.
+    recorded = {k: v for k, v in evidence.metadata.items() if v != _META_PLACEHOLDER}
+    if recorded:
+        meta_block = "\n".join(f"  - {k} : {v}" for k, v in recorded.items())
     else:
         meta_block = (
             "  (aucune métadonnée renseignée — contexte limité au texte analysé)"
@@ -1583,30 +1584,34 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         # rédacteur répétait « vérifiée », comme instruit, et l'Acte III
         # disait l'inverse). Le bloc dit maintenant sa provenance ligne à
         # ligne : « enregistré » = métadonnée, « inféré » = lecture.
-        "DONNÉES DU STATE — provenance étiquetée bloc à bloc "
-        "(« métadonnée enregistrée » = lue à la source du corpus ; "
-        "« inférée du texte » = lecture de modèle, jamais une donnée "
-        "vérifiée) :\n\n"
+        # #4322 — the labels tell the WRITER how to say a thing; what they
+        # said of our controls (« non vérifié contre le texte ») was copied
+        # to the reader in every first act of c30.
+        "DONNÉES — chaque bloc dit d'où il vient, pour que tu saches comment "
+        "l'écrire : « métadonnée enregistrée » = un fait, dit sans réserve ; "
+        "« inférée du texte » = ce que le texte laisse lire ; « connu par "
+        "ailleurs » = une connaissance générale, qui n'est pas dans le texte. "
+        "Ces étiquettes sont pour toi, le lecteur ne les reçoit pas :\n\n"
         f"[LE TEXTE — métadonnées enregistrées]\n{meta_block}\n\n"
-        f"[SITUATION HISTORIQUE — SAVOIR DU MODÈLE : lectures non vérifiées "
-        f"contre le texte, à ne jamais présenter comme son contenu (#3377, "
+        f"[SITUATION HISTORIQUE — connue par ailleurs : ce n'est JAMAIS le "
+        f"contenu du texte ; écris-la « on sait par ailleurs que … » (#3377, "
         f"#3461)]\n{historical_block}\n\n"
-        f"[LES ENJEUX — inférés du texte (jamais « vérifiés »)"
+        f"[LES ENJEUX — inférés du texte"
         f"{stated}]\n{stakes_block}\n\n"
         f"[SPECTRE ATTENDU — dérivation taxonomie]\n{spectrum_note}{spectrum_coda}\n"
         f"{spectrum_block}\n\n"
         f"[{strategic_heading} ; chaque "
-        f"partie dit SA provenance : « le texte dit » = citation vérifiée "
-        f"contre le document, « savoir du modèle » = lecture sans citation, "
-        f"que le texte n'a pas vérifiée, « sans rapport » = citation "
+        f"partie dit SA provenance : « le texte dit » = les mots du "
+        f"document, « connue par ailleurs » = une position sans citation du "
+        f"texte, « sans rapport » = citation "
         f"retrouvée mais pas pour ce joueur (#3430, #3461, #3556)]\n{gt_block}\n{strategic_block}\n\n"
         f"{corpus_section}"
         "CONSIGNE DE RÉDACTION :\n"
         "- Rédige 4 paragraphes thématiques, en prose lisible,\n"
         "  pas une liste de champs.\n"
         "- OUVRE le premier paragraphe (« Le texte ») en nommant le locuteur,\n"
-        "  l'arène et l'époque réels — d'après les blocs ci-dessus, chacun avec\n"
-        f"  sa provenance étiquetée : {arena_naming_clause(evidence.arena)}"
+        "  l'arène et l'époque réels — d'après les blocs ci-dessus :\n"
+        f"  {arena_naming_clause(evidence.arena)}"
         " Un lecteur doit situer immédiatement QUI\n"
         "  parle, OÙ et dans quel CONTEXTE avant toute analyse. Ne reporte pas\n"
         "  l'identification aux actes suivants.\n"
@@ -1620,7 +1625,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "- Pour la lecture stratégique, respecte la provenance de CHAQUE\n"
         "  partie : une position assortie d'une citation du texte s'écrit\n"
         "  « le texte présente X comme … » et la citation se reprend telle\n"
-        "  quelle ; une position étiquetée « savoir du modèle » s'écrit au\n"
+        "  quelle ; une position « connue par ailleurs » s'écrit au\n"
         "  registre de l'historien (« on sait par ailleurs que … »), jamais\n"
         "  comme le propos du texte — SAUF si l'étiquette dit que le texte\n"
         "  NOMME ce joueur : un acteur que le document nomme s'écrit comme\n"
@@ -1642,7 +1647,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "  document : la question centrale que l'analyse (Acte II) instruit et\n"
         "  que la conclusion (Acte III) devra trancher sur CE discours. Dérive-\n"
         "  la des données ci-dessus (genre, enjeux, parties engagées, spectre\n"
-        "  attendu — chacune avec sa provenance étiquetée) : elle doit être\n"
+        "  attendu) : elle doit être\n"
         "  spécifique à ce document — une question réutilisable sur n'importe\n"
         "  quel discours est un échec.\n"
         "  Écris-la en DERNIÈRE ligne de prose, au format exact :\n"

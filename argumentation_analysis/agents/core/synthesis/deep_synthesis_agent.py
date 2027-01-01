@@ -139,8 +139,9 @@ def _six_section_naming_line(deanonymized: bool) -> str:
     """
     if deanonymized:
         return (
-            "Designate the speaker exactly as the SPEAKER LINE below "
-            "designates them, provenance included — in every paragraph.\n"
+            "Designate the speaker by the name the SPEAKER LINE below gives, "
+            "in every paragraph. When the line says the name is inferred, say "
+            "so once.\n"
         )
     return (
         "Opaque IDs only — recall the opaque-ID discipline above applies "
@@ -261,10 +262,10 @@ class DeepSynthesisAgent(BaseAgent):
     #: the speaker in this mode), the designation comes from the SPEAKER LINE
     #: the data blocks carry, provenance included — the writer never guesses.
     _SPEAKER_LINE_TAIL: ClassVar[str] = (
-        "Do NOT summarize the analysis pipeline. Designate the speaker "
-        "exactly as the SPEAKER LINE in the data blocks designates them, "
-        "provenance included — say the inference when it is inferred; never "
-        "invent a designation."
+        "Do NOT summarize the analysis pipeline. Designate the speaker by "
+        "the name the SPEAKER LINE in the data blocks gives — say the "
+        "inference once when the line says it is inferred; never invent a "
+        "designation."
     )
 
     # FB-18 Mode A (#1039) — grounded transversal synthesis prompt. The LLM
@@ -326,9 +327,10 @@ class DeepSynthesisAgent(BaseAgent):
     #: line, provenance included), never by an opaque token, and the writer
     #: never guesses a name of its own.
     _RULE5_SPEAKER_LINE: ClassVar[str] = (
-        "5. Désigne le locuteur et les parties comme la LIGNE LOCUTEUR du "
-        "dossier les désigne, provenance comprise — quand elle est INFÉRÉE, "
-        "dis l'inférence (« le texte présente le locuteur comme … ») ; "
+        "5. Désigne le locuteur et les parties par le nom que donne la LIGNE "
+        "LOCUTEUR du dossier, sans dire d'où vient ce nom — sauf quand elle le "
+        "dit INFÉRÉ : dis alors l'inférence une fois (« le texte présente le "
+        "locuteur comme … ») ; "
         "désigne un argument, un sophisme ou un contre-argument par ce qu'il "
         "dit ou par un libellé de lecture — jamais par sa clé machine "
         "(arg_1, fallacy_3, ca_2). La clé ne vit que dans la citation "
@@ -2095,8 +2097,8 @@ class DeepSynthesisAgent(BaseAgent):
         lines: List[str] = ["DOSSIER D'ARTEFACTS (cite keys verbatim):"]
         if deanonymized:
             lines.append(
-                "LIGNE LOCUTEUR (désigne le locuteur comme cette ligne le "
-                "fait, provenance comprise) : "
+                "LIGNE LOCUTEUR (désigne le locuteur par le nom que donne cette "
+                "ligne) : "
                 f"{format_speaker_line(build_speaker_record(state))}"
             )
         # #3390 — the fiction arena travels to the writer as a stated frame,
@@ -3333,8 +3335,12 @@ class DeepSynthesisAgent(BaseAgent):
                         )
                     )
                 _speaker_line_block = (
-                    "\n[SPEAKER LINE — designate the speaker exactly as this "
-                    "line does, provenance included]\n"
+                    # #4322 — « provenance included » put « X (provenance :
+                    # métadonnée enregistrée) » in the report. Only an inferred
+                    # name still says where it comes from.
+                    "\n[SPEAKER LINE — designate the speaker by the name this "
+                    "line gives; say that a name is inferred only when the line "
+                    "says so]\n"
                     f"  {format_speaker_line(_record)}\n"
                 )
             prompt = (
