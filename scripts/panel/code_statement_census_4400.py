@@ -38,6 +38,7 @@ from argumentation_analysis.reporting.restitution.lens_convergence import (  # n
     LENS_ASPIC,
     LENS_BIPOLAR,
     LENS_DUNG,
+    LENS_FALLACY,
     ROLE_PORTEUR,
     _sentence_and_anchor,
     apply_convergence_sentences,
@@ -1133,6 +1134,31 @@ def direct_aspic_counter_verdict(state: Mapping[str, Any], unit: str) -> str:
     )
 
 
+def direct_fallacy_author_verdict(
+    state: Mapping[str, Any], unit: str, records: Any
+) -> str:
+    """Check explicit attribution of the cited record, not its fallacy analysis."""
+    fallacies = state.get("identified_fallacies")
+    if not isinstance(fallacies, Mapping) or not isinstance(records, (list, tuple)):
+        return "unknown"
+    outcomes = []
+    for link in records:
+        if not isinstance(link, (list, tuple)) or len(link) != 3:
+            outcomes.append("unknown")
+            continue
+        reference = link[0]
+        if not isinstance(reference, str) or not reference.startswith("fallacy:"):
+            outcomes.append("unknown")
+            continue
+        record = fallacies.get(reference[len("fallacy:") :])
+        if not isinstance(record, Mapping) or record.get("target_argument_id") != unit:
+            outcomes.append("unknown")
+            continue
+        author = record.get("move_author")
+        outcomes.append("true" if author == "speaker" else "unknown")
+    return "true" if "true" in outcomes else "unknown"
+
+
 def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Replay direct Act II insertion; presence is not a truth verdict.
 
@@ -1172,6 +1198,12 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
             if any(signal.lens == LENS_ASPIC for signal in convergence.signals):
                 verdict = direct_aspic_counter_verdict(state, convergence.unit_id)
                 counts[f"aspic_counter_{verdict}"] += 1
+            for signal in convergence.signals:
+                if signal.lens == LENS_FALLACY:
+                    verdict = direct_fallacy_author_verdict(
+                        state, convergence.unit_id, signal.records
+                    )
+                    counts[f"fallacy_author_{verdict}"] += 1
     counts["present_unverified"] = len(sentences)
     counts["already_present"] = sum(sentence in narrative for sentence in sentences)
     counts["newly_inserted"] = len(sentences) - counts["already_present"]
@@ -1221,6 +1253,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['direct_aspic_counter_true']} "
         f"false={totals['direct_aspic_counter_false']} "
         f"unknown={totals['direct_aspic_counter_unknown']}"
+    )
+    print(
+        "direct_convergence.fallacy_explicit_author "
+        f"true={totals['direct_fallacy_author_true']} "
+        f"unknown={totals['direct_fallacy_author_unknown']}"
     )
     print(
         "specialist_roles.corroborant "

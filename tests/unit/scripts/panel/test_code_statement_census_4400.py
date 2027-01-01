@@ -507,3 +507,17 @@ def test_direct_aspic_counter_join_refuses_index_and_ambiguity():
     decision["counter_id"] = "c"
     state["counter_arguments"].append(counter.copy())
     assert check(state, "a") == "unknown"
+
+
+def test_direct_fallacy_requires_explicit_cited_speaker():
+    record = {"target_argument_id": "a", "move_author": "speaker"}
+    state = {"identified_fallacies": {"f": record}}
+    link = (("fallacy:f", "unit:a", "detection"),)
+    check = census.direct_fallacy_author_verdict
+    assert check(state, "a", link) == "true"
+    record.pop("move_author")
+    assert check(state, "a", link) == "unknown"
+    record["move_author"] = "other"
+    assert check(state, "a", link) == "unknown"
+    assert check(state, "b", link) == "unknown"
+    assert check(state, "a", ()) == "unknown"
