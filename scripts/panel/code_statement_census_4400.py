@@ -297,6 +297,74 @@ def delp_coverage_verdict(
     return "true"
 
 
+def delp_strict_exclusion_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check named answers against strict heads, using an independent parser.
+
+    Unsupported program syntax, truncated queries and missing programs are unknown.
+    This checks the exclusion contract, not the underlying dialectic.
+    """
+    sections = re.findall(
+        r"requêtes? (?:ressort garantie|ressortent garanties|est renversée|sont renversées) \((« .*? »(?:, « .*? »)*)\)",
+        statement,
+        flags=re.DOTALL,
+    )
+    markers = re.findall(
+        r"requêtes? (?:ressort garantie|ressortent garanties|est renversée|sont renversées)",
+        statement,
+    )
+    if not sections or len(sections) != len(markers):
+        return "unknown"
+    queries = [q for section in sections for q in re.findall(r"« (.*?) »", section)]
+    reports = state.get("formal_synthesis_reports")
+    first = reports[0] if isinstance(reports, list) and reports else None
+    phases = first.get("phase_results") if isinstance(first, dict) else None
+    delp = phases.get("delp_reasoning") if isinstance(phases, dict) else None
+    program = delp.get("program") if isinstance(delp, dict) else None
+    if not isinstance(program, str) or not program.strip() or not queries:
+        return "unknown"
+
+    def literal(text: str) -> tuple[str, tuple[str, ...]] | None:
+        match = re.fullmatch(
+            r"\s*~?\s*([a-z_][A-Za-z0-9_]*)\s*(?:\(([^()]*)\))?\s*", text
+        )
+        if not match:
+            return None
+        raw_args = match.group(2)
+        args = tuple(part.strip() for part in raw_args.split(",")) if raw_args else ()
+        if any(not re.fullmatch(r"[A-Za-z0-9_]+", part) for part in args):
+            return None
+        return match.group(1), args
+
+    parsed_queries = [literal(query) for query in queries]
+    if any(query is None for query in parsed_queries):
+        return "unknown"
+    heads = []
+    incomplete = False
+    for line in program.splitlines():
+        line = line.strip()
+        if not line or line.startswith(("%", "#")) or "-<" in line:
+            continue
+        head_text = line.split("<-", 1)[0].strip().removesuffix(".").strip()
+        parsed = literal(head_text)
+        if parsed is None:
+            incomplete = True
+        else:
+            heads.append(parsed)
+    for query in parsed_queries:
+        assert query is not None
+        for head in heads:
+            if (
+                head[0] == query[0]
+                and len(head[1]) == len(query[1])
+                and all(
+                    left == right or left[:1].isupper() or right[:1].isupper()
+                    for left, right in zip(head[1], query[1])
+                )
+            ):
+                return "false"
+    return "unknown" if incomplete else "true"
+
+
 def delp_recorded_answers_verdict(state: Mapping[str, Any], statement: str) -> str:
     """Check named YES/NO answers only, not strict exclusion or dialectic."""
     markers = re.findall(
@@ -959,6 +1027,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts["delp_answers_said"] += 1
             verdict = delp_recorded_answers_verdict(state, finding.statement)
             counts[f"delp_answers_{verdict}"] += 1
+            verdict = delp_strict_exclusion_verdict(state, finding.statement)
+            counts[f"delp_strict_exclusion_{verdict}"] += 1
         if capability == "aspic_plus_reasoning":
             aspic_kind = aspic_template(finding.statement)
             counts[f"aspic_template_{aspic_kind}"] += 1
@@ -1262,6 +1332,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"delp.recorded_named_answers said={totals['delp_answers_said']} "
         f"true={totals['delp_answers_true']} false={totals['delp_answers_false']} "
         f"unknown={totals['delp_answers_unknown']}"
+    )
+    print(
+        f"delp.named_strict_exclusion said={totals['delp_answers_said']} "
+        f"true={totals['delp_strict_exclusion_true']} "
+        f"false={totals['delp_strict_exclusion_false']} "
+        f"unknown={totals['delp_strict_exclusion_unknown']}"
     )
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]

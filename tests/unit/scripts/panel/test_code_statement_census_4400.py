@@ -246,6 +246,20 @@ def test_delp_named_answers_check_records_not_dialectic():
     assert check(state, "no named answers") == "unknown"
 
 
+def test_delp_named_strict_exclusion_checks_heads_independently():
+    phase = {"program": "q(b).\np(a) -< q(b)."}
+    state = {"formal_synthesis_reports": [{"phase_results": {"delp_reasoning": phase}}]}
+    statement = "1 requête ressort garantie (« p(a) »)"
+    check = census.delp_strict_exclusion_verdict
+    assert check(state, statement) == "true"
+    phase["program"] += "\n~p(X) <- q(X)."
+    assert check(state, statement) == "false"
+    phase["program"] = "nested(f(a))."
+    assert check(state, statement) == "unknown"
+    assert check(state, "1 requête ressort garantie (« p(…) »)") == "unknown"
+    assert check({}, statement) == "unknown"
+
+
 def test_bipolar_templates_are_classified_without_a_truth_verdict():
     assert census.bipolar_template("a (autorité circulaire)") == "cycle"
     assert (
