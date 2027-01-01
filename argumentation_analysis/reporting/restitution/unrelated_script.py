@@ -2,7 +2,7 @@
 
 import re
 from functools import lru_cache
-from typing import List, Tuple, cast
+from typing import Iterator, List, Tuple, cast
 
 import regex  # type: ignore[import-untyped]
 
@@ -13,10 +13,71 @@ _SCRIPT_PROPERTY, _SCRIPT_NAMES = cast(
 )
 _IGNORED = {_SCRIPT_NAMES[name] for name in ("UNKNOWN", "COMMON", "INHERITED")}
 _SCRIPT_VALUES = sorted(set(_SCRIPT_NAMES.values()) - _IGNORED)
-# Decimal points and common French titles do not end a sentence.
-_SENTENCES = re.compile(
-    r"(?:(?<!\w)(?:M|Mme|Mlle|Dr|Pr)\.(?=\s)|[^.!?…\n]|(?<=\d)\.(?=\d))+[.!?…]*"
-)
+# These titles may precede a capital without ending the sentence.
+_TITLE = re.compile(r"(?<!\w)(?:M|Mme|Mlle|Dr|Pr)\.$")
+
+
+def _sentences(body: str) -> Iterator[Tuple[int, int, str]]:
+    """Yield conservative sentence spans, retaining locally opened delimiters."""
+    start = i = 0
+    opened: List[Tuple[str, int]] = []
+    pairs = {")": "(", "]": "[", "»": "«"}
+    while i < len(body):
+        ch = body[i]
+        if body.startswith("**", i):
+            if opened and opened[-1][0] == "**":
+                opened.pop()
+            else:
+                opened.append(("**", i))
+            i += 2
+            continue
+        if ch in "([«":
+            opened.append((ch, i))
+        elif ch in pairs and opened and opened[-1][0] == pairs[ch]:
+            opened.pop()
+        if ch == "\n":
+            yield start, i + 1, ""
+            start = i + 1
+        elif ch in ".!?…":
+            end = i + 1
+            while end < len(body) and body[end] in ".!?…":
+                end += 1
+            closing = end
+            pending = opened.copy()
+            retained = ""
+            while pending:
+                mark, position = pending[-1]
+                close = {"**": "**", "(": ")", "[": "]", "«": "»"}[mark]
+                mark_start = closing
+                while mark_start < len(body) and body[mark_start] in " \t":
+                    mark_start += 1
+                if not body.startswith(close, mark_start):
+                    break
+                if position < start:
+                    retained += body[closing:mark_start] + close
+                closing = mark_start + len(close)
+                pending.pop()
+            after = closing
+            while after < len(body) and body[after] in " \t":
+                after += 1
+            boundary = closing == len(body) or (
+                closing < len(body) and body[closing].isspace()
+            )
+            if after < len(body) and body[after] != "\n":
+                boundary = boundary and not (
+                    body[after].islower() or body[after].isdigit()
+                )
+            if ch == "." and _TITLE.search(body[start:end]):
+                boundary = False
+            if boundary:
+                yield start, closing, retained
+                start = closing
+                opened = pending
+                i = closing
+                continue
+        i += 1
+    if start < len(body):
+        yield start, len(body), ""
 
 
 @lru_cache(maxsize=8192)
@@ -42,9 +103,9 @@ def unrelated_script_sentences(body: str, document: str) -> List[str]:
     allowed.add(_SCRIPT_NAMES["LATIN"])
     allowed.add(-1)
     return [
-        match.group().strip()
-        for match in _SENTENCES.finditer(body)
-        if any(_script(ch) not in allowed for ch in match.group())
+        body[start:end].strip()
+        for start, end, _ in _sentences(body)
+        if any(_script(ch) not in allowed for ch in body[start:end])
     ]
 
 
@@ -67,13 +128,13 @@ def withdraw_unrelated_script_sentences(body: str, document: str) -> Tuple[str, 
     flagged = set(unrelated_script_sentences(body, document))
     if not flagged:
         return body, 0
+    pieces = []
     count = 0
-
-    def remove(match: re.Match[str]) -> str:
-        nonlocal count
-        if match.group().strip() in flagged:
+    for start, end, retained in _sentences(body):
+        sentence = body[start:end]
+        if sentence.strip() in flagged:
             count += 1
-            return ""
-        return match.group()
-
-    return _SENTENCES.sub(remove, body).strip(), count
+            pieces.append(retained)
+        else:
+            pieces.append(sentence)
+    return "".join(pieces).strip(), count

@@ -53,6 +53,29 @@ def test_withdrawal_keeps_title_in_the_same_sentence(title):
     )
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        "**Le point est 稀 net.** La suite tient.",
+        "Voir [le détail 稀](#annexe-a.1). La suite tient.",
+        "Selon p. 12 du texte, le point est 稀 net. La suite tient.",
+    ],
+)
+def test_withdrawal_keeps_no_markup_or_abbreviation_fragment(body):
+    assert withdraw_unrelated_script_sentences(body, "Document français.") == (
+        "La suite tient.",
+        1,
+    )
+
+
+def test_withdrawal_preserves_closer_opened_in_previous_sentence():
+    body = "« La paix est là. Elle est 稀 fragile. » La suite tient."
+    assert withdraw_unrelated_script_sentences(body, "Document français.") == (
+        "« La paix est là. » La suite tient.",
+        1,
+    )
+
+
 def test_ellipsis_ends_a_sentence():
     body = "Une première idée… Une idée 稀étrange. Une dernière."
     assert withdraw_unrelated_script_sentences(body, "Document français.") == (
