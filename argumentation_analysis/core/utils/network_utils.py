@@ -352,6 +352,14 @@ class LoggingHttpTransport(httpx.AsyncBaseTransport):
     """
     Transport HTTP asynchrone personnalisé pour `httpx` qui logge les détails
     des requêtes et des réponses.
+
+    #4392 — le niveau de chaque ligne suit ce qu'elle porte : la méthode,
+    l'URL et le statut restent à INFO (la part utile à l'exploitation, sans
+    contenu) ; le corps de la requête — le prompt entier, le texte soumis
+    par le visiteur, les instructions des agents — passe à DEBUG. Mesuré le
+    01/01 : 2,4 Mo de prompts pour 130 appels sur une course de 57 minutes,
+    sans drapeau pour l'éviter. Le chemin DEBUG reste là : le corps est la
+    preuve qu'on cherche quand une course se comporte mal.
     """
 
     def __init__(
@@ -372,9 +380,9 @@ class LoggingHttpTransport(httpx.AsyncBaseTransport):
                 pretty_json_content = json.dumps(
                     json_content, indent=2, ensure_ascii=False
                 )
-                self.logger.info(f"  Body (JSON):\n{pretty_json_content}")
+                self.logger.debug(f"  Body (JSON):\n{pretty_json_content}")
             except (json.JSONDecodeError, UnicodeDecodeError):
-                self.logger.info(f"  Body: (Contenu non-JSON ou binaire)")
+                self.logger.debug(f"  Body: (Contenu non-JSON ou binaire)")
 
         response = await self._wrapped_transport.handle_async_request(request)
 
