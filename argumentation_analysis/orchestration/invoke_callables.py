@@ -3003,6 +3003,10 @@ async def _invoke_debate_analysis(
     if not raw_arguments:
         base_scores["debate_degraded"] = True
         base_scores["debate_degraded_reason"] = "no_arguments_upstream"
+        # #4419 — the phase takes the status its callable declares: a debate
+        # that was not held is SKIPPED with its cause, never COMPLETED.
+        base_scores["status"] = "skipped: no_arguments_upstream"
+        base_scores["reason"] = "no_arguments_upstream"
         base_scores["debate_quality"] = None
         base_scores["debate_quality_source"] = "unscored"
         _state = context.get("_state_object")

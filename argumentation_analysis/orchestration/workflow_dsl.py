@@ -716,10 +716,14 @@ class WorkflowExecutor:
                         "degraded_phases": degraded_phases,
                         "structured_arg_degraded": structured_degraded_caps,
                         "phases": {name: r.status.value for name, r in results.items()},
+                        # #4419/#4420 — a phase that declared it did not run
+                        # (SKIPPED) carries its cause here too: the run record
+                        # names why, not only that it did not complete.
                         "phase_errors": {
                             name: r.error
                             for name, r in results.items()
-                            if r.status == PhaseStatus.FAILED and r.error
+                            if r.status in (PhaseStatus.FAILED, PhaseStatus.SKIPPED)
+                            and r.error
                         },
                         "terminal_phases": [
                             name
@@ -1109,6 +1113,31 @@ class WorkflowExecutor:
                     ),
                     output,
                 )
+            # #4419/#4420 — a callable that did not do its work says so in
+            # its output (``{"status": "skipped: <cause>", "reason": ...}``,
+            # the vocabulary the semantic lens, the local model and the
+            # corpus reader already use). The phase takes that status: it is
+            # SKIPPED, with the cause in ``error``. Before, the phase was
+            # recorded COMPLETED over an output that said it had not run —
+            # the visit of row 409 read « completed » on a debate that held
+            # none and on a lens that refused every embedding.
+            declared = self._self_declared_status(output)
+            if declared is not None:
+                declared_status, declared_cause = declared
+                return (
+                    phase_name,
+                    PhaseResult(
+                        phase_name=phase_name,
+                        status=declared_status,
+                        capability=phase.capability,
+                        component_used=provider.name,
+                        output=output,
+                        error=declared_cause,
+                        duration_seconds=duration,
+                        attempts=attempts,
+                    ),
+                    output,
+                )
             return (
                 phase_name,
                 PhaseResult(
@@ -1268,6 +1297,27 @@ class WorkflowExecutor:
         return type(exc).__name__ or "UnknownError"
 
     @staticmethod
+    def _self_declared_status(output: Any) -> Optional[Tuple[PhaseStatus, str]]:
+        """#4419/#4420 — the status a callable declared in its own output.
+
+        ``{"status": "skipped: <cause>", "reason": "<sentence>"}`` is read as
+        :attr:`PhaseStatus.SKIPPED` with the reason (the raw status when no
+        reason is given) as the cause. Anything else — ``"ran"``, ``"degraded"``,
+        no status at all — leaves the phase COMPLETED, as before: the
+        degradation rollup (#2971) already reads ``degraded: True`` there.
+        """
+        if not isinstance(output, dict):
+            return None
+        raw = output.get("status")
+        if not isinstance(raw, str):
+            return None
+        head = raw.strip().lower()
+        if head == "skipped" or head.startswith("skipped:"):
+            cause = output.get("reason")
+            return (PhaseStatus.SKIPPED, str(cause) if cause else raw)
+        return None
+
+    @staticmethod
     def _checkpoint(
         checkpoint_callback: Optional[Callable[..., None]],
         results: Dict[str, PhaseResult],
@@ -1292,7 +1342,17 @@ class WorkflowExecutor:
         """Store a phase result in results dict, context, and state."""
         results[phase_name] = result
 
-        if result.status == PhaseStatus.COMPLETED:
+        # #4419/#4420 — a phase that declared it did not run (SKIPPED with an
+        # output, the executor's reading of `_self_declared_status`) still
+        # hands its output to the context and to its state writer: the
+        # semantic lens that refused every embedding still carries what its
+        # corpus reader found, and the phases after it still read what was
+        # produced. A SKIPPED phase without output (no provider registered —
+        # the executor's own skip) is unchanged: nothing to store.
+        declared_skip = (
+            result.status == PhaseStatus.SKIPPED and output is not None
+        )
+        if result.status == PhaseStatus.COMPLETED or declared_skip:
             ctx[f"phase_{phase_name}_result"] = result
             ctx[f"phase_{phase_name}_output"] = output
 
@@ -1307,7 +1367,11 @@ class WorkflowExecutor:
                     logger.warning(
                         f"State writer for '{result.capability}' failed: {sw_err}"
                     )
-            elif state is not None and state_writers:
+            elif (
+                state is not None
+                and state_writers
+                and result.status == PhaseStatus.COMPLETED
+            ):
                 # #4237 — the phase completed and NO writer is keyed on its
                 # capability: the result stays in the context and never
                 # reaches the state the acts read. Measured on the bridge's
@@ -1326,10 +1390,13 @@ class WorkflowExecutor:
                     {"phase": phase_name, "capability": result.capability}
                 )
 
-            logger.info(
-                f"Phase '{phase_name}' completed "
-                f"using '{result.component_used}' ({result.duration_seconds:.2f}s)"
-            )
+            if result.status == PhaseStatus.COMPLETED:
+                logger.info(
+                    f"Phase '{phase_name}' completed "
+                    f"using '{result.component_used}' ({result.duration_seconds:.2f}s)"
+                )
+            else:
+                logger.info(f"Phase '{phase_name}' skipped — {result.error}")
         elif result.status == PhaseStatus.SKIPPED:
             logger.info(f"Phase '{phase_name}' skipped — {result.error}")
         elif result.status == PhaseStatus.FAILED:
