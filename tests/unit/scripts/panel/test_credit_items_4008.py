@@ -181,7 +181,10 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
     PrintedFinding(
         "bipolar_argumentation",
         "_cycle_phrase",
-        "sans ancrage externe (autorité circulaire)",
+        # #4408 — the phrase states the cycle and nothing more: the absence of
+        # an external anchor is a claim the cycle alone cannot support, so it
+        # left the statement.
+        "se soutiennent mutuellement (autorité circulaire)",
     ),
     # #4060 — belief_maintenance has no printed finding any more: the JTMS
     # counterfactual finding is gone; its old stem stays for old cycles.
@@ -451,6 +454,10 @@ LEGACY_STATEMENT_STEMS = {
 
 # Each witness is the statement as its producer builds it; the atoms are
 # synthetic. On main every one of these read no lens of its own.
+#
+# #4408 — the bipolar witness keeps the OLD wording on purpose: the panel's
+# recorded states carry it and the tracer must still name them. The stem
+# (« autorité circulaire ») did not move when the producer's phrase did.
 WITNESS_STATEMENTS = {
     "bipolar": (
         "« une_these » et « une_suite » se soutiennent mutuellement, "
