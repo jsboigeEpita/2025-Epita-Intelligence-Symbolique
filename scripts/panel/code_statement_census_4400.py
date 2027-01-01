@@ -88,6 +88,22 @@ COVERAGE_PHASES = (
     "synthesis_fallacies",
 )
 
+# Falsification criteria for the whole sentence, not just a stored component.
+# Identifiers are fixed and safe to print; source records never enter the output.
+DIRECT_READING_FALSIFIERS = {
+    "bipolar_support": "no_other_argument_supported_by_passage",
+    "bipolar_cycle": "no_support_cycle_through_passage",
+    "jtms": "no_belief_for_passage_was_withdrawn",
+    "aspic": "no_objection_attacks_inference_from_passage",
+    "delp_warranted": "no_rule_or_recorded_objection_overturns_conclusion",
+    "delp_defeated": "no_rule_or_recorded_objections_do_not_overturn_conclusion",
+    "delp_undecided": "no_rule_or_recorded_objections_do_not_leave_conclusion_undecided",
+    "delp_mixed": "no_rules_in_both_camps_or_no_opposite_outcomes",
+    "delp_contested": "no_supporting_rules_or_conclusions_neither_defeated_nor_undecided",
+    "fallacy": "no_speaker_fallacy_on_passage_or_printed_kind_incorrect",
+    "other": "not_classified_no_falsifier_established",
+}
+
 STRUCTURED_CAPABILITIES = (
     "aspic_plus_reasoning",
     "bipolar_argumentation",
@@ -2536,23 +2552,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"withheld={totals['standalone_withheld']} "
         f"missing_records={totals['standalone_missing_records']}"
     )
-    for template in (
-        "bipolar_support",
-        "bipolar_cycle",
-        "jtms",
-        "aspic",
-        "delp_warranted",
-        "delp_defeated",
-        "delp_undecided",
-        "delp_mixed",
-        "delp_contested",
-        "fallacy",
-        "other",
-    ):
+    for template, falsifier in DIRECT_READING_FALSIFIERS.items():
         unknown = totals[f"direct_reading_{template}_unknown"]
         print(
-            f"unverified.direct_reading.{template} said={unknown} "
-            f"true=0 false=0 unknown={unknown}"
+            f"unverified.direct_reading.{template} "
+            "source=lens_convergence.py::_reading "
+            f"false_if={falsifier} said={unknown} true=0 false=0 unknown={unknown}"
         )
     print(
         "direct_convergence.anchor_document_presence "

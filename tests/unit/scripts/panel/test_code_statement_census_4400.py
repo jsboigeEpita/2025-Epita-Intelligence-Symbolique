@@ -842,6 +842,23 @@ def test_empty_arbitration_graph_only_checks_recorded_attacks():
     assert check({}) == "unknown"
 
 
+def test_direct_reading_inventory_has_one_falsifier_per_variant():
+    assert set(census.DIRECT_READING_FALSIFIERS) == {
+        "bipolar_support",
+        "bipolar_cycle",
+        "jtms",
+        "aspic",
+        "fallacy",
+        "other",
+        "delp_warranted",
+        "delp_defeated",
+        "delp_undecided",
+        "delp_mixed",
+        "delp_contested",
+    }
+    assert all(census.DIRECT_READING_FALSIFIERS.values())
+
+
 def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
     signals = [SimpleNamespace(lens="bipolar", roles=(census.ROLE_PORTEUR,))]
     candidates = [SimpleNamespace(unit_id="a", signals=signals)]
