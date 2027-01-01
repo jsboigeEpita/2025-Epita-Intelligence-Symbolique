@@ -1,7 +1,7 @@
 """Tests for formal_extended workflow + spectacular MVP extensions (#480).
 
 Validates:
-- build_formal_extended_workflow: 15-phase chain with correct dependency DAG
+- build_formal_extended_workflow: 17-phase chain with correct dependency DAG
 - spectacular workflow: 3 new conditional phases (ranking, bipolar, probabilistic)
 - Workflow catalog: both registered and retrievable
 - Phase ordering: all phases resolve to valid execution order
@@ -32,12 +32,15 @@ class TestFormalExtendedWorkflow:
         assert wf is not None
         assert wf.name == "formal_extended"
 
-    def test_has_16_phases(self):
+    def test_has_17_phases(self):
         from argumentation_analysis.orchestration.workflows import (
             build_formal_extended_workflow,
         )
         wf = build_formal_extended_workflow()
-        assert len(wf.phases) == 16
+        # Canary: #4301 adds the modal_solver phase (the external modal
+        # solver is asked for here, behind this workflow's modal phase).
+        # 16 → 17.
+        assert len(wf.phases) == 17
 
     def test_phase_names(self):
         from argumentation_analysis.orchestration.workflows import (
@@ -46,7 +49,7 @@ class TestFormalExtendedWorkflow:
         wf = build_formal_extended_workflow()
         names = [p.name for p in wf.phases]
         expected = [
-            "extract", "nl_to_logic", "pl", "fol", "modal",
+            "extract", "nl_to_logic", "pl", "fol", "modal", "modal_solver",
             "dung_extensions", "aspic", "aba", "adf", "asp_reasoning",
             "bipolar",
             "ranking", "probabilistic", "dialogue", "belief_revision",

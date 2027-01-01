@@ -43,7 +43,8 @@ class TestBeliefRevisionSpectacularPhase:
         # first; off by default). 47 → 48. #4040 removes neural_detect.
         # 48 → 47. #4183 removes aba_reasoning. 47 → 46.
         # #4277 removes weighted_reasoning. 46 → 45.
-        assert len(wf.phases) == 45
+        # #4301 removes modal and modal_solver. 45 → 43.
+        assert len(wf.phases) == 43
 
     def test_belief_revision_state_writer_exists(self):
         from argumentation_analysis.orchestration.state_writers import (

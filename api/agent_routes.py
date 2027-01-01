@@ -484,10 +484,11 @@ async def run_full_analysis(request: TextRequest):
         )
 
     # #4419 — a phase that declared it had nothing to do is NAMED above, with
-    # its cause, but does not make the answer « degraded »: on an ordinary
-    # server (no local model, no embedding route) two phases of this
-    # workflow declare a skip on every text, and an answer that is always
-    # degraded says nothing. A phase that FAILED still does.
+    # its cause, but does not make the answer « degraded ». Measured on this
+    # route (review of #4433): of the fifteen phases the workflow built here
+    # holds, only the debate can declare a skip — no_arguments_upstream, a
+    # text with no argument — so a declared skip is a fact about the text,
+    # not a fault of the server. A phase that FAILED still makes it degraded.
     degraded = any(r.status == PhaseStatus.FAILED for r in phase_results.values())
 
     duration = round(time.time() - start, 1)
