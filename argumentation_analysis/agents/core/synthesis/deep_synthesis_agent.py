@@ -1340,8 +1340,8 @@ class DeepSynthesisAgent(BaseAgent):
                         "le locuteur ne le commet pas.\n"
                     )
                 if f.textual_span:
-                    printable_span = " ".join(f.textual_span.split())
-                    sections.append(f'> **Textual span**: "{printable_span}"\n')
+                    textual_span = " ".join(f.textual_span.split())
+                    sections.append(f'> **Textual span**: "{textual_span}"\n')
                 else:
                     sections.append(
                         "> **Textual span**: _No verified document passage._\n"
