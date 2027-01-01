@@ -2837,16 +2837,15 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             f"dans les dérapages localisés. Les voici, nommés — type, "
             f"passage du texte quand il a pu être localisé, raison du "
             f"détecteur :\n{named_block}\n{examined_note}"
-            f"Si tu les évoques, dis-le "
-            f"honnêtement — sans argument cible identifié — et "
-            f"ne leur invente NI cible NI mouvement d'accueil.\n\n"
+            "Aucun argument cible ni mouvement d'accueil n'a été identifié "
+            "pour ces détections.\n\n"
         )
         if document_only:
             unattributed_block = (
                 "PROCÉDÉS RELEVÉS SUR UN PASSAGE QU'AUCUN MOUVEMENT CI-DESSUS "
                 f"NE PORTE :\n{named_block}\n{examined_note}"
-                "Si tu les évoques, cite leur passage ; ne leur invente ni cible "
-                "ni mouvement.\n\n"
+                "Aucun argument cible ni mouvement d'accueil n'a été identifié "
+                "pour ces procédés.\n\n"
             )
 
     # --- #3180: the moves the text REPORTS, not the ones the speaker commits ---
@@ -3262,8 +3261,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 f"sans examen de détection de sophismes dans cette analyse "
                 f"({seen} sur {accord(evidence.args_total, 'passage extrait', 'passages extraits')}) : "
                 "leur absence de sophisme est une absence d'examen, jamais une "
-                "tenue démontrée. Nomme ce fait, ne le présente pas comme un "
-                "résultat d'analyse.\n\n"
+                "tenue démontrée.\n\n"
             )
         else:
             coverage_note = (
