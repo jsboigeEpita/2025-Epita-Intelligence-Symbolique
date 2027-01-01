@@ -137,10 +137,12 @@ def test_extension_decodability_is_not_graph_decodability():
     state = {"dung_frameworks": {"one": frame}}
     assert dung_extension_verdict(state, "Dung grounded") == "false"
     counts = measure(state)
-    assert counts["dung_extension_said"] == 1
-    assert counts["dung_extension_false"] == 1
+    assert counts["dung_extension_said"] == 0
     frame["extensions"] = {}
     assert dung_extension_verdict(state, "Dung grounded") == "true"
+    counts = measure(state)
+    assert counts["dung_extension_said"] == 1
+    assert counts["dung_extension_true"] == 1
     state["dung_frameworks"]["two"] = frame.copy()
     assert dung_extension_verdict(state, "Dung grounded") == "unknown"
 
