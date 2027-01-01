@@ -128,15 +128,25 @@ the panel verdict, reader measure and human reading instead (#4203).
 
 ## Judging-grid coverage still to establish
 
-The grid's M1 (missing content), M2 (document-contradicted claims) and D
-(degraded or partial coverage) are not interchangeable. The table contains
-examples of each, but does not yet partition all c29 judge findings by class.
-S1–S3 concern a substantiated surplus, not defects by themselves: a formal
-result must discriminate on a reconstructed theory (S1), a graph claim must
-hold on the graph (S2), and a convergence must be supported by independent
-methods (S3). S4 and S5 describe declared coverage and discriminating quality.
-Read the evidence for each rather than treating an instrument's presence as a
-surplus. The grid itself is [GRILLE_JUGE_2841.md](../guides/GRILLE_JUGE_2841.md).
+The grid's classes are not interchangeable. The links below locate examples and
+open measurements; they are **not** a partition of all judge findings, and one
+finding may require more than one check.
+
+| Grid class | Where this inventory records a relevant measurement | What remains to decide |
+| --- | --- | --- |
+| M1: missing content | #3511, #4081 and #4284 | The second c30 judge and the next-draw placement count; missing records are not automatically severe omissions. |
+| M2: document-contradicted claim | #4391, #3748, #3556, #4037 and #3572 | Item-level severity and the effect of the named repairs; votes are not distinct defects. |
+| D: degraded or partial coverage | #4138, #3560 and #4081 | Independent passage reading and reader-facing coverage, not only what reached a prompt. |
+| S1: discriminating formal result | #4301 and the lens contribution section | Whether the question and reconstructed theory support a discriminating result; the FOL trial did not establish this for all retained findings. |
+| S2: structural graph result | #3544 and #4389 | Whether the reported relationship holds on the document and graph, not merely whether a graph exists. |
+| S3: three independent named methods | Lens contribution and #4322 | Independent support for a claimed convergence is not established by naming several instruments; a separate per-claim reading is still needed. |
+| S4: explicit coverage limitation | #4138 and #3511 | Whether the reader is told the relevant limits; a limitation is not itself a severe defect. |
+| S5: discriminating quality | Lens contribution and the reader-measure limits | Evidence that quality distinguishes the case, rather than a score alone; coverage is not yet established here. |
+
+S1–S3 concern a substantiated surplus, not defects by themselves. S4 and S5
+likewise do not automatically constitute defects. Read each item against the
+[full judging grid](../guides/GRILLE_JUGE_2841.md); this inventory cannot yet
+classify every c29 or c30 item.
 
 ## Remaining work before use
 
