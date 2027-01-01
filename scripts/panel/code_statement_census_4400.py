@@ -2003,7 +2003,15 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
                         if ROLE_PORTEUR in signal.roles
                         else "bipolar_cycle"
                     )
-                elif signal.lens in ("jtms", "aspic", "delp", "fallacy"):
+                elif signal.lens == "delp":
+                    # Unknown kinds use the producer's contested fallback.
+                    kind = signal.kind
+                    template = (
+                        f"delp_{kind}"
+                        if kind in ("warranted", "defeated", "undecided", "mixed")
+                        else "delp_contested"
+                    )
+                elif signal.lens in ("jtms", "aspic", "fallacy"):
                     template = signal.lens
                 else:
                     template = "other"
@@ -2436,7 +2444,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "bipolar_cycle",
         "jtms",
         "aspic",
-        "delp",
+        "delp_warranted",
+        "delp_defeated",
+        "delp_undecided",
+        "delp_mixed",
+        "delp_contested",
         "fallacy",
         "other",
     ):
