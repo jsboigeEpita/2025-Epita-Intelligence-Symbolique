@@ -182,6 +182,7 @@ from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mod
 from .writer_record import (  # #4322 — what the writer receives of the record
     SCOPE_IS_SAID_ELSEWHERE,
     act2_document_record,
+    act2_without_vote,
     writers_document_only_enabled,
 )
 from argumentation_analysis.agents.core.governance.coalition_play import (
@@ -1887,19 +1888,9 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         else []
     )
 
-    # #3337 — the ranking says the vote winner's rank when it is not the
-    # measured top-1 (#3329: the fact on the line the writer copies). The
-    # winner is passed ONLY when it names a unit (the same gate the cited
-    # text uses) — a strategy "winner" is never ranked.
-    vote_winner_for_ranking = (
-        governance_verdict.winner
-        if governance_verdict is not None and governance_verdict.winner in args
-        # #4322 — the vote is not handed to the writer under this setting.
-        and not writers_document_only_enabled()
-        else None
-    )
+    # #4322: quality can be ranked without injecting the deliberation vote.
     quality_ranking = quality_ranking_line(
-        quality, len(grouped_passages), vote_winner_for_ranking, grouped_passages
+        quality, len(grouped_passages), None, grouped_passages
     )
 
     return Act2Evidence(
@@ -2537,6 +2528,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     byte-identical to the one before the setting.
     """
     document_only = writers_document_only_enabled()
+    evidence = act2_without_vote(evidence)
     if document_only:
         evidence = act2_document_record(evidence)
     # --- Mode vertueux (spec §5) — le récit mène avec pourquoi ça tient ---

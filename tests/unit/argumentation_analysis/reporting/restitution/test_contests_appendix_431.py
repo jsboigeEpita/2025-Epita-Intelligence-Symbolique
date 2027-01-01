@@ -50,3 +50,68 @@ def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch)
     assert "First meaning (one)" in lines[1] and "Third meaning (three)" in lines[1]
     assert "les deux lectures sont maintenues" in lines[1]
     assert "&lt;script&gt;" in rendered and "<script>" not in rendered
+    assert "pas de contenu de corpus" not in rendered
+
+
+def test_vote_annex_uses_recorded_population_and_divergent_methods():
+    state = {
+        "identified_arguments": {
+            "a": {"text": "First option"},
+            "b": {"text": "Other option"},
+        },
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+                "vote_population": {"k": 2, "N": 8},
+                "n_methods_decided": 3,
+                "methods_by_option": {"a": ["majority"], "b": ["borda"]},
+            }
+        ],
+    }
+    rendered = render_appendix(state)
+    assert "First option" in rendered
+    assert "2 passages sur 8" in rendered
+    assert "3 méthodes ont décidé" in rendered
+    assert "Other option (borda)" not in rendered  # passage is quoted
+    assert "« Other option » (borda)" in rendered
+    assert "pas de contenu de corpus" not in rendered
+
+
+def test_superseded_vote_is_not_presented_as_current():
+    state = {
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+            },
+            {
+                "method": "mediation",
+                "winner": "compromise",
+                "winner_provenance": "conflict_resolution",
+            },
+        ]
+    }
+    assert "Vote de la délibération" not in render_appendix(state)
+
+
+def test_vote_population_absence_and_outside_options_are_explicit():
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    decision = {
+        "method": "aggregate",
+        "winner": "a",
+        "winner_provenance": "vote_aggregate",
+        "vote_population": {"k": 2, "outside_population": ["x"]},
+    }
+    state = {"governance_decisions": [decision]}
+    rendered = " ".join(vote_appendix_section(state))
+    assert "2 passages (population totale non enregistrée)" in rendered
+    assert "1 option(s) hors population enregistrée" in rendered
+    assert "passage non retrouvé" in rendered
+    decision["vote_population"] = {"k": 9, "N": 2}
+    assert "population absente ou incohérente" in " ".join(vote_appendix_section(state))

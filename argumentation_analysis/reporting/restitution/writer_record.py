@@ -89,6 +89,20 @@ def _argument_for_the_writer(argument: "ArgEvidence") -> "ArgEvidence":
     )
 
 
+def act2_without_vote(evidence: "Act2Evidence") -> "Act2Evidence":
+    """Keep the deliberation vote in the appendix rather than the writer record."""
+    verdict = evidence.governance_verdict
+    vote = verdict is not None and verdict.winner_provenance == "vote_aggregate"
+    return replace(
+        evidence,
+        governance_verdict=None if vote else verdict,
+        governance_winner_text="" if vote else evidence.governance_winner_text,
+        governance_divergent_texts=[] if vote else evidence.governance_divergent_texts,
+        dung_arbitration="",
+        rival_readings="",
+    )
+
+
 def act2_document_record(evidence: "Act2Evidence") -> "Act2Evidence":
     """The Act II evidence reduced to what says something about the document.
 
@@ -150,6 +164,24 @@ def _ranked_without_the_vote(ranked: List[SalienceItem]) -> List[SalienceItem]:
             )
         kept.append(item)
     return kept
+
+
+def act3_without_vote(evidence: "Act3Evidence") -> "Act3Evidence":
+    """Remove vote material from the writer's copy, including ranked preferences."""
+    salience = evidence.salience
+    verdict = evidence.governance_verdict
+    vote = verdict is not None and verdict.winner_provenance == "vote_aggregate"
+    return replace(
+        evidence,
+        governance_verdict=None if vote else verdict,
+        governance_winner_text="" if vote else evidence.governance_winner_text,
+        governance_divergent_texts=[] if vote else evidence.governance_divergent_texts,
+        salience=(
+            None
+            if salience is None
+            else replace(salience, ranked=_ranked_without_the_vote(salience.ranked))
+        ),
+    )
 
 
 def act3_document_record(evidence: "Act3Evidence") -> "Act3Evidence":

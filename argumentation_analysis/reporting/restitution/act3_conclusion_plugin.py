@@ -217,6 +217,7 @@ from .virtuous_identification import (
 from .writer_record import (  # #4322 — what the writer receives of the record
     SCOPE_IS_SAID_ELSEWHERE,
     act3_document_record,
+    act3_without_vote,
     writers_document_only_enabled,
 )
 from argumentation_analysis.agents.core.governance.coalition_play import (
@@ -3841,7 +3842,8 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         structured_findings=structured,
         global_findings=global_findings,
         counters_total=counters_total,
-        governance_verdict=governance_verdict,
+        # #4322: the vote no longer displaces other items in the ranking.
+        governance_verdict=None,
     )
 
     debate_exchanges = _collect_debate(state)
@@ -4234,6 +4236,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     letter table, one legend, no id the writer ever sees.
     """
     document_only = writers_document_only_enabled()
+    evidence = act3_without_vote(evidence)
     if document_only:
         # #4322 — the writer receives what says something about the document.
         evidence = act3_document_record(evidence)
