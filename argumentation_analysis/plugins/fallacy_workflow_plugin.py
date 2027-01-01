@@ -147,6 +147,16 @@ ONE_SHOT_QUOTE_ASK = (
 )
 ONE_SHOT_QUOTE_JSON_KEY = ', "quote": "..."'
 
+#: #4284 — the reason of a descent is printed in the report, where nobody sees
+#: the taxonomy. It is asked for that reader: the two prompts of a descent
+#: (the leaf and the navigation) share this one ask.
+JUSTIFICATION_ASK_FR = (
+    "Rédige justification en français, en deux phrases au plus, pour un "
+    "lecteur qui n'a que le texte sous les yeux : ce que fait le passage, et "
+    "en quoi c'est la faute nommée, sans un mot des nœuds que tu écartes ni "
+    "du niveau où tu t'arrêtes ; conserve les noms de la taxonomie.\n"
+)
+
 
 def proposition_test_fragments() -> Tuple[str, str]:
     """The two fragments the abstention flag inserts, in prompt order (#3784).
@@ -2395,8 +2405,7 @@ class FallacyWorkflowPlugin:
                     f"Description: {leaf_desc}\n"
                     f"{'Example: ' + leaf_example[:200] if leaf_example else ''}\n"
                     f"{reasoning_context}\n"
-                    "Rédige justification en français, en deux phrases au plus ; "
-                    "conserve les noms de la taxonomie.\n"
+                    f"{JUSTIFICATION_ASK_FR}"
                     "Does this leaf node correctly identify a fallacy in the text?\n"
                     "IMPORTANT: Only confirm if the reasoning in the text is genuinely fallacious.\n"
                     "Legitimate uses of authority, emotion, or tradition are NOT fallacies.\n\n"
@@ -2707,8 +2716,7 @@ class FallacyWorkflowPlugin:
                 f"{reasoning_context}"
                 f"{options_text}\n"
                 f"{guarded_instruction}{frame_instruction}"
-                "Rédige justification en français, en deux phrases au plus ; "
-                "conserve les noms de la taxonomie.\n"
+                f"{JUSTIFICATION_ASK_FR}"
                 "Choose ONE action:\n"
                 "- Call confirm_fallacy(node_pk='<any_listed_pk>') to explore a node — "
                 "you may jump several levels deep by picking a grandchild/great-grandchild PK directly\n"
