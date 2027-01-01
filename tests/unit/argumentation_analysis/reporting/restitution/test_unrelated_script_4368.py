@@ -161,6 +161,37 @@ async def test_grounded_synthesis_retry_and_withdrawal(monkeypatch, rewrite):
     )
 
 
+@pytest.mark.asyncio
+async def test_grounded_synthesis_withdraws_when_retry_fails(monkeypatch):
+    from semantic_kernel import Kernel
+    from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+    from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (
+        DeepSynthesisAgent,
+    )
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+
+    kernel = Kernel()
+    kernel.add_service(
+        OpenAIChatCompletion(service_id="default", ai_model_id="m", api_key="dummy")
+    )
+    agent = DeepSynthesisAgent(kernel, service_id="default")
+    state = UnifiedAnalysisState("Un document français sur une lecture prudente.")
+    state.add_argument("Une lecture prudente.")
+    calls = []
+
+    async def writer(self, *args, **kwargs):
+        calls.append(kwargs["prompt"])
+        if len(calls) == 1:
+            return "Une lecture 稀prudente. Une autre phrase."
+        raise RuntimeError("synthetic failure")
+
+    monkeypatch.setattr(Kernel, "invoke_prompt", writer)
+    result = await agent.grounded_transversal_synthesis(state, None)
+    assert len(calls) == 2
+    assert result == "Une autre phrase."
+    assert state.workflow_results["synthesis_unrelated_script_withdrawal"] == 1
+
+
 def test_withdrawal_notes_are_archived_by_both_readers():
     from argumentation_analysis.reporting.restitution import appendix, pipeline_adapter
 
