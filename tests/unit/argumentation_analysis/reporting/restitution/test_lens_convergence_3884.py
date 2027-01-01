@@ -529,7 +529,7 @@ def test_the_prompt_no_longer_asks_the_writer_to_name_the_convergence(
     prompt = build_act2_prompt(evidence)
     assert "CONVERGENCE NOMMÉE" not in prompt
     assert "Une seule exception" not in prompt
-    assert "« la méthode de vote employée »). L'opacité des sources" in prompt
+    assert "« l'objection opposée à ce passage »). L'opacité des sources" in prompt
     # the passages are resolved all the same — the code, not the prompt,
     # is what carries them
     assert [item.unit_id for item in evidence.lens_convergences] == ["arg_1"]

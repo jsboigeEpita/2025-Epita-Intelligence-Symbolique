@@ -837,10 +837,9 @@ def coverage_item_line(
 
 
 #: The attribution every line of :func:`coverage_procede_lines` opens on.
-COVERAGE_PROCEDE_LEAD = (
-    "Procédé relevé par la revue de couverture (lecture du document "
-    "entier après les phases profondes), pas par les phases profondes : "
-)
+#: It says which reading found the flaw, not the history of our phases: the
+#: writer repeated that history in 7 reports of 9 (#4322).
+COVERAGE_PROCEDE_LEAD = "Procédé relevé par la revue de couverture : "
 
 
 def coverage_procede_lines(item: Dict[str, Any]) -> List[str]:
@@ -856,8 +855,7 @@ def coverage_procede_lines(item: Dict[str, Any]) -> List[str]:
     as a deep detection (``fallacy_taxonomy_label``), carrying the same
     standing rule (``detector_confidence_note`` — unmeasured prints as
     unmeasured, never a default), its own explanation, and the attribution
-    INSIDE the line: the review read the whole document after the deep phases,
-    no deep phase found this.
+    INSIDE the line: the review found this, no deep phase did.
 
     One line per fallacy, ``[]`` when the walk retained nothing — the caller
     adds nothing then. No entry in ``identified_fallacies`` (the attribution
@@ -993,8 +991,7 @@ def coverage_review_note(
 
     lines: List[str] = [
         "[ARGUMENTS QU'AUCUNE LENTILLE DE LEUR QUESTION N'AVAIT EXAMINÉS — "
-        "revue de couverture, lecture du document entier, après les phases "
-        "profondes]"
+        "revue de couverture]"
     ]
     for item in items:
         line = coverage_item_line(item)

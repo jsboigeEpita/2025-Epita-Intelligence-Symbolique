@@ -3064,12 +3064,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 f"  - DÉBAT (échange {i}) : position « {ex.point} » / "
                 f"réplique « {ex.rebuttal} »{scheme_anchor}."
             )
-    deliberation_block = (
-        "\n".join(deliberation_lines)
-        if deliberation_lines
-        else "  (aucune délibération governance/débat non-triviale dans le state — "
-        "ne la fabrique pas, note l'absence honnêtement si tu l'évoques)"
-    )
+    deliberation_block = "\n".join(deliberation_lines)
 
     quality_note = (
         "L'axe qualité est disponible : tisse les vertus comme CARACTÈRE."
@@ -3359,12 +3354,28 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "extraits » pour la population du graphe — ce syntagme désigne "
         "l'inventaire complet de l'Acte I.\n"
     )
-    deliberation_section = (
-        "DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
-        "le verdict de gouvernance ou un échange de débat peut appuyer un "
-        "paragraphe, jamais une sous-section isolée) :\n"
-        f"{deliberation_block}\n\n"
-    )
+    # #4322 — the vote is told in the appendix. This writer is asked to tell a
+    # decision only when one is handed to it; the debate has its own heading.
+    if gv is not None:
+        deliberation_section = (
+            "DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
+            "le verdict de gouvernance ou un échange de débat peut appuyer un "
+            "paragraphe, jamais une sous-section isolée) :\n"
+            f"{deliberation_block}\n\n"
+        )
+        role_examples = (
+            "(« l'argument arrivé en tête », « la méthode de vote employée »). "
+        )
+    else:
+        deliberation_section = (
+            "OBJECTIONS ET RÉPLIQUES (échanges de débat, à tisser dans le récit — "
+            "un échange peut appuyer un paragraphe, jamais une sous-section "
+            "isolée) :\n"
+            f"{deliberation_block}\n\n"
+            if deliberation_lines
+            else ""
+        )
+        role_examples = "(« l'objection opposée à ce passage »). "
     roles_section = (
         "RÔLES DES RÉSULTATS DE SPÉCIALISTES (hiérarchie de preuve dérivée de "
         "l'état — ce que chaque résultat peut changer dans le jugement) :\n"
@@ -3403,19 +3414,10 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "- Si un mouvement n'a ni sophisme ni verdict formel (les soutiens), "
         "dis ce qui le tient (le caractère, la cohérence).\n"
     )
-    role_examples = "(« l'argument arrivé en tête », « la méthode de vote employée »). "
     absence_rule = ABSENCE_SCOPE_RULE
     if document_only:
         if not writer_findings:
             formal_section = formal_consigne = ""
-        deliberation_section = (
-            "OBJECTIONS ET RÉPLIQUES (échanges de débat, à tisser dans le récit — "
-            "un échange peut appuyer un paragraphe, jamais une sous-section "
-            "isolée) :\n"
-            f"{deliberation_block}\n\n"
-            if deliberation_lines
-            else ""
-        )
         roles_consigne = (
             "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
             "spécialiste : un résultat décisif doit changer ce que le récit "
@@ -3446,7 +3448,6 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             "- Si un mouvement n'a pas de sophisme (les soutiens), dis ce qui le "
             "tient.\n"
         )
-        role_examples = "(« l'objection opposée à ce passage »). "
         absence_rule = ABSENCE_IN_THE_TEXT_RULE
 
     prompt = (

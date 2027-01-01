@@ -229,12 +229,6 @@ _PROMPTS = {
 }
 
 
-def _deliberation(prompt: str) -> str:
-    start = prompt.find("DÉLIBÉRATION COLLECTIVE")
-    assert start != -1, "the prompt carries no deliberation block"
-    return prompt[start:]
-
-
 # ---------------------------------------------------------------------------
 # The play itself — the machinery runs, on the derivation's own electors
 # ---------------------------------------------------------------------------
@@ -629,9 +623,9 @@ class TestTheBlockReachesTheActs:
             "arg_2": "Position synthétique deux.",
             "arg_3": "Position synthétique trois.",
         }
-        block = _deliberation(_PROMPTS[act](state))
-        assert "Jeu de coalitions" not in block
-        assert "Manipulabilité" not in block
+        prompt = _PROMPTS[act](state)
+        assert "Jeu de coalitions" not in prompt
+        assert "Manipulabilité" not in prompt
         appendix = render_appendix(state_to_appendix_mapping(state))
         assert "Jeu de coalitions" not in appendix
         assert "Manipulabilité" in appendix
@@ -656,9 +650,9 @@ class TestTheBlockReachesTheActs:
         state = _written_state(
             {"vote_result": {"winner": "arg_7", "method": "formal-aggregation"}}
         )
-        block = _deliberation(_PROMPTS[act](state))
-        assert "Jeu de coalitions" not in block
-        assert "Manipulabilité" not in block
+        prompt = _PROMPTS[act](state)
+        assert "Jeu de coalitions" not in prompt
+        assert "Manipulabilité" not in prompt
 
 
 # ---------------------------------------------------------------------------

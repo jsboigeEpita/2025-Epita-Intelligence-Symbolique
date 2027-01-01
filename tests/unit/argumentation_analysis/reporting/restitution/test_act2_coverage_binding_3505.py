@@ -199,10 +199,7 @@ def test_the_only_detection_of_a_state_comes_from_the_coverage_walk():
 
     # Every item is bound: the standalone block disappears (the consigne may
     # name the block — only the block itself carries the header's tail).
-    assert (
-        "revue de couverture, lecture du document entier, après les phases "
-        "profondes]" not in prompt
-    )
+    assert "N'AVAIT EXAMINÉS — revue de couverture]" not in prompt
     # The movement names the finding — the quote, on the argument's own block.
     block_arg2 = movement_block_of(prompt, UNITS["arg_2"])
     assert PASSAGE in block_arg2

@@ -203,7 +203,8 @@ class TestTheVoteOriginIsNotAModelAssessment:
                 "method_provenance": "llm_recommendation",
             }
         )
-        text = _deliberation(_PROMPTS[act](st))
+        # The whole prompt: with its vote gone the block has no heading (#4322).
+        text = _PROMPTS[act](st)
         assert _VOTE not in text.lower()
         assert _STRATEGY_WARNING not in text
         appendix = render_appendix(state_to_appendix_mapping(st))
@@ -216,7 +217,7 @@ class TestTheVoteOriginIsNotAModelAssessment:
         earns the ranked-argument framing (R1078: that framing on a strategy
         was the blocker). The unit's referent travels on the line (#2989)."""
         st = _gov_state({"winner_provenance": "vote_aggregate"})
-        text = _deliberation(_PROMPTS[act](st))
+        text = _PROMPTS[act](st)
         assert _VOTE not in text.lower()
         appendix = render_appendix(state_to_appendix_mapping(st))
         assert "Vote de la délibération" in appendix

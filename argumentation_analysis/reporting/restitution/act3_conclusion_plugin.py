@@ -4667,11 +4667,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 f"réplique « {ex.rebuttal} »{scheme_anchor}. "
                 f"{_DEBATE_PROVENANCE_TAG}"
             )
-    deliberation_block = (
-        "\n".join(deliberation_lines)
-        if deliberation_lines
-        else "  (aucune délibération governance/débat non-triviale — ne la fabrique pas)"
-    )
+    deliberation_block = "\n".join(deliberation_lines)
 
     # #1605 — what the run did NOT genuinely evaluate. Measured on three real
     # corpora: the conclusion read the same whether 0, 2 or 4 axes of 5 had been
@@ -4887,9 +4883,25 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     verdict_section = (
         f"[VERDICT GATED — plafond de claim honnête]\n{synthesis_block}\n\n"
     )
-    deliberation_section = (
-        f"[DÉLIBÉRATION COLLECTIVE — governance + débat]\n{deliberation_block}\n\n"
-    )
+    # #4322 — the vote is told in the appendix. This writer is asked to tell a
+    # decision only when one is handed to it; the debate has its own heading.
+    if gv is not None:
+        deliberation_section = (
+            "[DÉLIBÉRATION COLLECTIVE — governance + débat]\n"
+            f"{deliberation_block}\n\n"
+        )
+        role_examples = (
+            " (« l'argument\n" "  arrivé en tête », « la méthode de vote employée »)"
+        )
+        solver_choices = "sémantique ou de méthode de vote"
+    else:
+        deliberation_section = (
+            f"[OBJECTIONS ET RÉPLIQUES — débat]\n{deliberation_block}\n\n"
+            if deliberation_lines
+            else ""
+        )
+        role_examples = ""
+        solver_choices = "sémantique"
     frames_section = f"[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]\n{presence_block}\n\n"
     global_section = (
         "[CONVERGENCES GLOBALES — synthèse inter-axes, ancrées]\n" f"{global_block}\n\n"
@@ -4973,9 +4985,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  reste disponible — toujours au service du jugement du lecteur, jamais\n"
         "  en sous-section isolée.\n"
     )
-    role_examples = (
-        " (« l'argument\n" "  arrivé en tête », « la méthode de vote employée »)"
-    )
     absence_rule = ABSENCE_SCOPE_RULE
     joined_section = (
         "[REVENDICATIONS PESÉES PAR L'ACTE II — jointes aux citations par le "
@@ -4992,7 +5001,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  les verdicts formels et la qualité mesurée établissent ; (3)\n"
         "  EFFICACITÉ RHÉTORIQUE — ce que les procédés accomplissent sur\n"
         "  l'auditoire ; (4) PRÉFÉRENCE DE SOLVEUR/MODÈLE — les choix de\n"
-        "  sémantique ou de méthode de vote : présente-les comme des choix\n"
+        f"  {solver_choices} : présente-les comme des choix\n"
         "  d'outil, jamais comme des vérités du discours.\n"
     )
     if document_only:
@@ -5022,11 +5031,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         verdict_section = ceiling_consigne = ""
         if not any(wp.source == "dung" for wp in evidence.weak_points):
             frame_sentence_consigne = ""
-        deliberation_section = (
-            f"[OBJECTIONS ET RÉPLIQUES — débat]\n{deliberation_block}\n\n"
-            if deliberation_lines
-            else ""
-        )
         if not evidence.structured_findings:
             frames_section = frames_consigne = ""
         if not evidence.global_findings:
@@ -5054,7 +5058,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             f"non vérifiées. {SCOPE_IS_SAID_ELSEWHERE}\n"
         )
         reading_rule = count_clauses = ""
-        role_examples = ""
 
     prompt = (
         "Tu es l'auteur de l'ACTE III d'un rapport de restitution argumentative\n"

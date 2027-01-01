@@ -103,6 +103,48 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #4322: no heading, no example and no order of judgement names a vote the
+    # writer does not receive. The states of these digests carry no decision
+    # and no debate, so the whole section leaves with its heading.
+    Reworded(
+        "#4322",
+        ("act2",),
+        "RÔLES DES RÉSULTATS DE SPÉCIALISTES (",
+        "DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
+        "le verdict de gouvernance ou un échange de débat peut appuyer un "
+        "battement, jamais une sous-section isolée) :\n"
+        "  (aucune délibération governance/débat non-triviale dans le state — "
+        "ne la fabrique pas, note l'absence honnêtement si tu l'évoques)\n\n"
+        "RÔLES DES RÉSULTATS DE SPÉCIALISTES (",
+    ),
+    Reworded(
+        "#4322",
+        ("act2",),
+        "(« l'objection opposée à ce passage »). ",
+        "(« l'argument arrivé en tête », « la méthode de vote employée »). ",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]\n",
+        "[DÉLIBÉRATION COLLECTIVE — governance + débat]\n"
+        "  (aucune délibération governance/débat non-triviale — "
+        "ne la fabrique pas)\n\n"
+        "[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]\n",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "par leur RÔLE en français courant. L'opacité",
+        "par leur RÔLE en français courant (« l'argument\n"
+        "  arrivé en tête », « la méthode de vote employée »). L'opacité",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "  sémantique : présente-les",
+        "  sémantique ou de méthode de vote : présente-les",
+    ),
     Reworded(
         "#4309",
         ("act1",),
