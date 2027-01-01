@@ -795,7 +795,11 @@ def global_counter_presence_verdict(state: Mapping[str, Any], argument: str) -> 
     if not isinstance(counters, list):
         return "unknown"
     if any(
-        isinstance(c, dict) and c.get("target_arg_id") == argument for c in counters
+        not isinstance(c, dict)
+        or not isinstance(c.get("target_arg_id"), str)
+        or not c["target_arg_id"]
+        or c["target_arg_id"] == argument
+        for c in counters
     ):
         return "unknown"
     return "false"
@@ -808,6 +812,13 @@ def global_counter_sample_verdict(state: Mapping[str, Any], argument: str) -> st
     entry = coverage.get("counter") if isinstance(coverage, dict) else None
     sample = entry.get("unit_ids") if isinstance(entry, dict) else None
     if not isinstance(counters, list) or not isinstance(sample, list) or not sample:
+        return "unknown"
+    if any(not isinstance(unit, str) or not unit for unit in sample) or any(
+        not isinstance(counter, dict)
+        or not isinstance(counter.get("target_arg_id"), str)
+        or not counter["target_arg_id"]
+        for counter in counters
+    ):
         return "unknown"
     targets = {
         c.get("target_arg_id")

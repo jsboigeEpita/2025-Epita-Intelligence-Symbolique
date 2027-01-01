@@ -778,6 +778,8 @@ def test_counter_presence_is_not_evidence_of_discrimination():
     assert check({}, "a") == "unknown"
     assert check({"counter_arguments": []}, "a") == "false"
     assert check({"counter_arguments": [{"target_arg_id": "a"}]}, "a") == "unknown"
+    assert check({"counter_arguments": [{}]}, "a") == "unknown"
+    assert check({"counter_arguments": ["malformed"]}, "a") == "unknown"
 
 
 def test_counter_sample_checks_recorded_coverage_not_independence():
@@ -791,6 +793,9 @@ def test_counter_sample_checks_recorded_coverage_not_independence():
     assert check(state, "a") == "false"
     state["counter_arguments"][1]["objection_aim"] = "reported"
     assert check(state, "a") == "true"
+    state["counter_arguments"].append({})
+    assert check(state, "a") == "unknown"
+    state["counter_arguments"].pop()
     state["analysis_coverage"] = {}
     assert check(state, "a") == "unknown"
 
