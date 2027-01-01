@@ -488,14 +488,35 @@ def bipolar_pairs_verdict(state: Mapping[str, Any], statement: str) -> str:
                 value = "¬" + str(labels[key[1:]]).strip()
             else:
                 value = key
-            return value if len(value) <= 140 else value[:140].rstrip() + " […]"
+            return value
 
         for pair in entry["supports"]:
             if isinstance(pair, (list, tuple)) and len(pair) == 2:
                 rendered_edges.add((display(pair[0]), display(pair[1])))
     if not readable:
         return "unknown"
-    return "true" if all(claim in rendered_edges for claim in claims) else "false"
+
+    def matches(shown: str, original: str) -> bool:
+        if shown.endswith(" […]"):
+            prefix = shown.removesuffix(" […]")
+            return (
+                bool(prefix)
+                and original.startswith(prefix)
+                and len(original) > len(prefix)
+            )
+        return shown == original
+
+    return (
+        "true"
+        if all(
+            any(
+                matches(source, raw_source) and matches(target, raw_target)
+                for raw_source, raw_target in rendered_edges
+            )
+            for source, target in claims
+        )
+        else "false"
+    )
 
 
 def bipolar_multi_verdict(state: Mapping[str, Any], statement: str) -> str:
@@ -1368,13 +1389,11 @@ def standalone_fallacy_span_screen(state: Mapping[str, Any]) -> Counter[str]:
         if diagnosis.fallacy_id not in fallacies:
             continue
         span = diagnosis.textual_span
+        if isinstance(span, str) and not span:
+            counts["withheld"] += 1
+            continue
         counts["said"] += 1
-        if (
-            not isinstance(span, str)
-            or not span
-            or not isinstance(document, str)
-            or not document
-        ):
+        if not isinstance(span, str) or not isinstance(document, str) or not document:
             counts["unknown"] += 1
         elif span in document:
             counts["in_document"] += 1
@@ -1736,6 +1755,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"in_document={totals['standalone_in_document']} "
         f"not_in_document={totals['standalone_not_in_document']} "
         f"unknown={totals['standalone_unknown']} "
+        f"withheld={totals['standalone_withheld']} "
         f"missing_records={totals['standalone_missing_records']}"
     )
     print(

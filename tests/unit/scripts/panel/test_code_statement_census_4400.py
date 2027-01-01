@@ -470,6 +470,8 @@ def test_bipolar_pairs_are_checked_against_recorded_edges():
     assert check(state, "unrecognised") == "unknown"
     entry["argument_labels"]["a"] = "first\ncontinued"
     assert check(state, "« first\ncontinued » appuie « second »") == "true"
+    assert check(state, "« first […] » appuie « second »") == "true"
+    assert check(state, "« wrong […] » appuie « second »") == "false"
 
 
 def test_bipolar_multi_checks_an_edge_in_the_correct_direction():
@@ -713,7 +715,7 @@ def test_direct_fallacy_requires_explicit_cited_speaker():
     assert check(state, "a", ()) == "unknown"
 
 
-def test_standalone_fallacy_span_replay_checks_document_not_justification():
+def test_standalone_fallacy_span_replay_checks_document_not_justification(monkeypatch):
     state = {
         "raw_text": "A real statement appears here.",
         "identified_fallacies": {
@@ -724,12 +726,23 @@ def test_standalone_fallacy_span_replay_checks_document_not_justification():
             }
         },
     }
+    # The repaired producer withholds this too-short passage; it is not said.
+    assert census.standalone_fallacy_span_screen(state) == {"withheld": 1}
+    diagnosis = SimpleNamespace(
+        fallacy_id="f", textual_span="This is the generated explanation."
+    )
+    monkeypatch.setattr(
+        census.DeepSynthesisAgent,
+        "_build_fallacy_diagnoses",
+        lambda _: [diagnosis],
+    )
     assert census.standalone_fallacy_span_screen(state) == {
         "said": 1,
         "not_in_document": 1,
     }
+    diagnosis.textual_span = "A real statement"
+    assert census.standalone_fallacy_span_screen(state) == {"said": 1, "in_document": 1}
     state["raw_text"] = ""
     assert census.standalone_fallacy_span_screen(state) == {"said": 1, "unknown": 1}
-    state["raw_text"] = "The document exists."
-    state["identified_fallacies"]["f"]["justification"] = ""
-    assert census.standalone_fallacy_span_screen(state) == {"said": 1, "unknown": 1}
+    diagnosis.textual_span = ""
+    assert census.standalone_fallacy_span_screen(state) == {"withheld": 1}
