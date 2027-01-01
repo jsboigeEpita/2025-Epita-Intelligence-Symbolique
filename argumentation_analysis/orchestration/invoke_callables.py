@@ -5520,22 +5520,34 @@ def _generate_hypotheses(
     )
 
     # Hypothesis 2: Exclude arguments implicated in fallacies
+    # #4370 — a fallacy's target is the id of the unit it attacks (an
+    # identifier in ``target_argument``, #1633, or ``target_argument_id`` in
+    # a state record), and every assumption carries its unit's id in
+    # ``arg_ids``. The target was compared with the assumption's NAME — words
+    # against an id — so the set was never formed (measured on 311 recorded
+    # states: 1080 sets, none of this one). The target is read through the
+    # one owner of the key convention and matched by identity. A target that
+    # is no assumption's id excludes nothing: the function does not guess
+    # (#1019). Without ``arg_ids``, the name is the only identity the caller
+    # gave (the stateless convention, as in hypothesis 3).
     fallacy_targets = set()
     for f in fallacies[:6]:
         if isinstance(f, dict):
-            target = f.get("target_argument", f.get("argument", ""))
+            target = _read_fallacy_target(f)
             if target:
                 fallacy_targets.add(str(target))
-    # Match against arg_names truncated to the same length to avoid silently
-    # missing fallacy-implicated arguments longer than the target string
-    # (review #376).
+    identifiers: List[str] = []
+    for position, name in enumerate(arg_names):
+        if not arg_ids:
+            identifiers.append(str(name))
+        elif position < len(arg_ids):
+            identifiers.append(str(arg_ids[position]))
+    # An assumption the caller gave no id for (a shorter ``arg_ids``) keeps
+    # no identity here, so no target names it and it stays in the set.
     clean_args = [
-        a
-        for a in arg_names
-        if not any(
-            t and (a == t or a.startswith(t) or t.startswith(a))
-            for t in fallacy_targets
-        )
+        name
+        for position, name in enumerate(arg_names)
+        if position >= len(identifiers) or identifiers[position] not in fallacy_targets
     ]
     if clean_args and set(clean_args) != set(arg_names):
         hypotheses.append(
