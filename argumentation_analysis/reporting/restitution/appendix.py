@@ -856,6 +856,9 @@ _FABRICATION_NOTE_KEYS = frozenset(
         "act1_bound_restatement",
         "act2_bound_restatement",
         "act3_bound_restatement",
+        "act1_unrelated_script_withdrawal",
+        "act2_unrelated_script_withdrawal",
+        "act3_unrelated_script_withdrawal",
         # #3335 — same family: the woven virtue-verdict restatement is removed
         # from the prose and the pipeline's sentence carries the base. The
         # event is archived, never rendered as a repair note to the reader.

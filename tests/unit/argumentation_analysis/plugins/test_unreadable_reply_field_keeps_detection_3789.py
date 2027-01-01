@@ -365,8 +365,16 @@ def _synthetic_state() -> UnifiedAnalysisState:
     return state
 
 
+@pytest.fixture
+def dummy_service_key(monkeypatch):
+    """The phases build a service before calling the stubbed walk (#4209)."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-dummy-not-a-key")
+
+
 @pytest.mark.asyncio
-async def test_the_per_argument_pass_names_the_refusal_in_its_status(monkeypatch):
+async def test_the_per_argument_pass_names_the_refusal_in_its_status(
+    monkeypatch, dummy_service_key
+):
     """The phase status is the canonical ``degraded``/``last_error`` pair."""
     import argumentation_analysis.orchestration.invoke_callables as ic
 
@@ -466,7 +474,9 @@ async def test_the_document_pass_names_its_own_refusal_in_the_status(monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_a_winner_walk_names_its_refusal_in_the_status(monkeypatch):
+async def test_a_winner_walk_names_its_refusal_in_the_status(
+    monkeypatch, dummy_service_key
+):
     import argumentation_analysis.orchestration.invoke_callables as ic
 
     state = _synthetic_state()

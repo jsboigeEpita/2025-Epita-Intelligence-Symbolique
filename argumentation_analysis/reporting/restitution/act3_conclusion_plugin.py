@@ -131,7 +131,13 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     select_primary_native,
     sourced_rejection_attacks,
 )
-from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
+from .conclusion_salience import (
+    NATURE_DECISIF_FORMEL,
+    NATURE_STRUCTURAL,
+    ConclusionSalience,
+    SurplusItem,
+    assess_conclusion_salience,
+)
 from argumentation_analysis.core.passage_groups import passage_groups
 
 from .lens_convergence import (  # #4115 — a passage in the document's own words
@@ -148,6 +154,7 @@ from .carrying_fallacies import (  # #4079 — the state's flagged claims
 )
 from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
     CITED_UNIT_TEXT_CAP,
+    OWN_SENTENCE_CAP,  # #4417 — what our instruments wrote is given whole
     act2_joined_unit_ids,
     cited_unit_ids,
     divergent_winner_texts,
@@ -185,6 +192,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     MOVE_AUTHOR_SPEAKER,  # #3559 — only the speaker's own moves get a marker
     move_author_label_of,
     move_author_of,
+    reason_of,  # #4271 — the reason, without our trace
     reported_position_qualifier,  # #3513 — one qualifier reader, every surface
     taxonomy_definition_note,  # #3394
 )
@@ -232,20 +240,16 @@ logger = logging.getLogger(__name__)
 
 # Truncation caps for corpus-derived fields entering the prompt (privacy +
 # prompt-budget discipline). The LLM is told to paraphrase, not echo.
-_JUSTIFICATION_CAP = 200
 # #3231 — bounds the FINAL sentence the cut re-appends (same contract as Act
 # II's tail cap: a detector states its hedge at the end of its justification).
 _JUSTIFICATION_TAIL_CAP = 200
-_COUNTER_CAP = 200
-# #1622 — how many counter-strategies the prompt ENUMERATES. Distinct from
-# ``_COUNTER_CAP`` above (that one truncates each snippet's *text*). Named so the
+# #1622 — how many counter-strategies the prompt ENUMERATES. Named so the
 # truncation notice below is computed from the same constant that produces the
 # truncation: a literal ``[:8]`` and a hard-coded "8" in the notice can drift
 # apart silently. Do NOT raise it — 16 would have the identical defect at 17;
 # the fix is to *say* the list is partial, not to show more of it.
 _COUNTER_LIST_CAP = 8
-# SV (#1182): caps for governance/debate evidence (privacy + prompt budget).
-_DEBATE_CAP = 200
+# SV (#1182): count cap for the debate evidence (prompt budget).
 _DEBATE_MAX_EXCHANGES = 4
 #: #3158 (second instance) — a debate reply is an objection an agent produced;
 #: nothing verified it, and its VERDICT is the reply's, never the report's.
@@ -1024,11 +1028,9 @@ class Act3Result:
 
 
 def _truncate(text: Any, cap: int) -> str:
-    """Coerce to str and cap length (privacy + prompt budget)."""
-    if not text:
-        return ""
-    s = str(text).strip()
-    return s if len(s) <= cap else s[:cap].rstrip() + " […]"
+    """Coerce to str and cap length, on a boundary — never mid-word (#4417:
+    the rule of #2967 had reached Act II only)."""
+    return truncate_at_boundary(text, cap)
 
 
 def _pl_verdict(result: Dict[str, Any]) -> Optional[bool]:
@@ -1160,8 +1162,8 @@ def _collect_weak_points(
                 label=fallacy_taxonomy_label(ftype, family, fdata.get("taxonomy_path")),
                 target_arg_id=str(tid),
                 detail=truncate_head_and_tail(
-                    fdata.get("justification", ""),
-                    _JUSTIFICATION_CAP,
+                    reason_of(fdata.get("justification", "")),
+                    OWN_SENTENCE_CAP,
                     _JUSTIFICATION_TAIL_CAP,
                 ),
                 # #3231 — the detector's own standing travels with the point:
@@ -1759,8 +1761,8 @@ def _axis_label(capability: str) -> str:
     return _ABSENT_DIMENSION_LABELS.get(capability, capability.replace("_", " "))
 
 
-def _cycle_phrase(nodes: List[str]) -> str:
-    """French prose naming a support-cycle group as circular authority (#1645).
+def _cycle_phrase(nodes: List[str], held: bool = False) -> str:
+    """French prose stating a support-cycle group, and naming its figure (#1645).
 
     ``nodes`` is a sorted list of opaque argument identifiers locked in a
     mutual-support cycle (a non-trivial SCC of the support digraph). The
@@ -1769,19 +1771,64 @@ def _cycle_phrase(nodes: List[str]) -> str:
     « autorité circulaire » is appended so the structural figure is NAMED, not
     merely described — this is the projection no attack-only axis or LLM fallacy
     detector can produce.
+
+    #4408 — the phrase states the cycle and NOTHING more. The old wording
+    (« sans ancrage externe ») asserted the ABSENCE of an external anchor,
+    which the cycle alone cannot establish: a recorded support coming from
+    outside the cycle contradicts it, and the absence of a recorded support is
+    not proof that no anchor exists. The recorded external support, when the
+    record holds one, is named by the caller — a recorded fact, read from the
+    edges.
+
+    ``held`` is True when the record holds such a support. The figure is then
+    left out (review of #4416): « A et B se soutiennent mutuellement (autorité
+    circulaire), C soutient A » named a circular authority and, in the same
+    breath, what holds it. A cycle the record shows held by something else is
+    a support cycle; the words stay only when no outside support is recorded,
+    and they are never a claim that there is none.
     """
+    figure = "" if held else " (autorité circulaire)"
     if len(nodes) == 1:
-        return (
-            f"« {nodes[0]} » se soutient lui-même, sans ancrage externe "
-            f"(autorité circulaire)"
-        )
+        return f"« {nodes[0]} » se soutient lui-même{figure}"
     if len(nodes) == 2:
         return (
-            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement, "
-            f"sans ancrage externe (autorité circulaire)"
+            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement" f"{figure}"
         )
     joined = ", ".join(f"« {n} »" for n in nodes)
-    return f"{joined} forment un cycle de soutien sans ancrage externe (autorité circulaire)"
+    return f"{joined} forment un cycle de soutien{figure}"
+
+
+def _cycle_external_supporters(
+    supports: Any, cycle_ids: Sequence[str]
+) -> List[Tuple[str, str]]:
+    """The recorded supports that reach the cycle from outside it (#4408).
+
+    ``supports`` is the entry's list of ``[source, target]`` pairs — the
+    support edges the frame recorded. A pair whose TARGET is a member of the
+    cycle and whose SOURCE is not is an incoming support from outside it: the
+    record shows the cycle is held by something else, which is exactly what
+    the cycle alone cannot tell. Nothing is inferred: a pair that is not
+    recorded says nothing, and the absence of a pair never proves that no
+    anchor exists.
+    """
+    members = {str(node).strip() for node in cycle_ids if str(node).strip()}
+    found: List[Tuple[str, str]] = []
+    if not members or not isinstance(supports, (list, tuple)):
+        return found
+    for pair in supports:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            continue
+        source = str(pair[0]).strip()
+        target = str(pair[1]).strip()
+        if not source or not target:
+            continue
+        if (
+            target in members
+            and source not in members
+            and (source, target) not in found
+        ):
+            found.append((source, target))
+    return found
 
 
 def _player_for_point(
@@ -1907,9 +1954,10 @@ def _cycle_reader_sentence(
 ) -> str:
     """What the act says of passages that hold each other up (#4115).
 
-    States the recorded relation and stops there: « sans ancrage externe » is
-    a claim about everything the lens did not record, so it stays in the full
-    form. Every passage is quoted or the act prints no line.
+    States the recorded relation and stops there: the absence of an external
+    anchor is a claim about everything the lens did not record (#4408), so
+    neither the reader's sentence nor the writers' statement carries it. Every
+    passage is quoted or the act prints no line.
     """
     if len(node_ids) < 2:
         return ""
@@ -1980,23 +2028,35 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             continue
         entry_labels = entry.get("argument_labels")
         labels = entry_labels if isinstance(entry_labels, dict) else {}
+        supports = entry.get("supports") or []
         for group in entry.get("support_cycles") or []:
             if not isinstance(group, list):
                 continue
+            cycle_ids = [str(n).strip() for n in group if str(n).strip()]
             nodes = [
-                _truncate(
-                    _resolve_unit_label(labels, str(n).strip()), _SUPPORT_NODE_CAP
-                )
-                for n in group
-                if str(n).strip()
+                _truncate(_resolve_unit_label(labels, node_id), _SUPPORT_NODE_CAP)
+                for node_id in cycle_ids
             ]
             if nodes:
-                cycle_parts.append(_cycle_phrase(nodes))
-                reader_parts.append(
-                    _cycle_reader_sentence(
-                        state, labels, [str(n).strip() for n in group if str(n).strip()]
-                    )
-                )
+                # #4408 — the recorded edges, read once: a support coming
+                # from outside the cycle is named (a recorded fact), and the
+                # phrase never claims the cycle has no external anchor.
+                external = _cycle_external_supporters(supports, cycle_ids)
+                clauses = [
+                    f"« {_truncate(_resolve_unit_label(labels, source), _SUPPORT_NODE_CAP)} »"
+                    f" soutient « {_truncate(_resolve_unit_label(labels, target), _SUPPORT_NODE_CAP)} »"
+                    for source, target in external
+                    if _resolve_unit_label(labels, source)
+                    and _resolve_unit_label(labels, target)
+                ]
+                # A cycle an outside support holds is not named a circular
+                # authority (review of #4416): the figure would contradict
+                # the clause that follows it.
+                phrase = _cycle_phrase(nodes, held=bool(clauses))
+                if clauses:
+                    phrase = f"{phrase} — {', '.join(clauses)}"
+                cycle_parts.append(phrase)
+                reader_parts.append(_cycle_reader_sentence(state, labels, cycle_ids))
                 if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
                     break
         if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
@@ -2419,18 +2479,31 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
             t = _truncate(str(target).strip(), _FORMALISM_NODE_CAP)
             if not t:
                 continue
-            named = [
-                _truncate(str(a).strip(), _FORMALISM_NODE_CAP)
-                for a in attackers
-                if str(a).strip()
-            ]
+            # #4407 — a coalition is a set of DISTINCT members: the same
+            # attacker twice is one attacker. The membership read here is the
+            # recorded one (the ids), before the display truncation (120
+            # characters, privacy HARD) — and the count the statement shows
+            # is the count of that distinct membership. A coalition of ONE
+            # distinct member is not a coalition at all: it is the unary
+            # attack, nothing SETAF-specific, and it says so.
+            distinct: List[str] = []
+            for attacker in attackers:
+                member = str(attacker).strip()
+                if member and member not in distinct:
+                    distinct.append(member)
+            if len(distinct) < 2:
+                continue
+            named = [_truncate(member, _FORMALISM_NODE_CAP) for member in distinct]
             named = [n for n in named if n]
             if len(named) < 2 or not t:
                 continue
             # #3162 — reducible when a PROPER subset of the coalition already
             # attacks the same target in this frame (unary or smaller
             # coalition). The empty set is never stored, so ``<`` is enough.
-            members = frozenset(str(a).strip() for a in attackers if str(a).strip())
+            # #4407 — the subset is read on the SAME distinct membership the
+            # statement shows (a frozenset of the recorded members), so a
+            # repeated attacker cannot make a coalition look irreducible.
+            members = frozenset(distinct)
             proper_subset = any(
                 other < members for other in frame_index.get(str(target).strip(), [])
             )
@@ -2447,7 +2520,7 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
             reader_parts.append(
                 _setaf_reader_sentence(
                     state,
-                    [str(a).strip() for a in attackers if str(a).strip()],
+                    distinct,
                     str(target).strip(),
                     side,
                 )
@@ -3494,8 +3567,8 @@ def _collect_debate(state: Any) -> List[DebateExchange]:
         for ex in exchanges:
             if not isinstance(ex, dict):
                 continue
-            point = _truncate(ex.get("point", ""), _DEBATE_CAP)
-            rebuttal = _truncate(ex.get("rebuttal", ""), _DEBATE_CAP)
+            point = _truncate(ex.get("point", ""), OWN_SENTENCE_CAP)
+            rebuttal = _truncate(ex.get("rebuttal", ""), OWN_SENTENCE_CAP)
             if not point and not rebuttal:
                 continue
             # G8 (#1184): carry scheme grounding (None when no match — honest).
@@ -3799,7 +3872,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
             CounterStrategy(
                 strategy=str(ca.get("strategy", "")),
                 target_arg_id=str(tid),
-                snippet=_truncate(content, _COUNTER_CAP),
+                snippet=_truncate(content, OWN_SENTENCE_CAP),
                 reply_note=reply_note(ca),
                 outside_note=outside_fact_note(ca),
             )
@@ -4219,6 +4292,34 @@ def _speaker_marker(speakers: Mapping[str, str], unit_id: str) -> str:
     """#3559 — the claim line's speaker marker, ``""`` when no tag was read."""
     tag = (speakers or {}).get(unit_id) or ""
     return f" [tour : {tag}]" if tag else ""
+
+
+def _established_surplus_lines(established: Sequence[SurplusItem]) -> str:
+    """The « ÉTABLI » lines of the surplus block, each fact told once (#4414).
+
+    The decisive points and the structured relations are printed whole in the
+    two blocks above this one. Copied here they were the heads of the same
+    sentences, cut at 160 characters (23 relations of 23 on c30). The block
+    says which of them count as surplus, and where they are; a convergence is
+    one short line and stays.
+    """
+    lines: List[str] = []
+    if any(s.nature == NATURE_DECISIF_FORMEL for s in established):
+        lines.append("  - les points décisifs (P1) de la HIÉRARCHIE DU VERDICT")
+    frames = [
+        cite for s in established if s.nature == NATURE_STRUCTURAL for cite in s.cites
+    ]
+    if frames:
+        lines.append(
+            "  - les relations du bloc CE QUE LES CADRES STRUCTURÉS "
+            f"ÉTABLISSENT ({', '.join(dict.fromkeys(frames))})"
+        )
+    lines.extend(
+        f"  - {s.statement} (ancres : {', '.join(s.cites)})"
+        for s in established
+        if s.nature not in (NATURE_DECISIF_FORMEL, NATURE_STRUCTURAL)
+    )
+    return "\n".join(lines)
 
 
 def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
@@ -4818,10 +4919,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "et compteurs restent du contexte, pas des findings)"
         )
     if sal is not None and sal.surplus.established:
-        surplus_established = "\n".join(
-            f"  - {s.statement} (ancres : {', '.join(s.cites)})"
-            for s in sal.surplus.established
-        )
+        surplus_established = _established_surplus_lines(sal.surplus.established)
     else:
         surplus_established = (
             "  - RIEN au-delà d'une lecture attentive : aucun résultat de cette "
@@ -5615,6 +5713,7 @@ def _assemble_act3_retry_prompt(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The bounded ONE writer retry (#3343) — the writer rewrites its own prose.
 
@@ -5708,6 +5807,10 @@ def _assemble_act3_retry_prompt(
             "pas les phrases repérées : rends la conclusion complète, prête à "
             "lire.\n"
         )
+    if script_flagged:
+        from .unrelated_script import script_retry_instruction
+
+        prompt += script_retry_instruction(script_flagged)
     return prompt
 
 
@@ -5717,11 +5820,17 @@ def build_act3_retry_prompt(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The retry prompt as the writer receives it: assembled, then relabelled."""
     return label_writer_prompt(
         _assemble_act3_retry_prompt(
-            evidence, flagged, virtue_flagged, virtue_table, letter_flagged
+            evidence,
+            flagged,
+            virtue_flagged,
+            virtue_table,
+            letter_flagged,
+            script_flagged,
         ),
         evidence.unit_texts,
     )
@@ -5734,6 +5843,7 @@ async def weave_act3_conclusion_retry(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> WeaveOutcome:
     """The bounded ONE retry (#3343), under the same fail-loud contract."""
     return await weave(
@@ -5743,6 +5853,7 @@ async def weave_act3_conclusion_retry(
             virtue_flagged=virtue_flagged,
             virtue_table=virtue_table,
             letter_flagged=letter_flagged,
+            script_flagged=script_flagged,
         ),
         llm_callable,
         "Acte III (relance)",
@@ -6073,9 +6184,20 @@ async def build_act3_conclusion(
     # existing motives: one call, three correction blocks, and the summed
     # cost comparison already sees a printed letter (a designation leak,
     # #2980/#3317) through ``designation_leak_count``.
+    from argumentation_analysis.core.detection_placement import document_text
+    from .unrelated_script import (
+        unrelated_script_sentences,
+        withdraw_unrelated_script_sentences,
+    )
+
+    _document = document_text(state)
     _first_letters = _dressed.letter_sentences
+    _first_scripts = unrelated_script_sentences(_dressed.text, _document)
     if not refusal_retry_used and (
-        _dressed.superlative_note or _dressed.virtue_note or _first_letters
+        _dressed.superlative_note
+        or _dressed.virtue_note
+        or _first_letters
+        or _first_scripts
     ):
         from .readability_gate import designation_leak_count
         from .virtue_attribution_check import (
@@ -6099,6 +6221,7 @@ async def build_act3_conclusion(
             virtue_flagged=_first_virtue,
             virtue_table=_virtue_table,
             letter_flagged=_first_letters,
+            **({"script_flagged": _first_scripts} if _first_scripts else {}),
         )
         if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act3_prose(_retry.narrative, state, evidence)
@@ -6106,12 +6229,14 @@ async def build_act3_conclusion(
                 len(_first_superlative)
                 + len(_first_virtue)
                 + len(_first_letters)
+                + len(_first_scripts)
                 + designation_leak_count(_dressed.text)
             )
             _after_total = (
                 len(_second.superlative_sentences)
                 + len(_second.virtue_sentences)
                 + len(_second.letter_sentences)
+                + len(unrelated_script_sentences(_second.text, _document))
                 + designation_leak_count(_second.text)
             )
             if _after_total < _before_total:
@@ -6126,6 +6251,7 @@ async def build_act3_conclusion(
                     _first_virtue,
                     _virtue_table,
                     _first_letters,
+                    _first_scripts,
                 )
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
@@ -6174,6 +6300,28 @@ async def build_act3_conclusion(
     narrative, _letter_named_motif = name_printed_letters(
         narrative, _writer_prompt, state, "Acte III"
     )
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        narrative, _document
+    )
+    if _script_withdrawn and not narrative.strip():
+        return Act3Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act3_conclusion": "Conclusion indisponible après retrait du texte illisible.",
+                "act3_unrelated_script_withdrawal": (
+                    f"Acte III : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **({cut_code("act3_conclusion"): _cut_motif} if _cut_motif else {}),
+                **(
+                    {
+                        "act3_retry_refused": "La relance du rédacteur a refusé ; le premier texte a été retiré."
+                    }
+                    if _retry_refused
+                    else {}
+                ),
+            },
+        )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
@@ -6204,6 +6352,10 @@ async def build_act3_conclusion(
     degraded: Dict[str, str] = (
         {cut_code("act3_conclusion"): _cut_motif} if _cut_motif else {}
     )  # #3658 46a — the truncation of the draft the reader receives
+    if _script_withdrawn:
+        degraded["act3_unrelated_script_withdrawal"] = (
+            f"Acte III : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+        )
     # #3310 — the prose was CHANGED here, and an auditor must be able to find
     # it: act, motive, count, never the sentence (#3249). Filed under the
     # #2046 fabrication-note keys, so it is archived in the appendix and never

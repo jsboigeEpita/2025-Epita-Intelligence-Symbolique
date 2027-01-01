@@ -466,7 +466,7 @@ class TestActOneTellsTheTwoApart:
             },
         ]
         _, state = await _read(_payload(players), DOC_MIS)
-        block = _format_strategic_block(state)
+        block = _format_strategic_block(state, source_text=DOC_MIS)
 
         # The player the passage concerns keeps its quotation…
         assert f"le texte dit : « {QUOTE_MIS} »" in block

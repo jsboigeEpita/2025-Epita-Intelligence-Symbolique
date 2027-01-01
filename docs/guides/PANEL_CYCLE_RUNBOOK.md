@@ -307,6 +307,7 @@ What the runner does, and where it stops (each stop was paid for once):
 |---|---|
 | reads the panel, the zero-shot arm and the credit | a panel document has no zero-shot answer; the credit left is not above `--min-credit` |
 | writer lock of `analysis_kb/` | another pipeline of this clone holds it: nothing is started, the lock file is named |
+| the arms of the run, read before the pipeline | a switch differs from its default and was not declared with its reason (`--arm NAME=VALUE "why"`), or the declaration is not the value the seat holds: nothing is started, the switch and the value the seat holds are named (#4379) |
 | pipeline on the panel | its exit code is not 0 — no paid judge on a failed batch |
 | reads `HEAD` again | it moved during the pipeline |
 | harvest into `panel_cycles/<tag>/` | a panel document has no state or signature written during this run (an older file belongs to an earlier cycle) |
@@ -421,6 +422,29 @@ the panel's figures, never one unit with another.
 Set an arm in the launcher of that run, on that run's command, never in the
 seat's `.env`: the loader would arm every later cycle of the seat, and the
 series would change without a line saying so.
+
+**Before the first call: the arms the seat carries (#4379).** The cycle reads
+every switch of the table above through the code that reads it: once with the
+variable absent (the default) and once in the environment the run will have (the
+value). It then prints one line per switch whose value differs from its default
+— `arm: NAME=value (default: D) — why` — and records the same list in
+`pipeline.json`, under `arms`.
+
+A switch that differs needs a reason, given on the command line of the run:
+
+```
+--arm ARGUMENTATION_BLIND_SPOT_CHECK=off "the historian's list is withdrawn, as in c29a"
+```
+
+Without such a reason the cycle stops before its first call and names the
+switch, the value it holds and the default it departs from. A switch left at
+its default needs none; declaring one that is already at its default is
+refused, because the declaration would not be the one running. The declared
+value must also be the value the seat holds: the run reads the seat's
+environment, so a declaration that differs from it would be a lie about what
+ran. The check reads the switches the same way the pipeline reads them — the
+default is what that code answers with the variable absent — so a switch whose
+default changes in the code changes this table with it.
 
 ## 4. Read the cycle
 
