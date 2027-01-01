@@ -88,7 +88,7 @@ COVERAGE_PHASES = (
     "synthesis_fallacies",
 )
 
-# Falsification criteria for the whole sentence, not just a stored component.
+# Falsification criteria for each reading, not just a stored component.
 # Identifiers are fixed and safe to print; source records never enter the output.
 DIRECT_READING_FALSIFIERS = {
     "bipolar_support": "no_other_argument_supported_by_passage",
@@ -2735,6 +2735,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['weighted_distribution_true']} "
         f"false={totals['weighted_distribution_false']} "
         f"unknown={totals['weighted_distribution_unknown']}"
+    )
+    print(
+        "unverified.setaf.collective "
+        "source=act3_conclusion_plugin.py::_setaf_finding "
+        "false_if=coalition_or_attack_missing_or_proper_subset_attacks_same_target "
+        f"said={totals['structured_setaf_reasoning_unknown']} true=0 false=0 "
+        f"unknown={totals['structured_setaf_reasoning_unknown']}"
     )
     print(
         f"structured.setaf.member_count said={totals['setaf_members_said']} "
