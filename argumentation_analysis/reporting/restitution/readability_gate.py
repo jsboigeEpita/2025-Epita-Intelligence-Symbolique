@@ -253,7 +253,7 @@ _TAXCODE_FAIL_THRESHOLD = 3  # ≥3 → FAIL (same band as a manifest enumeratio
 # ``my_arg_2bis``) from being read as a printed standalone id. Greek letters
 # have their own rule below (#3317) — they never match here.
 _RAW_INTERNAL_ID_RE = re.compile(
-    r"\b(?:task|arg|fallacy|fl|fw|qlog|extract|error|ca|jtms|dung|gov"
+    r"\b(?:task|arg|reading|warned|fallacy|fl|fw|qlog|extract|error|ca|jtms|dung|gov"
     r"|[a-z]+_bs)_\d+\b"
 )
 _RAW_ID_WARN_THRESHOLD = 1  # any printed id is worth a reason; 1–2 → WARN

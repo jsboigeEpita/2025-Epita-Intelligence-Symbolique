@@ -158,6 +158,11 @@ from .reading_record import (
     format_reading_block,
 )
 from .global_projection import GlobalFinding, project_global_findings
+from .named_passages import (  # #4441
+    extracted_arguments,
+    extracted_passage_groups,
+    with_named_passages,
+)
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .act_refusal import is_act_refusal
 from .movement_render_contract import (  # #3560
@@ -1587,7 +1592,9 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     (a dict): it is read, not refused; an input that is neither a state nor
     a mapping raises ``TypeError``.
     """
-    state = _coerce_state_input(state)
+    # #4441 — a passage a reading named and the run found a fallacy on is a unit
+    # of the text here, like the arguments the extraction cut.
+    state = _coerce_state_input(with_named_passages(state))
     args = getattr(state, "identified_arguments", {}) or {}
     fallacies = getattr(state, "identified_fallacies", {}) or {}
     quality = getattr(state, "argument_quality_scores", {}) or {}
@@ -1629,9 +1636,10 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         if not isinstance(fdata, dict):
             continue
         tid = fdata.get("target_argument_id") or ""
-        if not tid:
+        if not tid or tid not in args:
             # Note (a): no resolved target — count it apart so the report can
             # surface it honestly instead of silently losing the detection.
+            # #4441 — a target that names no unit is no resolved target.
             unattributed_fallacies += 1
             # #4284 — and NAME it: the type, the family, the passage when
             # one was located, and the reason the record keeps no target.
@@ -1710,6 +1718,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     fallacy_sample = _sampled_unit_ids(state, "fallacy_per_argument")
     quality_sample = _sampled_unit_ids(state, "quality")
     grouped_passages = passage_groups((str(key) for key in args), unit_passages(state))
+    cut_groups = extracted_passage_groups(state)  # what the counts count
     # #3558 — le verdict par unité de la passe par argument : ce qu'elle a
     # gardé sur chaque unité examinée (0 = examinée, aucun procédé retenu).
     per_argument_outcomes = _per_argument_outcomes(state)
@@ -1900,7 +1909,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         else None
     )
     quality_ranking = quality_ranking_line(
-        quality, len(grouped_passages), vote_winner_for_ranking, grouped_passages
+        quality, len(cut_groups), vote_winner_for_ranking, grouped_passages
     )
 
     return Act2Evidence(
@@ -1911,7 +1920,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         lens_coverage=lens_coverage,
         quality_axis_available=quality_axis_available,
         quality_ranking=quality_ranking,
-        args_total=len(grouped_passages),
+        args_total=len(cut_groups),
         passage_groups=grouped_passages,
         unit_texts={
             str(arg_id): truncate_at_boundary(str(text), LEGEND_REFERENT_CAP)
@@ -1920,7 +1929,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         fallacies_total=fallacies_total,
         fallacy_sample_recorded=fallacy_sample is not None,
         fallacy_sample_size=(
-            sum(bool(set(group) & fallacy_sample) for group in grouped_passages)
+            sum(bool(set(group) & fallacy_sample) for group in cut_groups)
             if fallacy_sample is not None
             else 0
         ),
@@ -2406,12 +2415,12 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         # bridge diverges exactly when the frame came from a fallback
         # population (extract output) the inventory does not hold, which is
         # when the cap bites silently.
-        _inv = getattr(state, "identified_arguments", {}) or {}
+        _inv = extracted_arguments(state)
         n_identified = (
             dung_trace.population_total
             if isinstance(dung_trace.population_total, int)
             and dung_trace.population_total > 0
-            else (len(_inv) if isinstance(_inv, dict) else 0)
+            else len(_inv)
         )
         # #3153: the stand-off rides the SAME finding — a graph that settles
         # nothing against arg_4 but leaves three poles in conflict must say
@@ -2441,12 +2450,12 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         # it; the appendix prints it with its count of attacks.
         # #2037: same inventory bridge as the rejection branch — entry total
         # first (#3014), state inventory as the pre-repair fallback.
-        _inv = getattr(state, "identified_arguments", {}) or {}
+        _inv = extracted_arguments(state)
         n_identified = (
             dung_trace.population_total
             if isinstance(dung_trace.population_total, int)
             and dung_trace.population_total > 0
-            else (len(_inv) if isinstance(_inv, dict) else 0)
+            else len(_inv)
         )
         _undec_id = len(dung_trace.undecided_args)
         verdict = (
@@ -3805,6 +3814,9 @@ async def build_act2_narrative(
     A §4 self-check (``ReadabilityGate``) is attached to every woven result so
     the verdict is auditable; it never fabricates a pass.
     """
+    # #4441 — the steps after the writing name a unit by its words: they read
+    # the same units as the evidence.
+    state = with_named_passages(state)
     evidence = build_act2_evidence(state)
 
     if evidence.args_total == 0:

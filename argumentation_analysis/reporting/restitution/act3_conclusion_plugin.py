@@ -165,6 +165,7 @@ from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
 )
 from .unit_labels import (  # #3296 — per-act label table + legend
     LEGEND_REFERENT_CAP,
+    RAW_UNIT_ID_RE,
     label_writer_prompt,
 )
 from argumentation_analysis.agents.core.counter_argument.definitions import (
@@ -212,6 +213,11 @@ from .global_projection import (
     project_global_findings,
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
+from .named_passages import (  # #4441
+    extracted_arguments,
+    extracted_passage_groups,
+    with_named_passages,
+)
 from .act_refusal import is_act_refusal
 from .printed_letters import name_printed_letters  # #4082 — shared with act2
 from .quote_fidelity import sanitize_act_quotes
@@ -3381,7 +3387,7 @@ def _belief_revision_finding(state: Any) -> Optional[StructuredArgFinding]:
     # a PROPAGATION of the fallacy signal, and the reader must not receive it
     # as a second, independent corroboration.
     n_units = len(best_original) if isinstance(best_original, list) else None
-    n_population = len(getattr(state, "identified_arguments", None) or {}) or None
+    n_population = len(extracted_arguments(state)) or None
     n_negations = (
         base_size - n_units
         if isinstance(base_size, int) and n_units is not None and base_size >= n_units
@@ -3741,6 +3747,9 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     computed here (deterministic) so the orchestrator can gate the synthesis
     honestly.
     """
+    # #4441 — a passage a reading named and the run found a fallacy on is a unit
+    # of the text here, as in Act II.
+    state = with_named_passages(state)
     # #2845 — the recorded source metadata, truncated like everything else
     # (privacy HARD + prompt budget). Mirrors build_act1_evidence.
     # #3311 — through the same reader-label view as Acte I: no raw key
@@ -3883,7 +3892,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
 
     quality_groups = passage_groups((str(key) for key in args), unit_passages(state))
     quality_strengths = _collect_quality_strengths(
-        quality, len(quality_groups), quality_groups
+        quality, len(extracted_passage_groups(state)), quality_groups
     )
 
     # #1620 — ``narrative_synthesis_available`` was read here and dropped. It is
@@ -6025,7 +6034,7 @@ def _dress_act3_prose(
             for item in evidence.salience.ranked
             if item.weight == 1
             for cite in item.cites
-            if re.fullmatch(r"arg_\d+", cite)
+            if RAW_UNIT_ID_RE.fullmatch(cite)
         ]
         if evidence.salience is not None
         else []
@@ -6110,6 +6119,9 @@ async def build_act3_conclusion(
     to every woven result so the verdict is auditable; it never fabricates a
     pass.
     """
+    # #4441 — the steps after the writing name a unit by its words: they read
+    # the same units as the evidence.
+    state = with_named_passages(state)
     evidence = build_act3_evidence(state)
 
     gates = evidence.gates

@@ -18,7 +18,9 @@ Design, from the measured shapes (c. 6531974201):
   méthodes convergent"``) as much as through ``(ancres : …)`` lists — fixing
   the blocks one by one would leave the statements. One substitution over
   the assembled prompt covers every source, present and future.
-- **Only ``arg_\\d+`` is labelled.** ``cites`` is a MIXED vocabulary —
+- **Only the unit ids are labelled** — ``arg_N``, and since #4441 the
+  passages a reading named (``reading_N``, ``warned_N``), which used to reach
+  the writer bare. ``cites`` is a MIXED vocabulary —
   ``arg_1`` but also ``FOL``, ``solveur Tweety``, ``qualite``,
   ``cadre_structure`` — and the method names are readable referents of
   their own: converting them to letters would LOSE a referent, not repair
@@ -52,7 +54,7 @@ from .cited_units import truncate_at_boundary
 
 #: The machine id as it appears in evidence strings. The letter-lookalike
 #: prefix boundary matters: ``larg_1`` (a French elision) must not match.
-RAW_UNIT_ID_RE = re.compile(r"\barg_(\d+)\b")
+RAW_UNIT_ID_RE = re.compile(r"\b(?:arg|reading|warned)_(\d+)\b")
 
 #: #2896's thread alphabet, kept — the legend reads the same letters the
 #: narrative thread used before the table generalised them.
