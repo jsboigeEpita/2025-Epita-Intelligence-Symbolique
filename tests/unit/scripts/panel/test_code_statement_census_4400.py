@@ -1013,6 +1013,9 @@ def test_direct_delp_undecided_requires_unique_recorded_answer():
     rows.append({"query": "~p", "answer": "YES"})
     assert check(state, record) == "unknown"
     rows.pop()
+    rows.append({"answer": "UNDECIDED"})
+    assert check(state, record) == "unknown"
+    rows.pop()
     rows[0]["answer"] = "YES"
     assert check(state, record) == "unknown"
     assert check(state, []) == "unknown"

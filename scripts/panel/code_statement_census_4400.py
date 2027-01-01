@@ -2080,10 +2080,11 @@ def direct_delp_undecided_verdict(state: Mapping[str, Any], records: Any) -> str
             if not isinstance(rows, list):
                 continue
             for row in rows:
-                if (
-                    isinstance(row, Mapping)
-                    and str(row.get("query", "")).strip() in queries
+                if not isinstance(row, Mapping) or not isinstance(
+                    row.get("query"), str
                 ):
+                    return "unknown"
+                if row["query"].strip() in queries:
                     answers.append(str(row.get("answer", "")).strip().upper())
         if answers != ["UNDECIDED"]:
             return "unknown"
