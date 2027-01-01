@@ -122,13 +122,14 @@ BUILD_RECORD = "BUILD.json"
 #: name and no path in it.
 NO_KEY = "la clé du corpus n’est pas sur ce siège"
 KEY_REFUSED = "le corpus de ce siège n’a pas été décrypté avec la clé lue"
+NO_OPAQUE_SALT = "les noms n’ont pas pu être lus (réglage absent : OPAQUE_ID_SALT)"
 #: The line the child that reads the names ends its output with, and what
 #: makes it stop.
 NAMES_PREFIX = "NAMES "
 NAMES_BUDGET = 300.0
 #: The child's own exit codes: ``3`` the key is not there, ``4`` the corpus
-#: refused it.
-NAMES_NO_KEY, NAMES_REFUSED = 3, 4
+#: refused it, ``5`` the opaque-ID salt is missing.
+NAMES_NO_KEY, NAMES_REFUSED, NAMES_NO_SALT = 3, 4, 5
 
 
 # ---------------------------------------------------------------------------
@@ -1150,7 +1151,7 @@ import json, os, re, sys
 from collections import Counter
 from pathlib import Path
 
-NO_KEY, REFUSED = 3, 4
+NO_KEY, REFUSED, NO_SALT = 3, 4, 5
 
 
 def main() -> int:
@@ -1160,9 +1161,13 @@ def main() -> int:
 
     values = dotenv_values(dotenv_path=str(root / ".env")) if (root / ".env").is_file() else {}
     passphrase = os.environ.get("TEXT_CONFIG_PASSPHRASE") or values.get("TEXT_CONFIG_PASSPHRASE")
+    salt = os.environ.get("OPAQUE_ID_SALT") or values.get("OPAQUE_ID_SALT")
     values.clear()
     if not passphrase:
         return NO_KEY
+    if not salt or not salt.strip():
+        return NO_SALT
+    os.environ["OPAQUE_ID_SALT"] = salt
     from argumentation_analysis.core.io_manager import load_extract_definitions
     from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key
     from cryptography.fernet import InvalidToken
@@ -1247,12 +1252,11 @@ def _names_command(docs: Sequence[str]) -> List[str]:
 
 
 def _child_env() -> Dict[str, str]:
-    """The environment the child starts with: the boot variables, the path of
-    the checkout, and the passphrase only when the seat's own environment
-    already holds it."""
+    """Pass boot variables, the checkout path and only the two required settings."""
     env = {name: os.environ[name] for name in _BOOT_ENV_KEYS if os.environ.get(name)}
-    if os.environ.get("TEXT_CONFIG_PASSPHRASE"):
-        env["TEXT_CONFIG_PASSPHRASE"] = os.environ["TEXT_CONFIG_PASSPHRASE"]
+    for name in ("TEXT_CONFIG_PASSPHRASE", "OPAQUE_ID_SALT"):
+        if os.environ.get(name):
+            env[name] = os.environ[name]
     env["PYTHONPATH"] = str(_common.REPO_ROOT)
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
@@ -1290,6 +1294,8 @@ def read_names(docs: Sequence[str]) -> Tuple[Dict[str, str], Optional[str]]:
         return {}, NO_KEY
     if done.returncode == NAMES_REFUSED:
         return {}, KEY_REFUSED
+    if done.returncode == NAMES_NO_SALT:
+        return {}, NO_OPAQUE_SALT
     lines = [line for line in done.stdout.splitlines() if line.startswith(NAMES_PREFIX)]
     if done.returncode != 0 or len(lines) != 1:
         return {}, "{} (exit {})".format(unreadable, done.returncode)
