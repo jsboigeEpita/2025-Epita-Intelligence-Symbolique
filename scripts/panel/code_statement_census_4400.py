@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from collections import Counter
@@ -1177,6 +1178,48 @@ def arbitration_grounded_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def weighted_distribution_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check printed weight statistics against the recorded attacks, not their meaning."""
+    match = re.search(
+        r"gradue (\d+) attaques? selon leur force \(poids de "
+        r"(-?\d+\.\d+) à (-?\d+\.\d+), moyenne (-?\d+\.\d+)\)",
+        statement,
+    )
+    frames = state.get("dung_frameworks")
+    if match is None or not isinstance(frames, dict):
+        return "unknown"
+    weights: list[float] = []
+    for frame in frames.values():
+        if not isinstance(frame, dict):
+            continue
+        sidecar = frame.get("formalism_specific")
+        if not isinstance(sidecar, dict) or not sidecar.get("attack_weights"):
+            continue
+        attacks = sidecar["attack_weights"]
+        if not isinstance(attacks, list):
+            return "unknown"
+        for attack in attacks:
+            if not isinstance(attack, dict):
+                return "unknown"
+            value = attack.get("weight")
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                return "unknown"
+            weights.append(float(value))
+    if not weights:
+        return "unknown"
+    expected = (
+        str(len(weights)),
+        f"{min(weights):.2f}",
+        f"{max(weights):.2f}",
+        f"{sum(weights) / len(weights):.2f}",
+    )
+    return "true" if match.groups() == expected else "false"
+
+
 def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Compare printed selection counts to recorded IDs, not actual phase execution."""
     result: Counter[str] = Counter()
@@ -1506,6 +1549,10 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         counts[f"structured_{name}_unknown"] += 1
+        if capability == "weighted_argumentation":
+            counts["weighted_distribution_said"] += 1
+            verdict = weighted_distribution_verdict(state, finding.statement)
+            counts[f"weighted_distribution_{verdict}"] += 1
         if capability == "delp_fol_coverage":
             counts["delp_lines_said"] += 1
             verdict = delp_rule_lines_verdict(state, finding.statement)
@@ -2378,6 +2425,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"screen.setaf_attacks total={totals['setaf_attacks']} "
         f"repeated={totals['setaf_repeated']} "
         f"states_with_repeated={totals['setaf_states_with_repeated']}"
+    )
+    print(
+        f"structured.weighted.distribution said={totals['weighted_distribution_said']} "
+        f"true={totals['weighted_distribution_true']} "
+        f"false={totals['weighted_distribution_false']} "
+        f"unknown={totals['weighted_distribution_unknown']}"
     )
     print(
         f"structured.setaf.member_count said={totals['setaf_members_said']} "

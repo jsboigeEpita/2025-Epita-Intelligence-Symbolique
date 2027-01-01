@@ -221,6 +221,41 @@ def test_coverage_span_checks_printed_extent_against_recorded_positions():
     }
 
 
+def test_weighted_distribution_checks_raw_weights_not_cached_statistics():
+    state = {
+        "dung_frameworks": {
+            "f": {
+                "formalism_specific": {
+                    "attack_weights": [{"weight": 0.2}, {"weight": 0.8}],
+                    "weight_statistics": {
+                        "min_weight": 0.2,
+                        "max_weight": 0.8,
+                        "avg_weight": 0.9,
+                    },
+                }
+            }
+        }
+    }
+    statement = "le cadre pondéré gradue 2 attaques selon leur force (poids de 0.20 à 0.80, moyenne 0.50) : 0.20, 0.80"
+    assert census.weighted_distribution_verdict(state, statement) == "true"
+    from types import SimpleNamespace
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        _weighted_finding,
+    )
+
+    emitted = _weighted_finding(SimpleNamespace(**state))
+    assert emitted is not None
+    assert census.weighted_distribution_verdict(state, emitted.statement) == "false"
+    assert (
+        census.weighted_distribution_verdict(state, statement.replace("0.50", "0.90"))
+        == "false"
+    )
+    state["dung_frameworks"]["f"]["formalism_specific"]["attack_weights"][0][
+        "weight"
+    ] = None
+    assert census.weighted_distribution_verdict(state, statement) == "unknown"
+
+
 def test_synthesis_population_compares_printed_denominator():
     state = {
         "identified_arguments": {"a": "text", "b": "text"},
