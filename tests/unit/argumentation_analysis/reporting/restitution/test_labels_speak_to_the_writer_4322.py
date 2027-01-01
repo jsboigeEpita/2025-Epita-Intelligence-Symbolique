@@ -6,6 +6,9 @@ vérifiée ». The reports repeated it: 58 to 82 sentences told the reader what 
 controls had not done. A label now says how to write the thing; what the reader
 has to know is said once, by code, at the head of the map.
 
+One label keeps its words, the objection's. Without them the writers state more
+objections as facts of the report: measured twice, on two other wordings.
+
 Synthetic text only. No model call, no network, no JVM.
 """
 
@@ -27,6 +30,7 @@ from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
     build_act1_prompt,
 )
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+    _UNSOURCED_CLAIM_TAG,
     build_act2_evidence,
     build_act2_prompt,
 )
@@ -141,9 +145,12 @@ def test_no_prompt_names_a_control_of_ours(act, speaker):
         "inferred": _state(metadata={"speaker": "unknown"}),
         "none": _state(metadata={}, stakes_and_stakeholders={}),
     }[speaker]
-    prompt = _prompts(state)[act]
-    found = [m.group(0) for m in OUR_CONTROLS.finditer(prompt)]
-    assert found == []
+    lines = _prompts(state)[act].splitlines()
+    # The objection's line and the rule that explains its label: kept on purpose.
+    kept = [line for line in lines if _UNSOURCED_CLAIM_TAG in line]
+    assert len(kept) == (2 if act == "act2" else 0)
+    rest = "\n".join(line for line in lines if line not in kept)
+    assert [m.group(0) for m in OUR_CONTROLS.finditer(rest)] == []
 
 
 def test_the_state_reaches_every_channel_a_label_was_attached_to():

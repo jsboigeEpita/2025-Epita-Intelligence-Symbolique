@@ -413,12 +413,11 @@ _TOTAL_VIRTUES = 9
 #: reframings too, and a label that said « affirmation factuelle » would tell
 #: the writer something false about most of the lines it marks. The
 #: attribution instruction lives once, in the consigne.
-#: #4322 — the tag says what the line IS for the writer. It used to name the
-#: generator and the two controls it did not pass, and the nine reports of c30
-#: handed those words to the reader (« un contre-argument non vérifié, produit
-#: par un générateur »). The reader is told once, by code, at the head of the
-#: map (``reference_map.render_map``).
-_UNSOURCED_CLAIM_TAG = "[objection — à discuter, pas un fait établi]"
+#: #4322 — this label is the one that still names our controls. Two softer ones
+#: were measured on the nine reports: with each, more objections were written as
+#: facts of the report (15 on one draw, 8 then 12 on two) than with this one
+#: (9, 5, 5 and 1 on four).
+_UNSOURCED_CLAIM_TAG = "[objection d'un générateur — non vérifiée, non sourcée]"
 
 
 @dataclass
@@ -3558,10 +3557,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         # #3158 — le contre-argument est le canal de l'objection ; CHAQUE
         # ligne en porte la provenance (option (b), R1109).
         "- Toute ligne de contre-argument porte "
-        f"« {_UNSOURCED_CLAIM_TAG} » : rien de ce qu'elle avance n'est un fait. "
-        "Écris-la en objection (« on peut objecter que… », « une objection "
-        "demande si… »), jamais en constat. Le lecteur sait déjà d'où viennent "
-        "les objections : ne le redis pas.\n"
+        f"« {_UNSOURCED_CLAIM_TAG} » : c'est une objection produite par un "
+        "générateur, que rien n'a vérifiée. Rien de ce qu'elle avance n'est "
+        "un fait du rapport : écris « un contre-argument objecte que… », "
+        "jamais la thèse reprise comme un constat. Tu ne peux pas la "
+        "vérifier — tu ne la signes donc pas.\n"
         "- JARGON INTERNE INTERDIT dans la prose : ne recopie JAMAIS un "
         "identifiant technique brut — token snake_case (agent_1, social_choice, "
         "modal_kb…), nom d'agent numéroté, ou nom de méthode/modèle interne. "

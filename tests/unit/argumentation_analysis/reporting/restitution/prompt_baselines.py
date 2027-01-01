@@ -119,19 +119,6 @@ REWORDED: List[Reworded] = [
     ),
     Reworded(
         "#4322",
-        ("act2",),
-        "« [objection — à discuter, pas un fait établi] » : rien de ce qu'elle "
-        "avance n'est un fait. Écris-la en objection (« on peut objecter "
-        "que… », « une objection demande si… »), jamais en constat. Le lecteur "
-        "sait déjà d'où viennent les objections : ne le redis pas.\n",
-        "« [objection d'un générateur — non vérifiée, non sourcée] » : c'est une "
-        "objection produite par un générateur, que rien n'a vérifiée. Rien de "
-        "ce qu'elle avance n'est un fait du rapport : écris « un "
-        "contre-argument objecte que… », jamais la thèse reprise comme un "
-        "constat. Tu ne peux pas la vérifier — tu ne la signes donc pas.\n",
-    ),
-    Reworded(
-        "#4322",
         _BOTH,
         "  un nom sans autre mention → nomme-le, sans dire d'où vient ce nom ;\n",
         "  « métadonnée enregistrée » → nomme-le comme un fait enregistré ;\n",
