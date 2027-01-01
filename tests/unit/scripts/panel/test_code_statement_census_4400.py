@@ -189,6 +189,23 @@ def test_arbitration_pair_targets_use_raw_provenance():
     assert census.arbitration_target_screen(state) == {}
 
 
+def test_arbitration_grounded_check_uses_graph_not_recorded_survivors():
+    frame = {
+        "name": "dung_arbitration",
+        "arguments": ["a", "b", "c"],
+        "attacks": [["a", "b"], ["b", "c"]],
+        "extensions": {"enabled": True, "surviving_ids": ["a", "c"]},
+    }
+    state = {"dung_frameworks": {"frame": frame}}
+    assert census.arbitration_grounded_screen(state) == {"frames": 1, "matches": 1}
+    frame["extensions"]["surviving_ids"] = ["a"]
+    assert census.arbitration_grounded_screen(state) == {"frames": 1, "different": 1}
+    frame["attacks"].append(["missing", "a"])
+    assert census.arbitration_grounded_screen(state) == {"frames": 1, "unknown": 1}
+    frame["extensions"]["enabled"] = False
+    assert census.arbitration_grounded_screen(state) == {}
+
+
 def test_map_blockquotes_are_checked_against_recorded_document():
     report = (
         "### Le document, mouvement par mouvement\n\n"

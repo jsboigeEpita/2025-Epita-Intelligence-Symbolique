@@ -1111,6 +1111,68 @@ def arbitration_target_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def arbitration_grounded_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Compare recorded survivors to the grounded extension of the stored graph."""
+    result: Counter[str] = Counter()
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, Mapping):
+        return result
+    for frame in frameworks.values():
+        if not isinstance(frame, Mapping) or frame.get("name") != "dung_arbitration":
+            continue
+        ext = frame.get("extensions")
+        if not isinstance(ext, Mapping) or not ext.get("enabled"):
+            continue
+        result["frames"] += 1
+        nodes = frame.get("arguments")
+        edges = frame.get("attacks")
+        surviving = ext.get("surviving_ids")
+        if (
+            not isinstance(nodes, list)
+            or not all(isinstance(node, str) for node in nodes)
+            or len(set(nodes)) != len(nodes)
+            or not isinstance(edges, list)
+            or not all(
+                isinstance(edge, (list, tuple))
+                and len(edge) == 2
+                and all(isinstance(endpoint, str) for endpoint in edge)
+                for edge in edges
+            )
+            or not isinstance(surviving, list)
+            or not all(isinstance(node, str) for node in surviving)
+        ):
+            result["unknown"] += 1
+            continue
+        universe = set(nodes)
+        if any(
+            source not in universe or target not in universe for source, target in edges
+        ):
+            result["unknown"] += 1
+            continue
+        attackers = {
+            node: {source for source, target in edges if target == node}
+            for node in universe
+        }
+        accepted: set[str] = set()
+        while True:
+            defended = {
+                node
+                for node in universe
+                if all(
+                    any(
+                        source in accepted and target == attacker
+                        for source, target in edges
+                    )
+                    for attacker in attackers[node]
+                )
+            }
+            if defended == accepted:
+                break
+            accepted = defended
+        result["matches" if accepted == set(surviving) else "different"] += 1
+    return result
+
+
 def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Compare printed selection counts to recorded IDs, not actual phase execution."""
     result: Counter[str] = Counter()
@@ -1908,6 +1970,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             }
         )
         totals.update(
+            {
+                f"arbitration_grounded_{k}": v
+                for k, v in arbitration_grounded_screen(state).items()
+            }
+        )
+        totals.update(
             {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
         )
         totals.update(
@@ -1985,6 +2053,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"different={totals['arbitration_targets_families_different']} "
         f"same={totals['arbitration_targets_families_same']} "
         f"unknown={totals['arbitration_targets_families_unknown']}"
+    )
+    print(
+        f"arbitration.recorded_grounded frames={totals['arbitration_grounded_frames']} "
+        f"matches={totals['arbitration_grounded_matches']} "
+        f"different={totals['arbitration_grounded_different']} "
+        f"unknown={totals['arbitration_grounded_unknown']}"
     )
     print(
         f"unverified.arbitration full_bundles={totals['arbitration_full_bundles_unknown']} "
