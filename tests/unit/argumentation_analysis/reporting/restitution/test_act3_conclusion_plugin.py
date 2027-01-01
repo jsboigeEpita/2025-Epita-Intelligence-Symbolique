@@ -31,6 +31,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     _ABA_CONTRARY_PAIR_CAP,
     _COUNTER_LIST_CAP,
     _FORMALISM_NODE_CAP,
+    _FAIL_LOUD_INSTRUCTION,
     _SETAF_JOINT_ATTACK_CAP,
     _SUPPORT_NODE_CAP,
     _SUPPORT_PAIR_CAP,
@@ -49,6 +50,11 @@ from argumentation_analysis.reporting.restitution.pipeline_adapter import (
 from argumentation_analysis.reporting.restitution.readability_gate import (
     ReadabilityGate,
 )
+
+def test_missing_axes_are_facts_not_a_directive_to_the_writer():
+    assert "n'ont pas fourni de résultat concluant" in _FAIL_LOUD_INSTRUCTION
+    assert "DIS-LE explicitement" not in _FAIL_LOUD_INSTRUCTION
+
 
 # --- state stubs -------------------------------------------------------------
 
