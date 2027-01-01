@@ -99,6 +99,61 @@ def aspic_scope_verdict(state: Mapping[str, Any], statement: str) -> str:
     )
 
 
+def delp_recorded_answers_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check named YES/NO answers only, not strict exclusion or dialectic."""
+    markers = re.findall(
+        r"requêtes? (?:ressort garantie|ressortent garanties|est renversée|sont renversées)",
+        statement,
+    )
+    sections = re.findall(
+        r"requêtes? (ressort garantie|ressortent garanties|est renversée|sont renversées) \((« .*? »(?:, « .*? »)*)\)",
+        statement,
+        flags=re.DOTALL,
+    )
+    if not markers or len(markers) != len(sections):
+        return "unknown"
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, dict):
+        return "unknown"
+    recorded: dict[str, set[str]] = {}
+    for frame in frameworks.values():
+        extensions = frame.get("extensions") if isinstance(frame, dict) else None
+        answers = (
+            extensions.get("delp_query_results")
+            if isinstance(extensions, dict)
+            else None
+        )
+        if not isinstance(answers, list):
+            continue
+        for item in answers:
+            if not isinstance(item, dict):
+                continue
+            query = str(item.get("query", "")).strip()
+            label = query if len(query) <= 120 else query[:120].rstrip() + " […]"
+            if label:
+                recorded.setdefault(label, set()).add(
+                    str(item.get("answer", "")).strip().upper()
+                )
+    verdicts = []
+    for phrase, listed in sections:
+        names = re.findall(r"« (.*?) »", listed, flags=re.DOTALL)
+        if not names or ", ".join(f"« {name} »" for name in names) != listed:
+            return "unknown"
+        expected = "YES" if phrase.startswith("ressort") else "NO"
+        for name in names:
+            answers = recorded.get(name, set())
+            verdicts.append(
+                "unknown"
+                if len(answers) != 1
+                else "true" if expected in answers else "false"
+            )
+    return (
+        "false"
+        if "false" in verdicts
+        else "unknown" if "unknown" in verdicts else "true"
+    )
+
+
 def bipolar_template(statement: str) -> str:
     """Classify the emitted template without deciding whether it is true."""
     if "(autorité circulaire)" in statement:
@@ -629,6 +684,10 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         counts[f"structured_{name}_unknown"] += 1
+        if capability == "delp_reasoning":
+            counts["delp_answers_said"] += 1
+            verdict = delp_recorded_answers_verdict(state, finding.statement)
+            counts[f"delp_answers_{verdict}"] += 1
         if capability == "aspic_plus_reasoning":
             aspic_kind = aspic_template(finding.statement)
             counts[f"aspic_template_{aspic_kind}"] += 1
@@ -754,6 +813,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"bipolar.recorded_multi said={totals['bipolar_template_multi_dependent']} "
         f"true={totals['bipolar_multi_true']} false={totals['bipolar_multi_false']} "
         f"unknown={totals['bipolar_multi_unknown']}"
+    )
+    print(
+        f"delp.recorded_named_answers said={totals['delp_answers_said']} "
+        f"true={totals['delp_answers_true']} false={totals['delp_answers_false']} "
+        f"unknown={totals['delp_answers_unknown']}"
     )
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]

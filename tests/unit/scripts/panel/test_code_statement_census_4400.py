@@ -142,6 +142,25 @@ def test_aspic_scope_counts_exclude_report_authored_attacks():
     assert census.aspic_scope_verdict({}, statement) == "unknown"
 
 
+def test_delp_named_answers_check_records_not_dialectic():
+    answers = [{"query": "a", "answer": "YES"}, {"query": "b", "answer": "NO"}]
+    state = {
+        "dung_frameworks": {"frame": {"extensions": {"delp_query_results": answers}}}
+    }
+    statement = "1 requête ressort garantie (« a ») et 1 requête est renversée (« b »)"
+    check = census.delp_recorded_answers_verdict
+    assert check(state, statement) == "true"
+    answers[0]["query"] = "a(x)"
+    statement = statement.replace("« a »", "« a(x) »")
+    assert check(state, statement) == "true"
+    answers[0]["answer"] = "NO"
+    assert check(state, statement) == "false"
+    answers.append({"query": "a(x)", "answer": "YES"})
+    assert check(state, statement) == "unknown"
+    assert check({}, statement) == "unknown"
+    assert check(state, "no named answers") == "unknown"
+
+
 def test_bipolar_templates_are_classified_without_a_truth_verdict():
     assert census.bipolar_template("a (autorité circulaire)") == "cycle"
     assert (
