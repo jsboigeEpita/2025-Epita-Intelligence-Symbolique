@@ -77,6 +77,7 @@ from argumentation_analysis.core.jvm_preflight import (  # noqa: E402
     PREFLIGHT_MODULE,
     check_java,
 )
+from scripts.dataset import act_health  # noqa: E402
 from scripts.dataset.panel_ids import parse_doc_ids  # noqa: E402
 from scripts.dataset.writer_lock import hold_for_life, lock_path  # noqa: E402
 
@@ -501,7 +502,16 @@ def expand_corpus(
     return docs, omitted_sources, skipped_too_long
 
 
-_FAILED_STATUSES = ("failed", "partial_timeout", "partial_error", "unknown")
+# #4367 — ``degraded_empty_act`` counts with the failures: the run came back
+# on its own, but one of its acts is missing, so the document is not
+# delivered. The batch does not pass on it, and a resume draws it again.
+_FAILED_STATUSES = (
+    "failed",
+    "partial_timeout",
+    "partial_error",
+    act_health.EMPTY_ACT_STATUS,
+    "unknown",
+)
 
 
 def summarize_batch(
@@ -517,6 +527,10 @@ def summarize_batch(
     partial, and unreadable status lands in ``failed`` with the raw status
     counts preserved under ``failed_detail`` — the buckets are a sum for
     humans, never a replacement of what the runner must be able to say.
+
+    #4367 — a document whose analysis ended with an empty act lands there
+    too, under its own status: how many are in that case is readable
+    without opening a signature.
     """
     failed_detail = {
         status: outcome_counts.get(status, 0) for status in _FAILED_STATUSES
@@ -548,8 +562,34 @@ def render_batch_summary(summary: Dict[str, Any]) -> str:
 def render_batch_verdict(summary: Dict[str, Any]) -> str:
     failed = summary["failed"]
     if failed:
+        # #4367 — "failed" alone would read as a crash: an empty act is a
+        # run that came back short, and the remedy is a resume, not a fix.
+        empty_act = (summary.get("failed_detail") or {}).get(
+            act_health.EMPTY_ACT_STATUS, 0
+        )
+        if empty_act:
+            return (
+                f"Verdict: FAIL ({failed} document(s) failed, {empty_act} with an "
+                "empty act: a resume draws them again)"
+            )
         return f"Verdict: FAIL ({failed} document(s) failed)"
     return "Verdict: PASS (0 documents failed)"
+
+
+def render_empty_act_restitution(doc_id: str, outcome: Dict[str, Any]) -> str:
+    """#4367 — the reader-facing line for a document whose analysis ended
+    with an empty act: which act, what the writer recorded, what follows.
+
+    The reason is the act writers' own closed vocabulary (motif codes and
+    notes); no passage of the document travels here.
+    """
+    acts = ", ".join(str(act) for act in outcome.get("empty_acts") or [])
+    reason = outcome.get("reason")
+    return (
+        f"{doc_id}: the analysis ended with an empty act ({acts}) — not finished, "
+        f"a resume draws it again; recorded ({outcome.get('trace', 'unknown')}): "
+        f"{reason}"
+    )
 
 
 def _usage_totals(usage: Dict[str, Any]) -> Dict[str, int]:
@@ -910,7 +950,7 @@ async def _run_single(
     t0 = time.perf_counter()
     partial = False
     partial_reason: Optional[str] = None
-    analysis_outcome: Dict[str, str] = {"status": "ok"}
+    analysis_outcome: Dict[str, Any] = {"status": "ok"}
     state_snapshot: Dict[str, Any] = {}
     # #2298 — the live state object the surplus projection re-reads (the
     # snapshot dict is not enough: the projection uses the same deterministic
@@ -978,6 +1018,31 @@ async def _run_single(
             "status": "partial_error",
             "reason": partial_reason,
         }
+
+    # #4367 — a writer that gives up neither raises nor times out: it
+    # records why and leaves the act empty. The run then came back "ok",
+    # the runner kept the document as finished and a resume skipped it,
+    # while the judge refused the same state. The rule is the judge's
+    # (``scripts.dataset.act_health``, #3458 and #3817); the batch writes
+    # what it finds, with the act and the recorded reason. Only a run that
+    # says "ok" is read: a cut, a death, and a document with no acts by
+    # design (``non_argumentative``) keep the outcome they earned. The
+    # checkpoint is dropped below like any other finished run, so that the
+    # resume draws the whole analysis again instead of skipping the phases
+    # that wrote nothing.
+    if analysis_outcome.get("status") == "ok":
+        finding = act_health.empty_act_finding(state_snapshot)
+        if finding is not None:
+            analysis_outcome = {
+                "status": act_health.EMPTY_ACT_STATUS,
+                **finding,
+            }
+            logger.warning(
+                "[%s] the analysis ended with an empty act (%s): %s",
+                opaque_id_str,
+                ", ".join(finding["empty_acts"]),
+                finding["reason"],
+            )
 
     # #4203 (item 329), repaired by #4257 — the card is read HERE, with the
     # analysis over and its outcome written in stone. It used to be read by
@@ -1470,6 +1535,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             ):
                 print(
                     render_non_argumentative_restitution(doc["opaque_id"], outcome),
+                    flush=True,
+                )
+            # #4367 — said per document, on the run-visible surface: which
+            # act is empty and what the writer recorded.
+            elif (
+                isinstance(outcome, dict)
+                and outcome.get("status") == act_health.EMPTY_ACT_STATUS
+            ):
+                print(
+                    render_empty_act_restitution(doc["opaque_id"], outcome),
                     flush=True,
                 )
 
