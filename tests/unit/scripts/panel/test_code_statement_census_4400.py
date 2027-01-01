@@ -142,6 +142,26 @@ def test_aspic_scope_counts_exclude_report_authored_attacks():
     assert census.aspic_scope_verdict({}, statement) == "unknown"
 
 
+def test_delp_coverage_checks_rule_line_numbers_not_coverage():
+    state = {
+        "formal_synthesis_reports": [
+            {
+                "phase_results": {
+                    "delp_reasoning": {"program": "fact.\na <- b.\nc -< d."}
+                }
+            }
+        ]
+    }
+    check = census.delp_rule_lines_verdict
+    statement = (
+        "chaque ligne de règle : ligne 2 (règle stricte) ; ligne 3 (règle défaisable)"
+    )
+    assert check(state, statement) == "true"
+    assert check(state, statement.replace("ligne 3", "ligne 1")) == "false"
+    assert check(state, statement.replace("ligne 3", "ligne 4")) == "false"
+    assert check({}, statement) == "unknown"
+
+
 def test_delp_named_answers_check_records_not_dialectic():
     answers = [{"query": "a", "answer": "YES"}, {"query": "b", "answer": "NO"}]
     state = {
@@ -315,7 +335,7 @@ def test_structured_findings_are_counted_but_not_certified(monkeypatch):
         census,
         "_collect_structured_arg_findings",
         lambda state: [
-            SimpleNamespace(capability="delp_fol_coverage"),
+            SimpleNamespace(capability="delp_fol_coverage", statement="unrecognised"),
             SimpleNamespace(capability="unexpected"),
         ],
     )

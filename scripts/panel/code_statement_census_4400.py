@@ -99,6 +99,29 @@ def aspic_scope_verdict(state: Mapping[str, Any], statement: str) -> str:
     )
 
 
+def delp_rule_lines_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check cited line numbers and rule arrows, not the coverage join."""
+    claims = re.findall(r"ligne (\d+) \(règle (stricte|défaisable)\)", statement)
+    if not claims or len(claims) != len(re.findall(r"ligne \d+", statement)):
+        return "unknown"
+    reports = state.get("formal_synthesis_reports")
+    first = reports[0] if isinstance(reports, list) and reports else None
+    phases = first.get("phase_results") if isinstance(first, dict) else None
+    delp = phases.get("delp_reasoning") if isinstance(phases, dict) else None
+    program = delp.get("program") if isinstance(delp, dict) else None
+    if not isinstance(program, str) or not program:
+        return "unknown"
+    lines = program.splitlines()
+    for number, kind in claims:
+        index = int(number) - 1
+        if index < 0 or index >= len(lines):
+            return "false"
+        arrow = "<-" if kind == "stricte" else "-<"
+        if not re.match(r"^\s*\S.*\s" + re.escape(arrow) + r"\s.+\.\s*$", lines[index]):
+            return "false"
+    return "true"
+
+
 def delp_recorded_answers_verdict(state: Mapping[str, Any], statement: str) -> str:
     """Check named YES/NO answers only, not strict exclusion or dialectic."""
     markers = re.findall(
@@ -684,6 +707,10 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         counts[f"structured_{name}_unknown"] += 1
+        if capability == "delp_fol_coverage":
+            counts["delp_lines_said"] += 1
+            verdict = delp_rule_lines_verdict(state, finding.statement)
+            counts[f"delp_lines_{verdict}"] += 1
         if capability == "delp_reasoning":
             counts["delp_answers_said"] += 1
             verdict = delp_recorded_answers_verdict(state, finding.statement)
@@ -813,6 +840,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"bipolar.recorded_multi said={totals['bipolar_template_multi_dependent']} "
         f"true={totals['bipolar_multi_true']} false={totals['bipolar_multi_false']} "
         f"unknown={totals['bipolar_multi_unknown']}"
+    )
+    print(
+        f"delp.recorded_rule_lines said={totals['delp_lines_said']} "
+        f"true={totals['delp_lines_true']} false={totals['delp_lines_false']} "
+        f"unknown={totals['delp_lines_unknown']}"
     )
     print(
         f"delp.recorded_named_answers said={totals['delp_answers_said']} "
