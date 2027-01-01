@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Partial #4400 census: specialist corroboration and applied penalties.
 
-This first slice checks only the corroboration template in specialist_roles;
-other templates are not counted and must not be inferred to be correct. It
-replays the current producer, then reads the raw penalty record independently.
+This partial slice checks specialist-role corroboration and the recorded
+PL/FOL count components; other templates and the formal interpretation are
+not checked. It replays the producer, then reads raw records independently.
 An applied penalty contradicts the project's reader-visible independence
-contract (#3394); absence of one is not proof of method independence. Output
-contains aggregate counts only, never document identifiers or statements.
+contract (#3394); absence of one is not proof of method independence. For
+formal statements, true applies to the count and recorded verdicts only.
+Output contains aggregate counts, never document identifiers or statements.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -43,14 +45,45 @@ def penalty_verdict(state: Mapping[str, Any], argument: str) -> str:
     return "unknown"
 
 
+def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) -> str:
+    """Check only the formal count and recorded boolean verdicts, not interpretation."""
+    match = re.search(r"a vérifié (\d+) ", statement)
+    if match is None:
+        return "unknown"
+    field = {"PL": "propositional_analysis_results", "FOL": "fol_analysis_results"}[
+        axis
+    ]
+    records = state.get(field)
+    if not isinstance(records, list):
+        return "unknown"
+    verdicts = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        verdict = (
+            record.get("satisfiable") if axis == "PL" else record.get("consistent")
+        )
+        if axis == "PL" and verdict is None:
+            verdict = record.get("consistent")
+        if isinstance(verdict, bool):
+            verdicts.append(verdict)
+    if not verdicts or False in verdicts or int(match.group(1)) != len(verdicts):
+        return "false"
+    return "true"
+
+
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
     for role in classify_specialist_roles(SimpleNamespace(**state)):
-        if role.role != ROLE_CORROBORANT:
-            continue
-        counts["said"] += 1
-        counts[penalty_verdict(state, role.cites[0])] += 1
+        if role.role == ROLE_CORROBORANT:
+            counts["said"] += 1
+            counts[penalty_verdict(state, role.cites[0])] += 1
+        elif role.role == "non_discriminant" and role.cites[0] in ("PL", "FOL"):
+            axis = role.cites[0]
+            counts[f"{axis}_said"] += 1
+            verdict = formal_count_verdict(state, axis, role.statement)
+            counts[f"{axis}_{verdict}"] += 1
     return counts
 
 
@@ -79,6 +112,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"said={totals['said']} false={totals['false']} "
         f"unknown={totals['unknown']} affected_states={affected}"
     )
+    for axis in ("PL", "FOL"):
+        print(
+            f"specialist_roles.{axis}.recorded_count "
+            f"said={totals[f'{axis}_said']} true={totals[f'{axis}_true']} "
+            f"false={totals[f'{axis}_false']} unknown={totals[f'{axis}_unknown']}"
+        )
     return 0
 
 

@@ -2,7 +2,11 @@
 
 from argumentation_analysis.reporting.restitution.specialist_roles import RoleAssignment
 from scripts.panel import code_statement_census_4400 as census
-from scripts.panel.code_statement_census_4400 import measure, penalty_verdict
+from scripts.panel.code_statement_census_4400 import (
+    formal_count_verdict,
+    measure,
+    penalty_verdict,
+)
 
 
 def _state(applied):
@@ -44,3 +48,24 @@ def test_unpenalised_is_not_proof_of_independence():
 def test_missing_or_malformed_penalty_is_unknown():
     assert penalty_verdict({}, "a") == "unknown"
     assert penalty_verdict({"argument_quality_scores": {"a": {}}}, "a") == "unknown"
+
+
+def test_formal_count_is_checked_against_individual_records():
+    state = {
+        "propositional_analysis_results": [
+            {"satisfiable": True},
+            {"consistent": True},
+            {"satisfiable": None},
+        ]
+    }
+    assert formal_count_verdict(state, "PL", "L'axe PL a vérifié 2 jeux") == "true"
+    assert formal_count_verdict(state, "PL", "L'axe PL a vérifié 3 jeux") == "false"
+    state["propositional_analysis_results"].append({"satisfiable": False})
+    assert formal_count_verdict(state, "PL", "L'axe PL a vérifié 2 jeux") == "false"
+    assert formal_count_verdict(state, "PL", "no readable count") == "unknown"
+
+
+def test_formal_count_does_not_promote_missing_records_to_zero():
+    assert formal_count_verdict({}, "FOL", "a vérifié 1 théorie") == "unknown"
+    state = {"fol_analysis_results": [{"consistent": True}]}
+    assert formal_count_verdict(state, "FOL", "a vérifié 1 théorie") == "true"
