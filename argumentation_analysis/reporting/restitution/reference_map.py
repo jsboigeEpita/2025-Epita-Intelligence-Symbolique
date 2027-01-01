@@ -2,6 +2,7 @@
 
 import bisect
 import re
+from itertools import islice
 from typing import Any
 
 Record = dict[str, Any]
@@ -117,8 +118,10 @@ def join(
     for m in mv:
         # A location matched without punctuation does not certify a quotation.
         # Never trust a previously recorded rendering annotation.
-        m["_heading_quote"] = verified_heading(doc, m.get("debut"), 8)
-        m["_group_heading_quote"] = verified_heading(doc, m.get("debut"), 6)
+        m["_heading_quote"] = verified_heading(doc, m.get("debut"), 8, m.get("start"))
+        m["_group_heading_quote"] = verified_heading(
+            doc, m.get("debut"), 6, m.get("start")
+        )
         quote = m.get("citation")
         if m.get("quote_at") is not None and (
             not isinstance(quote, str) or _locate_full(doc, quote) is None
@@ -364,11 +367,25 @@ def first_words(s: Any, n: int = 8) -> str:
     return " ".join(one_line(s).split(" ")[:n])
 
 
-def verified_heading(document: str, beginning: Any, n: int) -> str:
-    """Keep a heading only when its words and punctuation locate it uniquely."""
+def verified_heading(document: str, beginning: Any, n: int, start: Any = None) -> str:
+    """Quote document words at an aligned location, or a uniquely verified snippet."""
     snippet = first_words(beginning, n)
     if not snippet:
         return ""
+    normalized, _ = norm_map(snippet)
+    if (
+        isinstance(start, int)
+        and not isinstance(start, bool)
+        and 0 <= start < len(document)
+    ):
+        words = list(
+            islice(re.finditer(r"\S+", document[start:]), len(snippet.split()))
+        )
+        if words:
+            actual = one_line(document[start : start + words[-1].end()])
+            actual_normalized, _ = norm_map(actual)
+            if len(normalized) >= 12 and actual_normalized == normalized:
+                return actual
     pattern = r"\s+".join(re.escape(word) for word in snippet.split())
     matches = list(re.finditer(f"(?={pattern})", document))
     return snippet if len(matches) == 1 else ""

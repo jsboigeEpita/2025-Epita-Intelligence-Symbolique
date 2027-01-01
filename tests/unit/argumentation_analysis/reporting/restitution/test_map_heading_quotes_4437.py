@@ -19,6 +19,27 @@ def test_verification_preserves_punctuation_and_normalizes_whitespace():
     assert verified_heading("alpha beta", "", 8) == ""
 
 
+def test_located_heading_uses_document_punctuation_and_checks_alignment():
+    document = "alpha beta. gamma delta epsilon"
+    assert (
+        verified_heading(document, "alpha beta, gamma delta", 8, 0)
+        == "alpha beta. gamma delta"
+    )
+    assert verified_heading(document, "alpha beta, gamma delta", 8, 6) == ""
+    assert verified_heading(document, "alpha beta, gamma delta", 8, None) == ""
+    assert verified_heading(document, "alpha beta, gamma delta", 8, True) == ""
+
+
+def test_parent_position_does_not_certify_an_unrelated_submovement():
+    document = "parent words here. child words begin here."
+    assert verified_heading(document, "child words begin, here", 8, 0) == ""
+    start = document.index("child")
+    assert (
+        verified_heading(document, "child words begin, here", 8, start)
+        == "child words begin here."
+    )
+
+
 def test_join_checks_ordinary_and_grouped_headings():
     state = {"raw_text": "alpha beta, gamma delta epsilon zeta eta theta iota"}
     reading = {
