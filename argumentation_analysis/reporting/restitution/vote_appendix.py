@@ -65,6 +65,7 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
 
     support = decision.get("support_by_option")
     support = support if isinstance(support, dict) else {}
+    by_option = decision.get("methods_by_option")
     if isinstance(methods, int) and not isinstance(methods, bool) and methods > 0:
         for option, n_support in support.items():
             if (
@@ -73,12 +74,32 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
                 or not 0 < n_support <= methods
             ):
                 continue
+            protocols_for_band = decision.get("consensus_protocols")
+            n_protocols = (
+                sum(
+                    1
+                    for value in protocols_for_band.values()
+                    if isinstance(value, str) and value.strip()
+                )
+                if isinstance(protocols_for_band, dict)
+                else 0
+            )
+            names = by_option.get(option) if isinstance(by_option, dict) else None
+            names = (
+                [name for name in names if isinstance(name, str) and name.strip()]
+                if isinstance(names, list)
+                else None
+            )
             band = qualitative_support_band(
-                n_support, methods, decision.get("winner_basis")
+                n_support,
+                methods,
+                decision.get("winner_basis"),
+                supporting_methods=names,
+                n_consensus_protocols=n_protocols or None,
             )
             if band:
                 rows.append(f"Soutien de {passage(str(option))} : {band}.")
-    by_option = decision.get("methods_by_option")
+    rendered_options: set[str] = set()
     if isinstance(by_option, dict):
         for option, names in by_option.items():
             if not isinstance(names, list):
@@ -91,6 +112,13 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
                     else "Autre préférence"
                 )
                 rows.append(f"{label} : {passage(str(option))} ({', '.join(names)}).")
+                rendered_options.add(str(option))
+    winners = decision.get("winners")
+    if isinstance(winners, list):
+        for option in dict.fromkeys(str(item) for item in winners if item):
+            if option == winner or option in rendered_options:
+                continue
+            rows.append(f"Autre préférence enregistrée : {passage(option)}.")
     protocols = decision.get("consensus_protocols")
     if isinstance(protocols, dict):
         for protocol, option in protocols.items():

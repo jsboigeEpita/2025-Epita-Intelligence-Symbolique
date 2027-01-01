@@ -90,6 +90,23 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
     assert "pas de contenu de corpus" not in rendered
 
 
+def test_divergent_winner_survives_invalid_method_names():
+    state = {
+        "identified_arguments": {"a": {"text": "First"}, "b": {"text": "Second"}},
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+                "winners": ["a", "b", "b"],
+                "methods_by_option": {"b": [""]},
+            }
+        ],
+    }
+    rendered = render_appendix(state)
+    assert rendered.count("Autre préférence enregistrée : « Second »") == 1
+
+
 def test_superseded_vote_is_not_presented_as_current():
     state = {
         "governance_decisions": [
