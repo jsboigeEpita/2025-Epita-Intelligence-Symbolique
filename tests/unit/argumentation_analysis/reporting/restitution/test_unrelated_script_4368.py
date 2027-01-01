@@ -110,6 +110,9 @@ async def test_acts_retry_then_withdraw_only_if_still_bad(builder, code, rewrite
     assert "Une lecture 稀prudente." in prompts[1]
     assert "稀" not in result.narrative
     assert (code in result.degraded) == ("稀" in rewrite)
+    if "稀" in rewrite:
+        assert result.status == "unavailable"
+        assert result.narrative == ""
 
 
 @pytest.mark.asyncio

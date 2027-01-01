@@ -1743,6 +1743,18 @@ async def build_act1_framing(
     narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
         outcome.narrative, _document
     )
+    if _script_withdrawn and not narrative.strip():
+        return Act1Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act1_framing": "Cadrage indisponible après retrait du texte illisible.",
+                "act1_unrelated_script_withdrawal": (
+                    f"Acte I : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **_cut,
+            },
+        )
 
     # #3389 — every « … » span is compared with the document while the text is
     # still in memory. The check runs on the WRITER'S prose, before the

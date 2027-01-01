@@ -3969,6 +3969,18 @@ async def build_act2_narrative(
     narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
         narrative, _document
     )
+    if _script_withdrawn and not narrative.strip():
+        return Act2Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act2_narrative": "Récit indisponible après retrait du texte illisible.",
+                "act2_unrelated_script_withdrawal": (
+                    f"Acte II : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **({cut_code("act2_narrative"): _cut_motif} if _cut_motif else {}),
+            },
+        )
     # #3349 — the Dung annex ref must ride the sentence it proves (#1914
     # citation contract). The prompt carries the rule; this is the guarantee:
     # a ref on a sentence that names another formal axis and no graph

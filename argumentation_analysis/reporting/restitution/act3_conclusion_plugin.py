@@ -6232,6 +6232,18 @@ async def build_act3_conclusion(
     narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
         narrative, _document
     )
+    if _script_withdrawn and not narrative.strip():
+        return Act3Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act3_conclusion": "Conclusion indisponible après retrait du texte illisible.",
+                "act3_unrelated_script_withdrawal": (
+                    f"Acte III : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **({cut_code("act3_conclusion"): _cut_motif} if _cut_motif else {}),
+            },
+        )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
