@@ -577,7 +577,8 @@ class TestTheMotifIsArchived:
         assert any(
             "act1_quote_fidelity" in n and "1 citation(s)" in n for n in notes
         ), notes
-        assert any(motif in n for n in notes), notes
+        assert any(motif.replace(" (#3389)", "") in n for n in notes), notes
+        assert all("#3389" not in n for n in notes)
 
     def test_act_two_quote_motif_is_archived_not_rendered(self):
         from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
@@ -594,7 +595,8 @@ class TestTheMotifIsArchived:
         assert any(
             "act2_quote_fidelity" in n and "1 citation(s)" in n for n in notes
         ), notes
-        assert any(motif in n for n in notes), notes
+        assert any(motif.replace(" (#3389)", "") in n for n in notes), notes
+        assert all("#3389" not in n for n in notes)
 
     def test_act_three_quote_motif_is_archived_not_rendered(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
@@ -614,7 +616,8 @@ class TestTheMotifIsArchived:
         assert any(
             "act3_quote_fidelity" in n and "1 citation(s)" in n for n in notes
         ), notes
-        assert any(motif in n for n in notes), notes
+        assert any(motif.replace(" (#3389)", "") in n for n in notes), notes
+        assert all("#3389" not in n for n in notes)
 
     def test_both_twins_carry_the_three_acts_keys(self):
         from argumentation_analysis.reporting.restitution import appendix

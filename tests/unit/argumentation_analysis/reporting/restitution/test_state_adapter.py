@@ -76,4 +76,4 @@ class TestPublicShorthand:
         )
         report = render_restitution_report(acts, state=state_to_appendix_mapping(ns))
         assert "<details>" in report.markdown
-        assert "arguments_extraits" in report.markdown
+        assert "arguments extraits" in report.markdown
