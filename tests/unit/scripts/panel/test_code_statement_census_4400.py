@@ -573,6 +573,11 @@ def test_aspic_scope_counts_exclude_report_authored_attacks():
         == "false"
     )
     assert census.aspic_scope_verdict({}, statement) == "unknown"
+    state["aspic_results"].append({})
+    assert census.aspic_scope_verdict(state, statement) == "unknown"
+    state["aspic_results"].pop()
+    state["aspic_results"][0]["attacks"].append(None)
+    assert census.aspic_scope_verdict(state, statement) == "unknown"
 
 
 def test_delp_coverage_checks_rule_line_numbers_not_coverage():

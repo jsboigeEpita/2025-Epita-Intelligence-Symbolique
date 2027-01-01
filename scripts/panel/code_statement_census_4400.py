@@ -133,15 +133,15 @@ def aspic_scope_verdict(state: Mapping[str, Any], statement: str) -> str:
     if not printed or len({scope for _, scope in printed}) != len(printed):
         return "unknown"
     entries = state.get("aspic_results")
-    if not isinstance(entries, list):
+    if not isinstance(entries, list) or not entries:
         return "unknown"
     counts: Counter[str] = Counter()
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("attacks"), list):
-            continue
+            return "unknown"
         for attack in entry["attacks"]:
             if not isinstance(attack, dict):
-                continue
+                return "unknown"
             premises = attack.get("attacker_premises")
             if (
                 isinstance(premises, (list, tuple))
