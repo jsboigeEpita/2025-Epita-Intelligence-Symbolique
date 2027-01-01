@@ -1022,8 +1022,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             "nl_to_logic",
             capability="nl_to_logic_translation",
             # #3377: the translator reads the historian's situation, so the KB
-            # is built by a reader that knows what period and what place the
-            # text belongs to — not by one that reads it as if it were written
+            # is built by a reader that knows what was at stake when the text
+            # was said — not by one that reads it as if it were written
             # nowhere. Declared, or the note is read before it is written (the
             # #2969 silent-empty-read class).
             # #4081 — the reading, too: with the central-claims arm the six
@@ -1292,7 +1292,7 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "historian",
             capability="historical_context",
-            # #3377 — extract only: dating and situating needs the metadata and
+            # #3377 — extract only: saying what was at stake needs the metadata and
             # the text, not the extracted arguments. Declaring `stakes` here
             # would push the whole formal branch (nl_to_logic depends on the
             # historian) one level later for an enrichment the prompt treats as

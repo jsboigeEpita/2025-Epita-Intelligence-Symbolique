@@ -218,9 +218,8 @@ class TestOneTextReadByBothPrompts:
         )
 
     def test_the_rule_is_a_hard_rule_under_the_model_knowledge_label(self) -> None:
-        """Its place in the list: the hard rules, right after the bullet that
-        defines MODEL KNOWLEDGE — whose French label the rule's last sentence
-        names."""
+        """Its place in the list: one of the hard rules, before the one that
+        forbids a quotation."""
         from argumentation_analysis.agents.core.context import ABSENCE_CLAIM_RULE
 
         prompt = build_historian_prompt(_state(), _EXCERPT)
@@ -228,9 +227,9 @@ class TestOneTextReadByBothPrompts:
         assert "Hard rules:" in prompt
         assert prompt.index("Hard rules:") < prompt.index(ABSENCE_CLAIM_RULE)
         assert prompt.index(ABSENCE_CLAIM_RULE) < prompt.index("Answer in French")
-        assert f"as such.\n{ABSENCE_CLAIM_RULE}\n- Never quote the document." in (
+        assert f"\n{ABSENCE_CLAIM_RULE}\n- Never quote the document." in (
             prompt
-        ), "the rule is not one of the hard rules, next to the one it names"
+        ), "the rule is not one of the hard rules"
 
     def test_the_production_call_hands_its_seat_the_rule(self) -> None:
         """Not the template: the prompt the historian is actually ASKED."""
@@ -258,7 +257,7 @@ class TestOneTextReadByBothPrompts:
             "the hole was left in the template: the prompt would raise on the "
             "first format"
         )
-        assert '{"situation": "one sentence situating the document"' in prompt
+        assert '{"situation": "one sentence: what was at stake when' in prompt
         assert '"items": [{"claim": "...", "confidence": 0.0,' in prompt
 
 

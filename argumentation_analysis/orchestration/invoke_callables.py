@@ -17817,8 +17817,8 @@ async def _invoke_historical_context(
     """Produce ``state.historical_context`` — the historian's read (#3377).
 
     Read downstream by the NL→KB translator (``nl_to_logic``), so the KB is
-    built by a reader that knows what period and what place the text belongs
-    to. Every item is stamped ``basis="model_knowledge"`` by the producer: the
+    built by a reader that knows what was at stake when the text was said.
+    Every item is stamped ``basis="model_knowledge"`` by the producer: the
     render says so, and a historian sentence never reads as the text's own.
     """
     from argumentation_analysis.agents.core.context.historian import (
