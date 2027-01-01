@@ -35,6 +35,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     _collect_structured_arg_findings,
 )
 from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
+    LENS_ASPIC,
     LENS_BIPOLAR,
     LENS_DUNG,
     ROLE_PORTEUR,
@@ -1007,6 +1008,61 @@ def direct_bipolar_edge_verdict(state: Mapping[str, Any], unit: str) -> str:
     return "false" if readable and not malformed else "unknown"
 
 
+def direct_aspic_counter_verdict(state: Mapping[str, Any], unit: str) -> str:
+    """Check a uniquely joined undercut counter, not ASPIC's inference itself."""
+    entries, counters = state.get("aspic_results"), state.get("counter_arguments")
+    if not isinstance(entries, list) or not isinstance(counters, list):
+        return "unknown"
+    decisions = [
+        decision
+        for entry in entries
+        if isinstance(entry, Mapping)
+        for decision in entry.get("aspic_undercut_decisions", []) or []
+        if isinstance(decision, Mapping) and decision.get("target_unit") == unit
+    ]
+    if not decisions:
+        return "unknown"
+    outcomes = []
+    for decision in decisions:
+        identity = decision.get("counter_id")
+        if not isinstance(identity, str) or not identity or identity.startswith("#"):
+            outcomes.append("unknown")
+            continue
+        matches = [
+            counter
+            for counter in counters
+            if isinstance(counter, Mapping) and counter.get("id") == identity
+        ]
+        if len(matches) != 1:
+            outcomes.append("unknown")
+            continue
+        counter = matches[0]
+        validation = counter.get("validation")
+        if not isinstance(validation, Mapping):
+            outcomes.append("unknown")
+            continue
+        target = counter.get("target_unit_id") or counter.get("target_arg_id")
+        component = counter.get("attacked_component")
+        valid = validation.get("is_valid_attack")
+        if (
+            not isinstance(target, str)
+            or not isinstance(component, str)
+            or not isinstance(valid, bool)
+        ):
+            outcomes.append("unknown")
+        else:
+            outcomes.append(
+                "true"
+                if target == unit and component == "inference" and valid
+                else "false"
+            )
+    return (
+        "true"
+        if "true" in outcomes
+        else "unknown" if "unknown" in outcomes else "false"
+    )
+
+
 def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Replay direct Act II insertion; presence is not a truth verdict.
 
@@ -1043,6 +1099,9 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
             ):
                 verdict = direct_bipolar_edge_verdict(state, convergence.unit_id)
                 counts[f"bipolar_edge_{verdict}"] += 1
+            if any(signal.lens == LENS_ASPIC for signal in convergence.signals):
+                verdict = direct_aspic_counter_verdict(state, convergence.unit_id)
+                counts[f"aspic_counter_{verdict}"] += 1
     counts["present_unverified"] = len(sentences)
     counts["already_present"] = sum(sentence in narrative for sentence in sentences)
     counts["newly_inserted"] = len(sentences) - counts["already_present"]
@@ -1086,6 +1145,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['direct_bipolar_edge_true']} "
         f"false={totals['direct_bipolar_edge_false']} "
         f"unknown={totals['direct_bipolar_edge_unknown']}"
+    )
+    print(
+        "direct_convergence.aspic_counter_join "
+        f"true={totals['direct_aspic_counter_true']} "
+        f"false={totals['direct_aspic_counter_false']} "
+        f"unknown={totals['direct_aspic_counter_unknown']}"
     )
     print(
         "specialist_roles.corroborant "

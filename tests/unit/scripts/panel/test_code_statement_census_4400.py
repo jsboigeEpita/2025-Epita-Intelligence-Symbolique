@@ -468,3 +468,28 @@ def test_direct_bipolar_edge_checks_direction_and_incomplete_data():
     state["bipolar_results"][0]["supports"].append(["incomplete"])
     assert check(state, "b") == "unknown"
     assert check({}, "a") == "unknown"
+
+
+def test_direct_aspic_counter_join_refuses_index_and_ambiguity():
+    decision = {"target_unit": "a", "counter_id": "c"}
+    counter = {
+        "id": "c",
+        "target_unit_id": "a",
+        "attacked_component": "inference",
+        "validation": {"is_valid_attack": True},
+    }
+    state = {
+        "aspic_results": [{"aspic_undercut_decisions": [decision]}],
+        "counter_arguments": [counter],
+    }
+    check = census.direct_aspic_counter_verdict
+    assert check(state, "a") == "true"
+    counter["attacked_component"] = "premise"
+    assert check(state, "a") == "false"
+    counter.pop("attacked_component")
+    assert check(state, "a") == "unknown"
+    decision["counter_id"] = "#0"
+    assert check(state, "a") == "unknown"
+    decision["counter_id"] = "c"
+    state["counter_arguments"].append(counter.copy())
+    assert check(state, "a") == "unknown"
