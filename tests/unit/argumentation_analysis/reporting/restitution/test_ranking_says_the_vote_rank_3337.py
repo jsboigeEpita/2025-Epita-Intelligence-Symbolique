@@ -83,7 +83,11 @@ class TestTheRankingSaysTheVoteRank:
             argument_quality_scores=_doc_a_quality(),
             governance_decisions=_vote("arg_14"),
         )
-        line = build_act2_evidence(state).quality_ranking
+        evidence = build_act2_evidence(state)
+        assert "le vote ne dit pas" not in evidence.quality_ranking
+        line = quality_ranking_line(
+            _doc_a_quality(), 90, "arg_14", evidence.passage_groups
+        )
         assert "est 2ᵉ à égalité" in line, line
         assert "arg_69 (5,00 sur 6) est en tête" in line, line
         assert "le vote ne dit pas qu'il est le mieux tenu" in line, line
@@ -170,7 +174,7 @@ class TestTheRankingSaysTheVoteRank:
             governance_decisions=_vote("arg_14"),
         )
         prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "partage la tête" in prompt
+        assert "partage la tête" not in prompt
         assert not re.search(r"arg_\d+", prompt)
 
     def test_no_vote_keeps_the_line_unchanged(self):
@@ -210,7 +214,9 @@ class TestTheRankingSaysTheVoteRank:
             argument_quality_scores=quality,
             governance_decisions=_vote("arg_9"),
         )
-        line = build_act2_evidence(state).quality_ranking
+        evidence = build_act2_evidence(state)
+        assert "le vote ne dit pas" not in evidence.quality_ranking
+        line = quality_ranking_line(quality, 9, "arg_9", evidence.passage_groups)
         assert "est 3ᵉ de ce classement (4,00 sur 6)" in line, line
         assert "à égalité" not in line.split("Classement qualité")[1], line
 
@@ -222,8 +228,8 @@ class TestTheRankingSaysTheVoteRank:
             governance_decisions=_vote("arg_14"),
         )
         prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "est 2ᵉ à égalité" in prompt
-        assert re.search(r"[α-ω]+ \(5,00 sur 6\) est en tête", prompt), prompt
+        assert "est 2ᵉ à égalité" not in prompt
+        assert "le vote ne dit pas" not in prompt
         assert not re.search(r"arg_\d+", prompt)
 
     def test_an_unscored_winner_says_it_is_not_in_the_ranking(self):
@@ -234,7 +240,9 @@ class TestTheRankingSaysTheVoteRank:
             argument_quality_scores=quality,
             governance_decisions=_vote("arg_14"),
         )
-        line = build_act2_evidence(state).quality_ranking
+        evidence = build_act2_evidence(state)
+        assert "le vote ne dit pas" not in evidence.quality_ranking
+        line = quality_ranking_line(quality, 90, "arg_14", evidence.passage_groups)
         assert "n'est pas dans ce classement mesuré" in line, line
         assert "le vote ne dit pas qu'il est le mieux tenu" in line, line
 

@@ -169,11 +169,8 @@ def movement_block_of(prompt: str, unit_text: str) -> str:
     return ""
 
 
-#: The attribution the issue asks the line to carry, verbatim.
-ATTRIBUTION = (
-    "Procédé relevé par la revue de couverture (lecture du document entier "
-    "après les phases profondes), pas par les phases profondes : "
-)
+#: The attribution the line carries, without the history of our phases (#4322).
+ATTRIBUTION = "Procédé relevé par la revue de couverture : "
 
 
 # --- witness (a): the review's fallacy reaches the procédé channel ----------
