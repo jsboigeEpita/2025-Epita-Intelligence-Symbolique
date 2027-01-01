@@ -157,6 +157,21 @@ def test_setaf_emitted_member_count_checks_distinct_raw_members():
     )
 
 
+def test_setaf_recorded_proper_subset_is_separate_from_singletons():
+    attacks = [
+        {"attackers": ["a", "b", "c"], "target": "d"},
+        {"attackers": ["a", "b"], "target": "d"},
+    ]
+    state = {
+        "dung_frameworks": {"frame": {"formalism_specific": {"set_attacks": attacks}}}
+    }
+    statement = "une coalition de 3 arguments (« a », « b », « c ») renverse « d »"
+    assert census.setaf_component_verdict(state, statement, "singletons") == "true"
+    assert census.setaf_component_verdict(state, statement, "subsets") == "false"
+    attacks[1]["target"] = "elsewhere"
+    assert census.setaf_component_verdict(state, statement, "subsets") == "true"
+
+
 def test_structured_findings_are_counted_but_not_certified(monkeypatch):
     monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [])
     monkeypatch.setattr(census, "project_global_findings", lambda state: [])
