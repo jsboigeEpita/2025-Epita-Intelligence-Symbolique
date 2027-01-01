@@ -419,3 +419,41 @@ def test_modal_count_excludes_unasked_propositional_bases():
     }
     assert formal_count_verdict(state, "modal", "a vérifié 1 théorie") == "true"
     assert formal_count_verdict(state, "modal", "a vérifié 2 théories") == "false"
+
+
+def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
+    signals = [SimpleNamespace(lens="bipolar")]
+    candidates = [SimpleNamespace(unit_id="a", signals=signals)]
+    monkeypatch.setattr(
+        census,
+        "build_act2_evidence",
+        lambda state: SimpleNamespace(lens_convergences=candidates),
+    )
+    monkeypatch.setattr(
+        census,
+        "apply_convergence_sentences",
+        lambda text, evidence, state: (text + " composed", ""),
+    )
+    monkeypatch.setattr(
+        census, "_sentence_and_anchor", lambda *args: ("composed", "anchor")
+    )
+    state = {
+        "act2_narrative": "existing",
+        "raw_text": "source",
+        "identified_arguments": {"a": "source"},
+    }
+    assert census.direct_convergence_screen(state) == {
+        "candidates": 1,
+        "present_unverified": 1,
+        "already_present": 0,
+        "newly_inserted": 1,
+    }
+    candidates[0].signals = [SimpleNamespace(lens=census.LENS_DUNG)]
+    assert census.direct_convergence_screen(state) == {
+        "candidates": 1,
+        "dung_unclassified": 1,
+        "present_unverified": 0,
+        "already_present": 0,
+        "newly_inserted": 0,
+    }
+    assert census.direct_convergence_screen({}) == {"missing_narrative": 1}

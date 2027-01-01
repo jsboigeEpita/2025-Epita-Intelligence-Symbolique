@@ -28,8 +28,16 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (  # noqa: E402
+    build_act2_evidence,
+)
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (  # noqa: E402
     _collect_structured_arg_findings,
+)
+from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
+    LENS_DUNG,
+    _sentence_and_anchor,
+    apply_convergence_sentences,
 )
 from argumentation_analysis.reporting.restitution.global_projection import (  # noqa: E402
     project_global_findings,
@@ -974,6 +982,42 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Replay direct Act II insertion; presence is not a truth verdict.
+
+    Dung rewrites the sentence after construction and is left unclassified.
+    A missing recorded narrative is not treated as an empty act.
+    """
+    counts: Counter[str] = Counter()
+    narrative = state.get("act2_narrative")
+    if not isinstance(narrative, str) or not narrative:
+        counts["missing_narrative"] += 1
+        return counts
+    view = SimpleNamespace(**state)
+    evidence = build_act2_evidence(view)
+    rendered, _ = apply_convergence_sentences(narrative, evidence, view)
+    document = state.get("raw_text")
+    units = state.get("identified_arguments")
+    if not isinstance(document, str) or not isinstance(units, Mapping):
+        counts["missing_sources"] += 1
+        return counts
+    sentences: set[str] = set()
+    for convergence in evidence.lens_convergences:
+        counts["candidates"] += 1
+        if any(signal.lens == LENS_DUNG for signal in convergence.signals):
+            counts["dung_unclassified"] += 1
+            continue
+        sentence, _ = _sentence_and_anchor(
+            convergence, str(units.get(convergence.unit_id, "")), document
+        )
+        if sentence and sentence in rendered:
+            sentences.add(sentence)
+    counts["present_unverified"] = len(sentences)
+    counts["already_present"] = sum(sentence in narrative for sentence in sentences)
+    counts["newly_inserted"] = len(sentences) - counts["already_present"]
+    return counts
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", type=Path, help="directory of recorded states")
@@ -992,8 +1036,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         state = inner if isinstance(inner, dict) else raw
         counts = measure(state)
         totals.update(counts)
+        totals.update(
+            {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
+        )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    print(
+        f"unverified.direct_convergence candidates={totals['direct_candidates']} "
+        f"present={totals['direct_present_unverified']} "
+        f"already_present={totals['direct_already_present']} "
+        f"newly_inserted={totals['direct_newly_inserted']} "
+        f"missing_narrative={totals['direct_missing_narrative']} "
+        f"missing_sources={totals['direct_missing_sources']} "
+        f"dung_unclassified={totals['direct_dung_unclassified']}"
+    )
     print(
         "specialist_roles.corroborant "
         f"said={totals['said']} false={totals['false']} "
