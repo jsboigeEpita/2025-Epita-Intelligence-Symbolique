@@ -191,6 +191,34 @@ def test_woven_result_carries_the_extracted_question():
     ), "#1914: the marker line must be extracted into the structured carrier"
 
 
+def _question_read_back(question):
+    import asyncio
+
+    narrative = f"### Le texte\n\nCadrage.\n\nQUESTION INTERPRÉTATIVE : {question}\n"
+    return asyncio.run(
+        build_act1_framing(_political_state(), llm_callable=_stub_llm(narrative))
+    ).interpretive_question
+
+
+def test_a_long_question_is_kept_to_its_last_word():
+    """The report prints the question under its own heading. Forty-three of 931
+    recorded questions ended there in the middle of a word; the longest had 531
+    characters."""
+    question = (
+        "La décision promue résiste-t-elle à l'examen "
+        + "de ses appuis factuels, " * 21
+        + "ou repose-t-elle sur la seule autorité de celui qui parle ?"
+    )
+    assert 531 < len(question) < 700
+    assert _question_read_back(question) == question
+
+
+def test_a_runaway_paragraph_under_the_marker_is_still_bounded():
+    read_back = _question_read_back("mot " * 2000)
+    assert len(read_back) < 1000
+    assert read_back.endswith("[…]")
+
+
 def test_unrequested_announced_point_is_not_extracted():
     import asyncio
 
