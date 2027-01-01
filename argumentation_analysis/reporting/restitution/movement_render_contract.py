@@ -128,7 +128,7 @@ if TYPE_CHECKING:  # pragma: no cover — typing only, never a runtime cycle
 #: parseable form the check below reads back. The movements' count is not
 #: asked: the pipeline counts it (:func:`render_count_line`).
 MOVEMENT_COUNT_RULE = (
-    "- CHAQUE mouvement remis ci-dessus a droit à un battement, et chaque "
+    "- CHAQUE mouvement remis ci-dessus a droit à un paragraphe, et chaque "
     "constat de la revue de couverture que le bloc liste a droit à être "
     "nommé dans la clôture du récit. Les constats que la clôture ne reprend "
     "pas se comptent à la fin, sous la forme exacte « N constats de "
@@ -137,7 +137,7 @@ MOVEMENT_COUNT_RULE = (
 
 #: #4322 — the same right to a beat, without the count: the writer that
 #: receives only what says something about the document is asked for no tally.
-MOVEMENT_BEAT_RULE = "- CHAQUE mouvement remis ci-dessus a droit à un battement.\n"
+MOVEMENT_BEAT_RULE = "- CHAQUE mouvement remis ci-dessus a droit à un paragraphe.\n"
 
 #: #3560, coordinator finding 14/11 — is the REVIEW-ITEM channel's treatment
 #: measure PROVEN on the recorded panel states? No, and the replay measured

@@ -218,9 +218,8 @@ class TestPromptHop:
         assert ASIDE in prompt
         assert "la conseillère Ada" in prompt
 
-    def test_the_act3_prompt_carries_the_support_count(self):
-        # #4060: the reader is told what the lens recorded — the count and
-        # the dependent texts — and the old figure wording is gone.
+    def test_the_act3_prompt_carries_support_without_a_count(self):
+        # #4389: keep the dependent texts without claiming their exact count.
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
             build_act3_prompt,
         )
@@ -228,6 +227,7 @@ class TestPromptHop:
         prompt = build_act3_prompt(
             build_act3_evidence(_state(players=[GROUNDED_PLAYER]))
         )
-        assert "2 arguments s'appuient sur ce passage" in prompt
+        assert "au moins un argument parmi" in prompt
+        assert "2 arguments s'appuient sur ce passage" not in prompt
         assert ", dans le cas de la conseillère Ada" in prompt
         assert "point d'articulation" not in prompt

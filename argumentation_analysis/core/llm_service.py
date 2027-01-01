@@ -296,6 +296,9 @@ def assert_declared_route(base_url: str, model_id: str, source: str) -> None:
 
 
 _ANTHROPIC_BASE_URL_DEFAULT = "https://api.anthropic.com/v1"
+#: The SDK's own default, spelled once (#4393): the plain OpenAI client and
+#: the line that names its route both read it in ``_plain_openai_base_url``.
+_OPENAI_BASE_URL_DEFAULT = "https://api.openai.com/v1"
 
 
 def _resolve_named_anthropic_route() -> Optional[Tuple[str, str, str]]:
@@ -326,6 +329,25 @@ def _resolve_named_anthropic_route() -> Optional[Tuple[str, str, str]]:
         os.environ.get("ANTHROPIC_BASE_URL") or ""
     ).strip() or _ANTHROPIC_BASE_URL_DEFAULT
     return api_key, base_url, model_id
+
+
+def _plain_openai_base_url() -> str:
+    """The address the plain OpenAI client holds (#4393).
+
+    ``OPENAI_BASE_URL`` when it is set, the SDK's default otherwise. The
+    resolver of the module and the service read it here, so the line that
+    names the route and the client that calls it are told by one place —
+    on 01/01 they disagreed on a seat whose route was a relay: the line
+    said the SDK's default, 4 times, while the client held the relay.
+    """
+    raw_base_url = os.environ.get("OPENAI_BASE_URL")
+    if raw_base_url is not None and raw_base_url.strip() == "":
+        logger.warning(
+            "OPENAI_BASE_URL is set to an empty string (#2281) — using the "
+            "default endpoint. Remove the line from .env (empty ≠ absent)."
+        )
+        raw_base_url = None
+    return raw_base_url or _OPENAI_BASE_URL_DEFAULT
 
 
 def resolve_chat_endpoint(
@@ -396,14 +418,7 @@ def resolve_chat_endpoint(
             "configured. Remove the line from .env (empty ≠ absent)."
         )
     api_key = raw_key or ""
-    raw_base_url = os.environ.get("OPENAI_BASE_URL")
-    if raw_base_url is not None and raw_base_url.strip() == "":
-        logger.warning(
-            "OPENAI_BASE_URL is set to an empty string (#2281) — using the "
-            "default endpoint. Remove the line from .env (empty ≠ absent)."
-        )
-        raw_base_url = None
-    base_url = raw_base_url or "https://api.openai.com/v1"
+    base_url = _plain_openai_base_url()
     model_id = os.environ.get("OPENAI_CHAT_MODEL_ID", default_model)
     model_id = substitute_obsolete_model(model_id)
     _log_resolved_llm_config(api_key, base_url, model_id, "OPENAI_API_KEY")
@@ -575,8 +590,11 @@ def create_llm_service(
         org_id = None
         log_base_url = client_base_url
         route_source = "ANTHROPIC_API_KEY+ANTHROPIC_CHAT_MODEL_ID"
-    elif use_openrouter:
+    # ``use_openrouter`` is true only for a non-empty OPENROUTER_BASE_URL; the
+    # second test tells the type checker what the first already guarantees.
+    elif use_openrouter and openrouter_base_url is not None:
         api_key = openrouter_api_key
+        # #4393 — the client and the line that names the route hold one address.
         client_base_url = openrouter_base_url
         # OpenRouter exige des slugs préfixés par le provider (ex. "openai/gpt-5-mini")
         model_id = substitute_obsolete_model(
@@ -584,9 +602,7 @@ def create_llm_service(
             "OPENROUTER_CHAT_MODEL_ID",
         )
         org_id = os.environ.get("OPENAI_ORG_ID")
-        log_base_url = (
-            openrouter_base_url or "https://api.openai.com/v1"
-        )  # truthy whenever use_openrouter — the fallback never fires
+        log_base_url = client_base_url
         route_source = "OPENROUTER_API_KEY+OPENROUTER_BASE_URL"
     else:
         api_key = os.environ.get("OPENAI_API_KEY")
@@ -595,9 +611,11 @@ def create_llm_service(
                 "OPENAI_API_KEY is set to an empty string (#2281). "
                 "Remove the line from .env or provide a real key — empty ≠ absent."
             )
-        client_base_url = None  # the SDK reads OPENAI_BASE_URL itself
+        # #4393 — the client is told its address here, and the line that
+        # names the route reads the same value: one resolution for both.
+        client_base_url = _plain_openai_base_url()
         org_id = os.environ.get("OPENAI_ORG_ID")
-        log_base_url = "https://api.openai.com/v1"
+        log_base_url = client_base_url
         route_source = "OPENAI_API_KEY"
 
     if not api_key:

@@ -24,7 +24,9 @@ PASSAGE = "Le vieux port reste ouvert aux barques du village"
 DOCUMENT = f"{PASSAGE}. La route suit le port. Le quai doit être refait."
 
 #: What the act prints of the finding.
-READ = f"2 arguments s'appuient sur le passage qui dit « {PASSAGE} »."
+READ = (
+    f"Le texte appuie au moins un autre argument sur le passage qui dit « {PASSAGE} »."
+)
 
 #: The counted form the writer's own sentence takes for that lens.
 COUNTED = "1 constat des relations de soutien entre arguments non repris sur 1"

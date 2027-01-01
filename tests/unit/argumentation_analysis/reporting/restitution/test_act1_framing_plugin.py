@@ -221,6 +221,7 @@ class TestKnownGenreGeneralSpectrum:
     def test_missing_genre_still_reports_absence(self):
         prompt = build_act1_prompt(build_act1_evidence(_state()))
         assert "genre non renseigné" in prompt
+        assert "battement" not in prompt.lower()
 
 
 class TestGenreDerivation:

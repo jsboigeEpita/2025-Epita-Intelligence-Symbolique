@@ -396,8 +396,10 @@ def _before_4252(prompt: str) -> str:
     """Undo what was reworded after the digests were measured, and only that."""
     from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
         REWORDED,
+        restore_4309_wording,
     )
 
+    prompt = restore_4309_wording(prompt, "act3")
     assert "[POINTS À TRANCHER —" not in prompt
     for entry in REWORDED:  # newest first: stop at what these digests already hold
         if entry.issue == "#4207":

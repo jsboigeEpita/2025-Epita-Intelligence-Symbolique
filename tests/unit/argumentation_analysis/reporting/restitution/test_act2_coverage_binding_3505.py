@@ -184,7 +184,7 @@ def test_an_empty_review_leaves_the_prompt_byte_identical():
 
     assert prompt_empty == prompt_bare
     assert "Examen de couverture" not in prompt_empty
-    assert "battement de clôture" not in prompt_empty
+    assert "paragraphe de clôture" not in prompt_empty
 
 
 # --- witness (c): the coverage walk's finding IS the movement ---------------

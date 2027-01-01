@@ -224,6 +224,7 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
             QUALITY_WEAK_FRACTION,
             independent_quality_fraction,
             independent_quality_population_spans_weak,
+            quality_lowered_by_a_fallacy,
         )
 
         fallacy_by_arg = _fallacy_targets(getattr(state, "identified_fallacies", None))
@@ -247,7 +248,16 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
                     f"du maximum applicable) — les axes se contredisent.",
                     (arg_id, "sophisme", "qualite"),
                 )
-            elif fraction < QUALITY_WEAK_FRACTION and quality_spans:
+            elif (
+                fraction < QUALITY_WEAK_FRACTION
+                and quality_spans
+                # #3394 ask 5 — a score the fallacy itself lowered is not a
+                # second method. The convergence count already refuses it, so a
+                # unit that has two witnesses without it keeps its line in the
+                # global block; the others were told as an agreement that the
+                # count denies.
+                and not quality_lowered_by_a_fallacy(qs)
+            ):
                 _add(
                     ROLE_CORROBORANT,
                     f"Les axes sophisme et qualité corroborent la faiblesse de "

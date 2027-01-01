@@ -49,6 +49,9 @@ def test_render_phrases_name_their_lens():
     )
     assert "bipolar" in ci.lenses_named("2 arguments s'appuient sur ce passage")
     assert "bipolar" in ci.lenses_named("1 argument s'appuie sur ce passage")
+    assert "bipolar" in ci.lenses_named(
+        "Le texte appuie au moins un autre argument sur le passage qui dit « A »."
+    )
     assert "aspic" in ci.lenses_named(
         "l'argumentation défaisable qualifie des attaques"
     )

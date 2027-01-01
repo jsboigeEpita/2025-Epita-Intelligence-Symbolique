@@ -281,6 +281,27 @@ class TestSpecialistRolesReadUnpenalisedQuality:
         roles = classify_specialist_roles(state)
         assert not any(r.role == ROLE_CORROBORANT and "arg_1" in r.cites for r in roles)
 
+    def test_weak_unit_the_fallacy_lowered_is_not_a_second_method(self):
+        # Weak before the penalty too, but the run applied it: the figure the
+        # reader sees is the lowered one, and the count refuses it (#3394).
+        # Told as « deux méthodes indépendantes s'accordent » on 6 of the 6
+        # corroborations of cycle 30.
+        state = self._roles_state(
+            {
+                "arg_1": _scored(0.2, penalty_applied=True, original=0.6),
+                "arg_2": _scored(0.9),
+            }
+        )
+        roles = classify_specialist_roles(state)
+        assert not any(r.role == ROLE_CORROBORANT for r in roles)
+        assert compute_argument_convergence(state)["arg_1"]["score"] == 1
+
+    def test_the_role_and_the_count_agree_on_a_unit_left_alone(self):
+        state = self._roles_state({"arg_1": _scored(0.3), "arg_2": _scored(0.9)})
+        roles = classify_specialist_roles(state)
+        assert any(r.role == ROLE_CORROBORANT for r in roles)
+        assert compute_argument_convergence(state)["arg_1"]["score"] == 2
+
     def test_genuinely_weak_unit_keeps_the_corroboration(self):
         state = self._roles_state(
             {
