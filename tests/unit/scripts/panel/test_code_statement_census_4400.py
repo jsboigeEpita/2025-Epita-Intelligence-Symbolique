@@ -132,6 +132,17 @@ def test_dung_truncated_quote_is_counted_and_not_certified(monkeypatch):
     assert counts["dung_opposition_edge_unknown"] == 1
 
 
+def test_coverage_count_checks_recorded_ids_not_phase_execution():
+    entry = {"k": 2, "N": 5, "unit_ids": ["a", "b"]}
+    state = {"analysis_coverage": {"quality": entry}}
+    assert census.coverage_count_screen(state) == {"said": 1, "true": 1}
+    entry["k"] = 1
+    assert census.coverage_count_screen(state) == {"said": 1, "false": 1}
+    entry.pop("unit_ids")
+    assert census.coverage_count_screen(state) == {"said": 1, "unknown": 1}
+    assert census.coverage_count_screen({}) == {}
+
+
 def test_extension_decodability_is_not_graph_decodability():
     frame = {"name": "verification_grounded", "extensions": {"all_members": ["a"]}}
     state = {"dung_frameworks": {"one": frame}}

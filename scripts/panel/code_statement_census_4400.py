@@ -49,6 +49,9 @@ from argumentation_analysis.reporting.restitution.lens_convergence import (  # n
 from argumentation_analysis.reporting.restitution.global_projection import (  # noqa: E402
     project_global_findings,
 )
+from argumentation_analysis.reporting.restitution.reading_record import (  # noqa: E402
+    format_coverage_ledger,
+)
 from argumentation_analysis.reporting.restitution.specialist_roles import (  # noqa: E402
     ROLE_CORROBORANT,
     classify_specialist_roles,
@@ -933,6 +936,42 @@ def quality_percentage_verdict(
     return "true" if displayed == f"{match.group(1)}%" else "false"
 
 
+def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Compare printed selection counts to recorded IDs, not actual phase execution."""
+    result: Counter[str] = Counter()
+    table = state.get("analysis_coverage")
+    if not isinstance(table, dict):
+        return result
+    lines = format_coverage_ledger(SimpleNamespace(**state))
+    line = next(
+        (s for s in lines if s.startswith("Unités examinées à chaque étape : ")), ""
+    )
+    entries = [
+        fig
+        for phase, fig in sorted(table.items())
+        if phase != "anchor_census" and isinstance(fig, dict) and "k" in fig
+    ]
+    segments = line.partition(": ")[2].split(" ; ") if line else []
+    for index, fig in enumerate(entries):
+        result["said"] += 1
+        ids = fig.get("unit_ids")
+        match = (
+            re.search(r" (-?\d+) sur (?:\d+|\?)(?: |$)", segments[index])
+            if index < len(segments)
+            else None
+        )
+        if (
+            not isinstance(ids, list)
+            or not all(isinstance(x, str) for x in ids)
+            or match is None
+        ):
+            verdict = "unknown"
+        else:
+            verdict = "true" if int(match.group(1)) == len(ids) else "false"
+        result[verdict] += 1
+    return result
+
+
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
@@ -1263,6 +1302,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         counts = measure(state)
         totals.update(counts)
         totals.update(
+            {f"coverage_ids_{k}": v for k, v in coverage_count_screen(state).items()}
+        )
+        totals.update(
             {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
         )
         totals.update(
@@ -1273,6 +1315,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    print(
+        f"coverage.recorded_selection_count said={totals['coverage_ids_said']} "
+        f"true={totals['coverage_ids_true']} false={totals['coverage_ids_false']} "
+        f"unknown={totals['coverage_ids_unknown']}"
+    )
     print(
         f"unverified.direct_convergence candidates={totals['direct_candidates']} "
         f"present={totals['direct_present_unverified']} "
