@@ -27,6 +27,8 @@ from argumentation_analysis.orchestration.conversational_orchestrator import (
 # Short synthetic text (< 500 chars): the wide-net whole-text pass never
 # fires, so only the per-argument invocation needs patching.
 _SHORT_TEXT = "Texte synthétique pour le harnais parent, sans phrase de corpus."
+# #4284 — a quotation is recorded when the document carries it.
+_QUOTED = "On le répète ici : Tous les experts s'accordent sur ce point."
 
 
 def _harness(detection):
@@ -65,7 +67,7 @@ def _single_entry(state: UnifiedAnalysisState):
 class TestConfidenceAsField:
     async def test_measured_confidence_and_quote_reach_state_fields(self):
         """Born red on main: neither field is passed to add_fallacy."""
-        state = UnifiedAnalysisState(initial_text="x")
+        state = UnifiedAnalysisState(initial_text=_QUOTED)
         detection = {
             "fallacy_type": "appel_a_autorite",
             "justification": "Aucune source vérifiée n'étaye l'affirmation.",
@@ -180,7 +182,7 @@ class TestNeighborhood:
         """The fix must not disturb the count contract the Track KK / #648
         tests pin: registered detections still land, unusable types still
         skip."""
-        state = UnifiedAnalysisState(initial_text="x")
+        state = UnifiedAnalysisState(initial_text=_QUOTED)
         state.add_argument("Le premier argument synthétique.")
         detections = [
             {
@@ -235,7 +237,7 @@ class TestBoolConfidenceIsNotAMeasurement:
             _write_hierarchical_fallacy_to_state,
         )
 
-        state = UnifiedAnalysisState(initial_text="x")
+        state = UnifiedAnalysisState(initial_text=_QUOTED)
         output = {
             "fallacies": [
                 {

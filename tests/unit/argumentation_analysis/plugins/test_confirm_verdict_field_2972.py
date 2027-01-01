@@ -348,7 +348,10 @@ class TestTheStoredFallacyCarriesFields:
             _write_hierarchical_fallacy_to_state,
         )
 
-        state = UnifiedAnalysisState("Test text")
+        # #4284 — the document carries the quotation these rows give.
+        state = UnifiedAnalysisState(
+            "Test text: they claim the opposite of what they said."
+        )
         _write_hierarchical_fallacy_to_state({"fallacies": [fallacy]}, state, {})
         return list(state.identified_fallacies.values())[0]
 
@@ -410,7 +413,10 @@ class TestTheStoredFallacyCarriesFields:
             MultiFormatExporter,
         )
 
-        state = UnifiedAnalysisState("Test text")
+        # #4284 — the document carries the quotation, or it is not recorded.
+        state = UnifiedAnalysisState(
+            "Test text: they claim the opposite of what they said."
+        )
         state.add_argument("arg_1", "a claim")
         _write_hierarchical_fallacy_to_state(
             {

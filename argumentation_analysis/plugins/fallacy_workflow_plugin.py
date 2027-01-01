@@ -72,6 +72,7 @@ from argumentation_analysis.core.reading_window import (
     descent_text_and_selection,
     gather_k_calls,
     head_selection,
+    locate_quote,
     select_reading_head,
     selected_text,
 )
@@ -133,6 +134,18 @@ PROPOSITION_ABSTENTION_PROMPT = (
 #: #3784 — the key the per-argument template gains; "" leaves the template
 #: byte-identical for the document one-shot.
 PROPOSITION_TEST_JSON_KEY = ', "proposition_test": "present|none"'
+
+#: #4284 — what the document one-shot is asked beside the name of the fallacy:
+#: the words that commit it, in the terms the first sweep already uses (#3376).
+#: Only the document call carries the two fragments; the per-argument prompt,
+#: whose unit is the place, keeps its bytes.
+ONE_SHOT_QUOTE_ASK = (
+    "The quote is the words of the TEXT above that commit this fallacy, "
+    "copied verbatim, word for word, 40 to 200 characters, with no ellipsis "
+    "and no paraphrase. If you cannot quote them verbatim, give an empty "
+    'quote ("").\n'
+)
+ONE_SHOT_QUOTE_JSON_KEY = ', "quote": "..."'
 
 
 def proposition_test_fragments() -> Tuple[str, str]:
@@ -2598,6 +2611,11 @@ class FallacyWorkflowPlugin:
                             fallacy_type=lr.get("name", lr.get("name_fr", leaf_name)),
                             taxonomy_pk=current_pk,
                             widenet_occurrence_key=occurrence_key or "",
+                            # #4284 — where this branch was reading, when the
+                            # passage was found in the document.
+                            examined_passage=(
+                                quote if outcome.get("quote_located") else ""
+                            ),
                             taxonomy_path=current_node.get("path", ""),
                             explanation=lr.get("justification", ""),
                             confidence=lr.get("confidence"),
@@ -2960,6 +2978,9 @@ class FallacyWorkflowPlugin:
                     ),
                     taxonomy_pk=confirmed_pk,
                     widenet_occurrence_key=occurrence_key or "",
+                    # #4284 — where this branch was reading, when the
+                    # passage was found in the document.
+                    examined_passage=(quote if outcome.get("quote_located") else ""),
                     taxonomy_path=confirm_result.get("path", ""),
                     explanation=full_explanation,
                     confidence=confirm_result.get("confidence"),
@@ -4014,6 +4035,12 @@ class FallacyWorkflowPlugin:
         # the document one-shot keeps its pre-#3584 bytes.
         abstention = PROPOSITION_ABSTENTION_PROMPT if allow_no_proposition else ""
         proposition_json_key = PROPOSITION_TEST_JSON_KEY if allow_no_proposition else ""
+        # #4284 — a whole document's answer named a fallacy and no place: on
+        # c30, 25 findings of two documents reached the reader that way. The
+        # question is the first sweep's (#3376). A unit's walk is not asked:
+        # the unit is the place, and its prompt keeps its bytes.
+        quote_ask = "" if allow_no_proposition else ONE_SHOT_QUOTE_ASK
+        quote_json_key = "" if allow_no_proposition else ONE_SHOT_QUOTE_JSON_KEY
         prompt = (
             f"Analyze the following text:\n--- TEXT ---\n{windowed_text}\n--- END TEXT ---\n"
             f"{statement_block}{frame_block}\n"
@@ -4049,6 +4076,7 @@ class FallacyWorkflowPlugin:
             "corrects: do not flag it.\n"
             f"{abstention}"
             f"{caveat}{frame_instruction}"
+            f"{quote_ask}"
             "Rédige explanation en français, en deux phrases au plus ; "
             "conserve les noms de la taxonomie.\n"
             "Respond with ONLY a JSON object: "
@@ -4057,7 +4085,7 @@ class FallacyWorkflowPlugin:
             f'"move_author": "{move_author_values()}", '
             '"move_author_label": "...", '
             '"register_test": "proportionate|disproportionate"'
-            f"{proposition_json_key}{document_json_key}}}\n\n"
+            f"{proposition_json_key}{quote_json_key}{document_json_key}}}\n\n"
             f"--- TAXONOMY ---\n{compact_taxonomy}\n--- END ---"
         )
 
@@ -4180,6 +4208,14 @@ class FallacyWorkflowPlugin:
                         # honest. Same rule as every other lane
                         # (``fallacy_measured_fields``).
                         confidence, _quote = fallacy_measured_fields(parsed)
+                        # #4284 — kept only when the text this call read carries
+                        # it: a quotation the document does not hold is ours.
+                        quoted = parsed.get("quote")
+                        if not (
+                            isinstance(quoted, str)
+                            and locate_quote(windowed_text, quoted) >= 0
+                        ):
+                            quoted = ""
                         # #3180 — the move's author, when the reply stated it.
                         # #3741 — read on the frame, as at the descent sites:
                         # ``frame_parts`` is the SAME dict those sites read,
@@ -4292,6 +4328,7 @@ class FallacyWorkflowPlugin:
                                 fallacy_type=fallacy_name,
                                 taxonomy_pk=taxonomy_pk,
                                 explanation=explanation,
+                                problematic_quote=quoted.strip(),
                                 confidence=confidence,
                                 # #3771 — why it is None, in CoursIA's wording.
                                 confidence_note=_confidence_note(parsed),

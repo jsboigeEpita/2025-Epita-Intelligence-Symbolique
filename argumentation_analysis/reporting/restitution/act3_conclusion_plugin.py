@@ -172,6 +172,9 @@ from argumentation_analysis.agents.core.counter_argument.document_reply import (
 from argumentation_analysis.agents.core.counter_argument.outside_fact import (
     outside_fact_note,  # #4288 — does the objection rest on an outside fact
 )
+from argumentation_analysis.core.detection_placement import (  # #4284
+    quotation_of_document,
+)
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     confidence_of,  # #3231
     detector_confidence_note,  # #3231
@@ -209,6 +212,7 @@ from .virtuous_identification import (
     VirtuousModeAssessment,
     detect_virtuous_mode,
     fallacy_passage_attachments,  # #4251
+    unattached_speaker_fallacies,  # #4251, #4284
 )
 from .writer_record import (  # #4322 — what the writer receives of the record
     SCOPE_IS_SAID_ELSEWHERE,
@@ -808,7 +812,10 @@ class Act3Evidence:
     # the text attributes to one of its characters. Both are findings of the
     # record; the conclusion names them instead of printing « aucun point
     # faible localisé » beside them.
+    # #4284 — ``unattached_fallacies_total`` holds both kinds; the second field
+    # says how many of them quote a passage, which no argument we kept holds.
     unattached_fallacies_total: int = 0
+    unattached_fallacies_quoting: int = 0
     character_fallacies_total: int = 0
     # #3429 — the third parties the text actually NAMES for those reported
     # moves. Empty means the text named none, and the block must then say so
@@ -1164,8 +1171,11 @@ def _collect_weak_points(
                 definition=taxonomy_definition_note(fdata),
                 # #3572 item 105 — the span the detection itself quotes, so
                 # the justification is read beside the words it restates.
+                # #4284 — the document's words only: the states recorded before
+                # the writer checked carry our own sentence in that field.
                 quote=truncate_at_boundary(
-                    fdata.get("problematic_quote", ""), CITED_UNIT_TEXT_CAP
+                    quotation_of_document(state, fdata.get("problematic_quote")),
+                    CITED_UNIT_TEXT_CAP,
                 ),
                 detail_link=counted_list_note(state, fdata),
             )
@@ -3656,14 +3666,8 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         and is_speaker_move(d)
         and ((d.get("target_argument_id") or "") or str(_f) in _attachments)
     )
-    unattached_fallacies_total = sum(
-        1
-        for _f, d in fallacies.items()
-        if isinstance(d, dict)
-        and is_speaker_move(d)
-        and not (d.get("target_argument_id") or "")
-        and str(_f) not in _attachments
-    )
+    unattached_quoting, _unattached_silent = unattached_speaker_fallacies(state)
+    unattached_fallacies_total = unattached_quoting + _unattached_silent
     character_fallacies_total = sum(
         1
         for _f, d in fallacies.items()
@@ -3995,6 +3999,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         fallacies_total=fallacies_total,
         reported_fallacies_total=reported_fallacies_total,
         unattached_fallacies_total=unattached_fallacies_total,
+        unattached_fallacies_quoting=unattached_quoting,
         character_fallacies_total=character_fallacies_total,
         reported_fallacies_labels=reported_fallacies_labels,
         counters_total=counters_total,
@@ -4328,8 +4333,9 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     # Printed only when the record holds such a row, so a state without one
     # keeps the prompt byte-identical.
     _unattached_lines: List[str] = []
-    if evidence.unattached_fallacies_total:
-        _n_un = evidence.unattached_fallacies_total
+    _n_quoting = evidence.unattached_fallacies_quoting
+    _n_un = evidence.unattached_fallacies_total - _n_quoting
+    if _n_un:
         _unattached_lines.append(
             f"  - [sophisme du locuteur sans passage localisable] "
             f"{accord(_n_un, 'sophisme', 'sophismes')} "
@@ -4337,6 +4343,16 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "sans passage : la détection porte sur l'argumentation d'ensemble, "
             "pas sur une unité précise — ne la présente pas comme l'absence "
             "de point faible."
+        )
+    if _n_quoting:
+        # #4284 — these have a place in the text: said « sans passage », the
+        # conclusion would contradict the finding Act II shows.
+        _unattached_lines.append(
+            f"  - [sophisme du locuteur hors des arguments retenus] "
+            f"{accord(_n_quoting, 'sophisme', 'sophismes')} "
+            f"{accord(_n_quoting, 'relevé', 'relevés')} sur un passage du texte "
+            "qui n'appartient à aucun des arguments retenus — ce n'est pas "
+            "l'absence de point faible."
         )
     if _unattached_lines:
         if weaknesses_lines.strip() == "(aucun point faible localisé)":

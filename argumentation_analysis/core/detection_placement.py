@@ -16,6 +16,14 @@ both are recoverable WITHOUT a model call:
    passage no identified argument holds, or passages spread over several
    arguments.
 
+A third source came with the c30 cycle: the **examined passage**. The
+taxonomy descent is opened on a passage the first sweep quoted, and its
+verdict is given on the text around it. That passage was kept on the run's
+private plan and lost at the confirmation: ten findings of ten reached the
+reader with nothing to look at, and the run knew where each had been read.
+It is kept with its own origin, because it says where the detector was
+LOOKING, not which words commit the fault.
+
 The rules live HERE, once. The pipeline writer, the conversational writer
 and the Acte II evidence builder all read this module, so no two lanes can
 read the same finding differently (#1633 site 3, #3011 — one rule, both
@@ -32,6 +40,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from .reading_window import locate_quote, locate_quote_offsets
+
 #: #4284 — the shortest fragment that can be a passage. The rule of #2968:
 #: below this length a needle resolves to the first description that
 #: contains it, which is a guess and not an identification.
@@ -42,10 +52,15 @@ QUOTED_PASSAGE_MIN_CHARS = 20
 #: given by the detector — an absent field keeps the historical meaning
 #: « the detector quoted this ».
 PASSAGE_ORIGIN_JUSTIFICATION = "justification"
+#: #4284 — the passage the descent was opened on. Read by eye on the ten
+#: findings of c30 that had nothing else: eight carry the fault, two stand
+#: just beside it. So it is where the detector was looking, never « the
+#: words that commit it », and it never sets a target.
+PASSAGE_ORIGIN_EXAMINED = "examined"
 #: The closed vocabulary, exported — the gate that stores the field and
 #: the readers that read it share this tuple, never a literal copy
 #: (#1019: an unknown value is an absence, not a measurement).
-PASSAGE_ORIGINS = (PASSAGE_ORIGIN_JUSTIFICATION,)
+PASSAGE_ORIGINS = (PASSAGE_ORIGIN_JUSTIFICATION, PASSAGE_ORIGIN_EXAMINED)
 
 #: #4284 — why a detection keeps no target.
 #: ``no_passage``: neither the detector nor the justification quotes
@@ -303,6 +318,51 @@ def argument_owners(state: Any, start: int, end: int) -> Tuple[str, ...]:
         if offset <= start and end <= offset + len(quote):
             owners.append(str(arg_id))
     return tuple(owners)
+
+
+def quotation_of_document(state: Any, words: Any) -> str:
+    """The words a detection says it quotes, when the document carries them.
+
+    #4284 — the per-argument pass fills an empty quotation with the opening of
+    the unit it read, so that the writer can find the argument again. Where the
+    unit is our own sentence about the passage, that opening is ours too: 64 of
+    the 162 quotations those walks recorded on c30 are not in the document, and
+    the conclusion received them as « passage cité ». A state that carries no
+    document checks nothing and keeps the words as they came.
+    """
+    quote = words.strip() if isinstance(words, str) else ""
+    document = document_text(state)
+    return (
+        quote if quote and (not document or locate_quote(document, quote) >= 0) else ""
+    )
+
+
+def passage_in_document(state: Any, words: Any) -> Optional[QuotedPassage]:
+    """The passage of the document these words name, or None (#4284).
+
+    The rule is the one the justification's fragments follow (#2968): twenty
+    characters or more, found exactly once. The words are located by the
+    citation rule (``locate_quote_offsets``), which forgives the line breaks
+    and the typographic marks a model does not copy; the text handed back is
+    the document's own wherever only the line breaks differ.
+    """
+    document = document_text(state)
+    needle = words.strip() if isinstance(words, str) else ""
+    if not document or len(needle) < QUOTED_PASSAGE_MIN_CHARS:
+        return None
+    offsets = locate_quote_offsets(document, needle)
+    if len(offsets) != 1:
+        return None
+    start = offsets[0]
+    spaced = re.compile(r"\s+".join(re.escape(word) for word in needle.split()))
+    match = spaced.match(document, start)
+    end = match.end() if match else min(len(document), start + len(needle))
+    return QuotedPassage(
+        text=match.group(0) if match else needle,
+        start=start,
+        end=end,
+        owners=argument_owners(state, start, end),
+    )
 
 
 def place_from_justification(

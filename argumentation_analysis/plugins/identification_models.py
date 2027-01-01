@@ -259,6 +259,19 @@ class IdentifiedFallacy(BaseModel):
         default="",
         description="The exact quote from the text that exhibits the fallacy",
     )
+    # #4284 — where the descent was LOOKING when it confirmed: the passage the
+    # first sweep quoted and the window was centred on. Kept apart from
+    # ``problematic_quote``, which is the words that exhibit the fallacy: the
+    # fault may stand just beside the passage examined. Left out of the dump
+    # when empty, so a detection that names none serialises as it did before.
+    examined_passage: str = Field(
+        default="",
+        description=(
+            "The passage of the text the descent was opened on, when it was "
+            "found there (#4284) — where the detector read, not the words "
+            "that commit the fault"
+        ),
+    )
     widenet_occurrence_key: str = Field(
         default="",
         description="Located branch identity under the opt-in per-quote arm (#4066)",
@@ -376,6 +389,8 @@ class IdentifiedFallacy(BaseModel):
             data.pop("unreadable_fields", None)
         if isinstance(data, dict) and not data.get("widenet_occurrence_key"):
             data.pop("widenet_occurrence_key", None)
+        if isinstance(data, dict) and not data.get("examined_passage"):
+            data.pop("examined_passage", None)
         return data
 
 

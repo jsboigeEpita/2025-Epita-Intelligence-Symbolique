@@ -3150,6 +3150,9 @@ async def _run_parent_harness_fallback(
             _invoke_hierarchical_fallacy_per_argument,
             _invoke_hierarchical_fallacy,
         )
+        from argumentation_analysis.core.detection_placement import (
+            quotation_of_document,
+        )
         from argumentation_analysis.orchestration.state_writers import (
             fallacy_measured_fields,
             resolve_fallacy_placement,
@@ -3259,6 +3262,9 @@ async def _run_parent_harness_fallback(
             # the origin that says it was located. One rule, both lanes.
             placement = resolve_fallacy_placement(state, f, justification=justification)
             target_arg_id = placement.target_arg_id
+            # #4284 — same rule as the pipeline writer: only the document's
+            # own words are recorded as a quotation of it.
+            problematic_quote = quotation_of_document(state, problematic_quote)
             located_quote = "" if problematic_quote else placement.passage
             try:
                 if hasattr(state, "add_fallacy"):

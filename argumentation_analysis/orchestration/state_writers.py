@@ -25,9 +25,15 @@ from argumentation_analysis.core.fallacy_attribution import (
     settle_reported_moves,  # #3747
 )
 from argumentation_analysis.core.detection_placement import (  # #4284
+    PASSAGE_ORIGIN_EXAMINED,
     PASSAGE_ORIGIN_JUSTIFICATION,
+    UNATTACHED_REASON_NO_TARGET,
+    UNATTACHED_REASON_OUTSIDE,
+    UNATTACHED_REASON_SPREAD,
     JustifiedPlacement,
+    passage_in_document,
     place_from_justification,
+    quotation_of_document,
 )
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 from argumentation_analysis.orchestration.walk_outcomes import (
@@ -776,16 +782,25 @@ def resolve_fallacy_placement(
        that matches no argument and silently undermines nothing.
     3. text-match fallbacks (``target_argument`` / ``problematic_quote`` /
        ``explanation``) for wide-net fallacies with no grounded id.
-    4. #4284 — the fragments the JUSTIFICATION itself quotes. A passage of
+    4. #4284 — the place in the document of the passage the DETECTOR gives.
+       The argument whose recorded span holds it is the target; held by none
+       or by two, the detection keeps its passage and no target. Step 3 reads
+       our own wording of the arguments, often in another language than the
+       document's, so it cannot see this.
+    5. #4284 — the fragments the JUSTIFICATION itself quotes. A passage of
        twenty characters or more that the document carries exactly once
        (the rule of #2968) is a passage the detector saw. A target is set
        only when EVERY located passage falls in the SAME argument; two
        candidates mean no target (#1019). The passage is kept either way,
        and the reason the target stays empty travels with it.
+    6. #4284 — the passage the detector was READING when it confirmed
+       (``examined_passage``), when nothing above gives one. It never sets a
+       target: it says where the detector was looking, and the fault may
+       stand just beside.
 
     ``justification`` is the text the record will CARRY (the caller knows
     it; the record's own words may carry the run's tags). It is read only
-    by step 4 — the other steps read the payload.
+    by step 5 — the other steps read the payload.
 
     Returns an empty placement when nothing resolves — the caller must not
     guess (#1019).
@@ -810,18 +825,38 @@ def resolve_fallacy_placement(
         target_arg_id = _resolve_target_arg_id(state, fallacy.get(key, ""))
     if target_arg_id:
         return JustifiedPlacement(target_arg_id=target_arg_id)
-    # #4284 — the justification's own quotations, the last attempt: it is
-    # the only step that reads the DOCUMENT the arguments are spans of.
+    # #4284 — from here on, the steps read the DOCUMENT the arguments are
+    # spans of.
+    given_quote = str(fallacy.get("problematic_quote") or "")
+    given = passage_in_document(state, given_quote)
+    if given is not None:
+        if len(given.owners) == 1:
+            return JustifiedPlacement(target_arg_id=given.owners[0])
+        return JustifiedPlacement(
+            reason=(
+                UNATTACHED_REASON_SPREAD if given.owners else UNATTACHED_REASON_OUTSIDE
+            )
+        )
     text = justification or str(
         fallacy.get("justification") or fallacy.get("explanation") or ""
     )
     placement = place_from_justification(
         state,
         text,
-        given_quote=str(fallacy.get("problematic_quote") or ""),
+        given_quote=given_quote,
     )
     if placement.passages:
         placement.passage_origin = PASSAGE_ORIGIN_JUSTIFICATION
+        return placement
+    examined = (
+        None
+        if quotation_of_document(state, given_quote)
+        else passage_in_document(state, fallacy.get("examined_passage"))
+    )
+    if examined is not None:
+        placement.passages = [examined]
+        placement.passage_origin = PASSAGE_ORIGIN_EXAMINED
+        placement.reason = UNATTACHED_REASON_NO_TARGET
     return placement
 
 
@@ -1502,6 +1537,9 @@ def _write_hierarchical_fallacy_to_state(
             state, f, justification=full_justification
         )
         target_arg_id = placement.target_arg_id
+        # #4284 — read after the placement: the writer may need the words to
+        # find the argument again, and only the document's are a quotation.
+        problematic_quote = quotation_of_document(state, problematic_quote)
         # The detector's own citation keeps its place: it is the
         # detector's wording. When it gave none, the passage located in the
         # document is stored instead — with the origin that says it was

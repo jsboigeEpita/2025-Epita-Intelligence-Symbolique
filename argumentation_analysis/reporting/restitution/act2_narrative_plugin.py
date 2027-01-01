@@ -85,7 +85,9 @@ from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
 )
 from argumentation_analysis.core.detection_placement import (  # #4284
+    PASSAGE_ORIGIN_EXAMINED,
     place_from_justification,
+    quotation_of_document,
     unattached_reason_label_fr,
 )
 from argumentation_analysis.core.modal_axis import (  # #4301
@@ -378,6 +380,9 @@ class UnattachedFinding:
     # own citation, or the one its justification quotes. Empty when none
     # could be located — the reason then says so.
     passage: str = ""
+    # True when the passage is where the detector was READING and not the
+    # words it quotes (``PASSAGE_ORIGIN_EXAMINED``): the line says which.
+    examined: bool = False
     # The closed vocabulary of ``core.detection_placement`` (a reason
     # travels as a key, never as prose: the sentence is printed here).
     reason: str = ""
@@ -1551,7 +1556,7 @@ def _unattached_finding(
     the state carries no document: the reason then names the absence.
     """
     justification = str(fdata.get("justification", "") or "")
-    given_quote = str(fdata.get("problematic_quote", "") or "")
+    given_quote = quotation_of_document(state, fdata.get("problematic_quote"))
     placement = place_from_justification(state, justification, given_quote=given_quote)
     passage = given_quote or placement.passage
     return UnattachedFinding(
@@ -1562,6 +1567,8 @@ def _unattached_finding(
             justification, _JUSTIFICATION_CAP, _JUSTIFICATION_TAIL_CAP
         ),
         passage=truncate_at_boundary(passage, _UNATTACHED_PASSAGE_CAP),
+        examined=bool(given_quote)
+        and fdata.get("passage_origin") == PASSAGE_ORIGIN_EXAMINED,
         reason=placement.reason,
     )
 
@@ -2794,7 +2801,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             if finding.family:
                 line += f" (famille : {finding.family})"
             if finding.passage:
-                line += f" — passage du texte : « {finding.passage} »"
+                kind = "passage examiné" if finding.examined else "passage du texte"
+                line += f" — {kind} : « {finding.passage} »"
             else:
                 # no passage: say why, in the vocabulary's own sentence.
                 line += f" — {unattached_reason_label_fr(finding.reason)}"
@@ -2811,6 +2819,16 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 "non nommée ici (liste bornée)."
             )
         named_block = "\n".join(named_lines)
+        examined_note = (
+            "Un « passage examiné » est l'endroit du texte que le détecteur "
+            "lisait : le procédé s'y trouve ou se trouve juste à côté, rien ne "
+            "dit que ces mots-là le commettent.\n"
+            if any(
+                finding.examined
+                for finding in evidence.unattached_findings[:_UNATTACHED_MAX_FINDINGS]
+            )
+            else ""
+        )
         unattributed_block = (
             f"DÉTECTIONS NON RATTACHÉES : "
             f"{accord(n_unattr, 'sophisme détecté', 'sophismes détectés')} "
@@ -2818,7 +2836,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             f"dans AUCUN mouvement ci-dessus et {est_compte} "
             f"dans les dérapages localisés. Les voici, nommés — type, "
             f"passage du texte quand il a pu être localisé, raison du "
-            f"détecteur :\n{named_block}\n"
+            f"détecteur :\n{named_block}\n{examined_note}"
             f"Si tu les évoques, dis-le "
             f"honnêtement — sans argument cible identifié — et "
             f"ne leur invente NI cible NI mouvement d'accueil.\n\n"
@@ -2826,7 +2844,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         if document_only:
             unattributed_block = (
                 "PROCÉDÉS RELEVÉS SUR UN PASSAGE QU'AUCUN MOUVEMENT CI-DESSUS "
-                f"NE PORTE :\n{named_block}\n"
+                f"NE PORTE :\n{named_block}\n{examined_note}"
                 "Si tu les évoques, cite leur passage ; ne leur invente ni cible "
                 "ni mouvement.\n\n"
             )
