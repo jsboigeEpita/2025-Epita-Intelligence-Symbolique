@@ -61,14 +61,46 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
         else " ; nombre de méthodes non enregistré"
     )
     rows = [f"Passage placé en tête : {passage(winner)}{size}{count}."]
+    from .cited_units import qualitative_support_band
+
+    support = decision.get("support_by_option")
+    support = support if isinstance(support, dict) else {}
+    if isinstance(methods, int) and not isinstance(methods, bool) and methods > 0:
+        for option, n_support in support.items():
+            if (
+                not isinstance(n_support, int)
+                or isinstance(n_support, bool)
+                or not 0 < n_support <= methods
+            ):
+                continue
+            band = qualitative_support_band(
+                n_support, methods, decision.get("winner_basis")
+            )
+            if band:
+                rows.append(f"Soutien de {passage(str(option))} : {band}.")
     by_option = decision.get("methods_by_option")
     if isinstance(by_option, dict):
         for option, names in by_option.items():
-            if str(option) == winner or not isinstance(names, list):
+            if not isinstance(names, list):
                 continue
             names = [name for name in names if isinstance(name, str) and name.strip()]
             if names:
-                rows.append(
-                    f"Autre préférence : {passage(str(option))} ({', '.join(names)})."
+                label = (
+                    "Méthodes pour le passage en tête"
+                    if str(option) == winner
+                    else "Autre préférence"
                 )
+                rows.append(f"{label} : {passage(str(option))} ({', '.join(names)}).")
+    protocols = decision.get("consensus_protocols")
+    if isinstance(protocols, dict):
+        for protocol, option in protocols.items():
+            if isinstance(option, str) and option.strip():
+                rows.append(f"Protocole de consensus {protocol} : {passage(option)}.")
+    from argumentation_analysis.agents.core.governance.coalition_play import (
+        coalition_note,
+    )
+
+    coalition = coalition_note(decision)
+    if coalition:
+        rows.append(coalition)
     return ["### Vote de la délibération", "", *[html.escape(row) for row in rows], ""]

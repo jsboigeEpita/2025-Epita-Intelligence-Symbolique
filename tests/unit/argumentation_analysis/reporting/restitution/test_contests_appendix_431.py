@@ -69,7 +69,10 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
                 "winner_provenance": "vote_aggregate",
                 "vote_population": {"k": 2, "N": 8},
                 "n_methods_decided": 3,
+                "support_by_option": {"a": 2, "b": 1},
                 "methods_by_option": {"a": ["majority"], "b": ["borda"]},
+                "consensus_protocols": {"raft": "b"},
+                "manipulability": {"players": ["p"], "winner": "b"},
             }
         ],
     }
@@ -77,8 +80,13 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
     assert "First option" in rendered
     assert "2 passages sur 8" in rendered
     assert "3 méthodes ont décidé" in rendered
+    assert "2 des 3 scrutins" in rendered
+    assert "1 des 3 scrutins" in rendered
     assert "Other option (borda)" not in rendered  # passage is quoted
     assert "« Other option » (borda)" in rendered
+    assert "Méthodes pour le passage en tête : « First option » (majority)" in rendered
+    assert "Protocole de consensus raft : « Other option »" in rendered
+    assert "Manipulabilité" in rendered
     assert "pas de contenu de corpus" not in rendered
 
 
