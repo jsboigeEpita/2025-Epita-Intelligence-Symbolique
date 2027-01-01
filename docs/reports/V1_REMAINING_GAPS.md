@@ -13,6 +13,87 @@ means that this inventory cannot establish the classification. **Fixable**
 means a concrete repair route exists, not that it has been shown effective on
 c30. A scoped limit is recorded separately below; it is not a universal claim about a lens.
 
+## 1. Still open to a reader of a report written today
+
+The counts are **c30 where specified**, not a fresh measurement after every
+repair. A repair under review is not treated as merged. A historical count is
+not a count of defects in today's report. Classifications below are a working
+assessment for the 4 January checkpoint, not an exhaustion decision.
+
+| What the reader can meet | c30 extent | Issue | Classification and next evidence (checkpoint 4 January) |
+| --- | --- | --- | --- |
+| An objection is contradicted by the surrounding text. | 6 of 46 printed objections, on 3 documents; 5 further arguable. | #4391 | **Fixable:** test a separate post-writing check; two context-window trials failed and the issue closed without that repair. |
+| An objection already answered in the document is presented without the answer. | Defect count not established. | #4176 | **Fixable:** test a new answer-with-reason question; the prior trial achieved 59% precision and the issue closed without that repair. |
+| A finding on a named passage can lose its recorded reason before writing. | 41 of 205 fallacies on named passages lacked their reasons in Act II's prompt, across 6 states. Control reports told 24 and 28 of 41; the reader loss is 13–17, not 41. | #4441 | **Fixable:** #4448 supplies passages and reasons. A first rewrite told 35/41 but missed the claim-recovery bar; a second draw decides the predeclared two-draw rule. |
+| A historical detail can be false although presented as known. | 13 of 61 facts on 7 of 9 texts; at least 4 reports repeated one. | #4442 | **Fixable:** test independent re-questioning against the hand reading; if its retention bars fail, keep only facts confirmed by the document and record. |
+| The same fallacy-family list and a note about the taxonomy recur. | 9 of 9 reports repeat the taxonomy note; all eight families are named. | #4444 | **Fixable:** compare the two predeclared alternatives with today's page and a no-paragraph control; if neither wins, withdraw the internal-table note. |
+| A line in a multi-voice document is attributed to the wrong voice. | 11 of 26 manually checked false sentences across four versions, on one play. | #4435 | **Fixable:** derive and propagate turn labels, then run the prescribed blinded voice and claim-recovery trials. |
+| Debate uses objections for other passages and leaves its labels in exchanges. | 7 of 45 objections given to the debate concern a debated argument, across 9 states; 26 of 30 exchanges contain internal labels. | #4431 | **Fixable:** join usable objections by argument and test the predeclared debate arms. Not every recorded objection is usable without qualification. |
+| The fallacy lens misses important passages or does not warn adequately. | One reader: 11 of 12 warnings with the opening section; one opening sentence drew severe votes. | #4138 | **Undecided:** compare both judge families and independently read the passages before deciding the default. |
+| The report discusses its own instruments rather than the document. | Six argued documents: 51% of Act II and 34% of Act III by the frozen character count. | #4322 | **Fixable:** compare a revised writer with controls for false statements and recovered claims; the latest unmerged trial reduced instrument sentences from 63–68 to 1–2 but missed one of five bars. |
+| Recorded findings can fail to reach the report with their passages. | Of 22 structured Act III findings, one collective attack lacked passages. | #3560 | **Fixable:** read the next draw after #4383 and verify substantive findings and their passages. |
+| Whole-document findings can remain unplaced. | 40 of 205 findings in ten states lacked a target; one report gave a bare count for 23. | #4284 | **Fixable:** on the next ten states check the issue's placement and quotation bars after #4384 and #4387. |
+| Whole claims may be missing despite a map. | First judge: one severe omission item in each main arm, among 54 and 53 records. | #3511 | **Undecided:** apply the same-floor comparison after the second judge reads on 4 January. Item votes are not distinct omissions. |
+| Analysis can overlook central claims on long texts. | c27b: thesis lacked three named lens results in 3 of 5 long documents; c30 count not established. | #4081 | **Fixable:** test prioritisation against lost coverage and measure the reader-facing effect. |
+| A source record can misstate the document. | c30 class count not established; c27a/b had 8 severe item-votes on one document. | #4037 | **Undecided:** wait for recurrence on two documents in one judged cycle or an independent consistency check. |
+| A fallacy record can overstate scope or attribute editorial material to a speaker. | c30 class count not established; historical votes and the evasion subclass are distinct populations. | #3741 | **Undecided:** measure scope and attribution bars; resume the evasion subclass on its specified severe-vote event. |
+| Code-composed sentences can misstate their records. | Full c30 template population not yet inventoried; individual checks and defects are tracked separately. | #4400 | **Fixable:** complete the independent census and open a separate issue for each false template; do not infer prevalence from examples. |
+| A writer can change a correct record into a false claim. | One observed wrong-title statement; 3 of 11 judge records for two texts printing it marked it severe. | #3572 | **Undecided:** reconsider a title check on further cases; a general checker needs the stated reader-agreement bar. |
+| Findings vary between draws without conveying instability. | c30 not measured; on nine c27 documents mean Jaccard was 0.21 for leaves and 0.73 for families. | #4030 | **Fixable:** test a reader display of unsettled labels or cross-draw agreement; effect on verdict remains unproved. |
+| A zero-attack graph can be used as evidence of weakness. | Two sentences on two c30 reports in one reading; completeness not established. | #4322, no dedicated issue yet | **Fixable:** check newly drawn acts after removal of the graph from writer material; open a separate issue if the class recurs. |
+| A map heading can alter punctuation inside a quotation. | 1 of 190 recorded heading snippets differed after whitespace normalization. | #4437, PR #4438 | **Fixable:** review the repair and read a new report; replay matched 203/203 emitted snippets but did not validate historical positions or budgets. |
+| A modal lens may claim a verdict without a modal formula. | No such sentence among nine modality mentions in ten c30 reports; other cross-class conflicts remain. | #4301 | **Fixable:** remove modal and its dependent solver from the main workflow under the coordinator's decision; address cross-class questions separately. |
+| The interactive page cannot form the intended fallacy-exclusion argument set. | c30 distinct-document count not established; none of 453 recorded sets in the wider census was the intended set. | #4370 | **Fixable:** resolve targets by identifier and recheck the restored reader; the page section is withheld meanwhile. |
+| The debate page can claim completion without an exchange; a missing semantic lens can look completed. | One browser visit each; not panel-wide counts. | #4419, #4420; PR #4433 | **Fixable:** review the proposed extraction and unavailable-status changes; test both success and failure paths. |
+| A browser displays raw markup, internal codes, stored notation, unmarked cuts or the full input as an argument. | One browser visit; panel-wide counts not established. | #4421–#4425 | **Fixable:** repair each named rendering or selection path and browser-test it against the issue's controls. |
+| A demand may conflict with an asserted impossibility without a lens asking the question. | Six earlier conflicts found again across four c30 documents; the cross-class screen missed them. | #4427 | **Undecided:** run the predeclared trial and zero-shot comparison; no new lens before the inventory reading. |
+
+## 2. Repaired on main since the c30 draw; next draw not yet read
+
+Each row names what the next draw must establish. The c30 count is historical,
+not a claim that the repaired code still emits the defect.
+
+| Earlier reader-facing defect | c30 extent | Repair | Next draw |
+| --- | --- | --- | --- |
+| English fragments, cut reasons or internal identifiers. | Complete English-fragment count not established; 98 identifier occurrences after technical notes. | #4271, #4376 | Read language, reasons and identifiers in the new report. |
+| Outside-fact objections lacked qualification. | 4 of 46 objections outside the text, none unlabelled. | #4288 | Check qualification and distinguish it from truth verification. |
+| Computed contradiction presented as document evidence. | No belief-revision mention before notes in ten reports. | #4224, #4225 | Check for recurrence in other shapes. |
+| A named person, place or content was falsely said absent. | Two contradicted content-absence sentences on two reports. | #3748 | Read a draw with the existing check on and measure removals. |
+| An unrelated script interrupts French prose. | Two occurrences in two of seven reports read; a literal screen of ten found those two. | #4368, #4434 | Check rewrite and withdrawal while preserving scripts in the source. |
+| A real quotation is attributed to the wrong player. | 1 of 22 player quotations in ten documents. | #3556, #4394 | Count wrong attributions and correct quotations retained or lost. |
+| Rival reading names and votes occupy the acts without enough explanation. | 13 of 16 contest sentences across six reports lacked an explanation of at least one fault. | #4309, #4401 | Read acts and the appendix after moving the contests and vote. |
+| A quality score is presented as independent of the fallacy that lowered it. | Three reader statements in one report; six affected role lines across nine states. | #4398 | Read new acts and retain independently supported convergence. |
+| A closing question is cut mid-word. | One question in nine reports with the exact heading. | #4397 | Check the next report and retain a bound. |
+| Bipolar support counts are unreliable or findings fail to reach the reader. | Three c30 reports named support findings; 4 of 18 printed counts were right across c28 and c30. | #4389, #3544 | Read support wording and compare the new report with zero-shot. |
+| Collective attacks omit passages; unplaced findings lose their quotations. | One of 22 structured findings lacked passages; placement denominator is tracked separately. | #4383, #4384, #4387 | Read the collective finding and apply #4284's next-draw placement bars. |
+| A standalone synthesis uses a generated explanation as a quotation. | Before repair, 205 spans absent in a ten-state replay, not historical report occurrences. | #4430 | Check a new render and the conservative passage-withholding trade-off. |
+| A Dung opposition quotation is cut open. | Five statements in current-code replay on four states, not historical report counts. | #4414, #4418 | Verify complete or explicitly omitted quotations in the new writer material. |
+| An objection derived from a fallacy is counted as independent agreement; some objections have no named target. | 35 convergence lines on five documents; 24 of 64 listed objections had empty targets. | #4439, #4440 | Rebuild and read the prompts and acts; check that independent agreement and target wording are supported. |
+| French-page quality appreciations appear in English. | Eight strings in one browser visit; c30 report prevalence not established. | #4426, #4432 | Check both language controls and the first post-merge cycle. |
+| SETAF collective attacks, appendix omission, or other repaired record-to-reader paths lose context. | See individual issue measurements in the detailed evidence below; not one combined count. | #4417, #4428; #4383 | Check the first new report against the relevant recorded inputs. |
+
+## 3. Out of reach on this panel under the tested approach
+
+The limits and reopening events are stated in full below: [ASPIC+ contribution](#lens-contribution-a-scoped-architectural-limit), [map-derived formal questions](#map-derived-formal-questions-a-scoped-limit), [the next debate](#the-next-debate-a-scoped-limit), [governance play](#governance-play-a-recorded-result-not-a-reader-finding), and [corpus index](#corpus-index-a-rare-verified-echo). These are scoped observations, not universal impossibility claims; they do not establish exhaustion.
+
+## 4. Found on invented states; panel occurrence not established
+
+| Conditional defect | c30 screen | Issue | Status / next evidence |
+| --- | --- | --- | --- |
+| A readable Dung extension is called undecodable when the graph is missing. | 11 emitted undecodable statements matched the stored extension shape. | #4406, #4416 | **Repaired:** retain separate unreadable-extension and missing-graph controls. |
+| A repeated SETAF attacker is counted as distinct coalition members. | No repeated non-empty attacker members found in ten states. | #4407, #4416 | **Repaired:** test distinct members and valid coalitions. |
+| A support cycle is said to lack an external anchor without evidence. | No cycle groups recorded in ten states. | #4408, #4416 | **Repaired:** keep absence unasserted without evidence. |
+| An empty Dung extension is called unreadable, or an unreadable one lists absent arguments. | Panel occurrence not measured; synthetic frames show both cases. | #4415, PR #4446 | **Fixable:** distinguish readable empty, unreadable and unavailable extensions; review the proposed repair. |
+| A cached weighted-attack average disagrees with the weights. | No weighted-distribution finding emitted on ten states. | #4443, PR #4445 | **Fixable:** review distribution computed from individual weights. |
+| A contest is attributed to a shared unit with one target missing. | 341/341 recorded pairs have matching target IDs in ten states. | #4451, PR #4452 | **Fixable:** require both targets; synthetic witness only, not a measured panel occurrence. |
+
+## Annex: detailed evidence and attempted remedies
+
+The following original working rows retain the evidence and attempted remedies.
+Their classification and PR status reflect when each row was first written;
+**the four sections above supersede those status labels**. They are not a
+second list of open defects.
+
 | Reader-facing gap | Recorded extent and severity | Owner | What was tried and what it showed | Classification and next deciding evidence |
 | --- | --- | --- | --- | --- |
 | A modal conclusion is presented as a property of the document without a modal formula. | c29a: one manual reading found 8 sentences in 7 of 9 written reports; completeness not established. On c30, the coordinator read nine sentences mentioning modality in ten reports and found none that told a modal verdict without a modal formula. c29b judges had recorded four severe statements on one document in the repaired arm. | #4301 | The first repair excludes non-modal bases as modal findings, and its c30 reading met the first bar. The c30 screen's 174 pairs were read: none conflicted, and 163 duplicated a statement at different granularities. An additional hand-formed set found conflicts on one document; six earlier conflicts were found again across four documents using a different pairing interpretation. | **Fixable, decision made:** the coordinator applied the rule written before the count: the criterion was not met, so `modal` and its dependent `modal_solver` leave the main workflow; implementation remains pending. Coverage review retains its modal route. The cross-class question missed by the screen needs its own rule and issue. |
