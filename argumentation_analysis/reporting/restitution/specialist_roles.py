@@ -72,11 +72,16 @@ ROLE_LABELS = {
 }
 
 # Bounded budget, same discipline as #1911: the hierarchy section must not
-# dominate the conducted prompt whatever the corpus size. #1914 : raised from
-# 160 so a decisive statement can carry its tested-content derivation without
-# being sliced mid-quote (an untruncated « à l'épreuve : … » beats a badge).
+# dominate the conducted prompt whatever the corpus size.
 _MAX_PER_ROLE = 3
-_STATEMENT_CAP = 240
+# #4414 : a statement is bounded by its PARTS, and never cut once composed. Two
+# passages of full length never fitted the 240 characters the whole was cut at:
+# on c30 the five Dung statements reached the writers with a broken quotation,
+# three of them without the second of the « deux passages » they announce.
+# ``_STATEMENT_CAP`` is the bound the parts add up to, read by the tests — a
+# producer over it bounds its own parts.
+_PASSAGE_CAP = 120
+_STATEMENT_CAP = 340
 
 # Quality verdicts read the NORMALIZED fraction of the applicable maximum
 # (#1942): ``overall`` is a sum over the evaluated virtues, and post-#1923
@@ -162,12 +167,6 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     collected: Dict[str, List[RoleAssignment]] = {role: [] for role in ROLE_ORDER}
 
     def _add(role: str, statement: str, cites: Tuple[str, ...]) -> None:
-        if len(statement) > _STATEMENT_CAP:
-            # #1914 : cut at the last sentence boundary, never mid-word — a
-            # half-sentence anchor invites the conductor to echo broken prose.
-            cut = statement[:_STATEMENT_CAP]
-            dot = cut.rfind(". ")
-            statement = cut[: dot + 1] if dot > 0 else cut.rstrip() + "…"
         collected[role].append(
             RoleAssignment(role=role, statement=statement, cites=cites)
         )
@@ -200,8 +199,8 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
         attack = sourced_attacks.get(arg_id)
         if not attack:
             continue
-        quote = truncate_at_boundary(attack[1], 120)
-        target_quote = truncate_at_boundary(attack[3], 120)
+        quote = truncate_at_boundary(attack[1], _PASSAGE_CAP)
+        target_quote = truncate_at_boundary(attack[3], _PASSAGE_CAP)
         _add(
             ROLE_DECISIF,
             "Graphe de Dung : l'analyse met ces deux passages en opposition : "

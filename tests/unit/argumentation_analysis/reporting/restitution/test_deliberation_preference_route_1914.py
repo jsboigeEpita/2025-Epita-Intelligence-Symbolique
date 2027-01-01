@@ -28,6 +28,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution import conclusion_salience as cs
+from argumentation_analysis.reporting.restitution import specialist_roles as sr
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
     build_act3_prompt,
@@ -211,7 +212,7 @@ class TestTheKindIsItsOwn:
         pref = next(i for i in sal.ranked if i.kind == cs.KIND_PREFERENCE)
         assert "préférence de délibération" in pref.statement
         assert "pas une force établie par un solveur" in pref.statement
-        assert len(pref.statement) <= cs._STATEMENT_CAP
+        assert len(pref.statement) <= sr._STATEMENT_CAP
 
     def test_never_above_a_decisif(self):
         sal = cs.assess_conclusion_salience(_decisif_state(), governance_verdict=_gv())
@@ -237,7 +238,7 @@ class TestCapAndDuplicate:
         assert "deliberation" in citing[0].cites, "the anchor must travel"
         assert citing[0].kind != cs.KIND_PREFERENCE, "annotated, not duplicated"
         assert "aussi le coup que la délibération" in citing[0].statement
-        assert len(citing[0].statement) <= cs._STATEMENT_CAP
+        assert len(citing[0].statement) <= sr._STATEMENT_CAP + len(cs.PREFERENCE_SUFFIX)
 
     def test_winner_survives_the_cap_and_decisif_stays_first(self):
         sal = cs.assess_conclusion_salience(_full_cap_state(), governance_verdict=_gv())

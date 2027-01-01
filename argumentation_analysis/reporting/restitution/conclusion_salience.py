@@ -70,7 +70,10 @@ from .specialist_roles import (
 _MAX_RANKED = 5
 _MAX_STRENGTHS = 3
 _MAX_SURPLUS = 6
-_STATEMENT_CAP = 160
+# #4414 : no character cap here. Every sentence this module carries is bounded
+# by the module that composes it; cut a second time at 160, the first rank of
+# the verdict reached the writer with a broken quotation on every document of
+# c30 that had one.
 
 # Signals produced by the formal/structural machinery — the only methods a
 # strong single-pass reading cannot replicate. A convergence of two LLM
@@ -161,21 +164,6 @@ class ConclusionSalience:
 
     ranked: List[SalienceItem]
     surplus: SurplusAssessment
-
-
-_ELLIPSIS = " […]"
-
-
-def _truncate(text: Any, cap: int) -> str:
-    """Cap-respecting truncation: the marker is carved OUT of the budget,
-    never appended past it (#2960 — a conflict pair in the decisive
-    statement pushed an item past the cap the schema asserts)."""
-    if not text:
-        return ""
-    s = str(text).strip()
-    if len(s) <= cap:
-        return s
-    return s[: cap - len(_ELLIPSIS)].rstrip() + _ELLIPSIS
 
 
 def _fallacy_target_ids(state: Any) -> set[str]:
@@ -281,13 +269,13 @@ def _assess_surplus(
         if role.role == ROLE_DECISIF:
             established.append(
                 SurplusItem(
-                    statement=_truncate(role.statement, _STATEMENT_CAP),
+                    statement=role.statement,
                     cites=tuple(role.cites),
                     nature=NATURE_DECISIF_FORMEL,
                 )
             )
     for finding in structured_findings:
-        statement = _truncate(getattr(finding, "statement", ""), _STATEMENT_CAP)
+        statement = str(getattr(finding, "statement", "") or "").strip()
         if statement:
             # #2032: ``cites`` is a sequence of anchor labels. A bare
             # parenthesised string here made ', '.join(cites) iterate the
@@ -307,7 +295,7 @@ def _assess_surplus(
         methods = [str(c).lower() for c in cites[1:]]
         if not any(m in _NON_LLM_SIGNALS for m in methods):
             continue
-        statement = _truncate(getattr(finding, "statement", ""), _STATEMENT_CAP)
+        statement = str(getattr(finding, "statement", "") or "").strip()
         if statement:
             established.append(
                 SurplusItem(
@@ -321,7 +309,7 @@ def _assess_surplus(
     procedural: List[str] = []
     for role in roles:
         if role.role == ROLE_NON_DISCRIMINANT:
-            procedural.append(_truncate(role.statement, _STATEMENT_CAP))
+            procedural.append(role.statement)
     if counters_total:
         procedural.append(
             f"les {accord(counters_total, 'contre-argument généré', 'contre-arguments générés')} et les labels de "
@@ -366,11 +354,10 @@ def _deliberation_preference(
     return SalienceItem(
         weight=_WEIGHT_PREFERENCE,
         kind=KIND_PREFERENCE,
-        statement=_truncate(
+        statement=(
             f"{wid} : le coup que la délibération a placé en tête par son "
             "vote — une préférence de délibération, pas une force établie "
-            "par un solveur.",
-            _STATEMENT_CAP,
+            "par un solveur."
         ),
         cites=(wid, PREFERENCE_CITE),
     )
@@ -388,19 +375,17 @@ def _apply_deliberation_preference(
     cannot hold — a decisive block that alone saturates the cap — keeps the
     preference one bounded row over, rather than silently dropping the only
     discourse property). An item that already cites the winner is ANNOTATED
-    in place: the annotation is carved OUT of the statement budget so
-    truncation can never eat it (the #2960 discipline), and the
+    in place, after its whole statement (#4414: carved out of a budget, the
+    annotation left the decisive finding its first words), and the
     ``deliberation`` anchor travels on that row — no duplicate.
     """
     wid = pref.cites[0]
     for idx, item in enumerate(ranked):
         if wid in item.cites:
-            budget = max(0, _STATEMENT_CAP - len(PREFERENCE_SUFFIX))
             ranked[idx] = SalienceItem(
                 weight=item.weight,
                 kind=item.kind,
-                statement=_truncate(item.statement, budget).rstrip()
-                + PREFERENCE_SUFFIX,
+                statement=item.statement + PREFERENCE_SUFFIX,
                 cites=tuple(item.cites) + (PREFERENCE_CITE,),
             )
             return ranked
@@ -449,7 +434,7 @@ def assess_conclusion_salience(
             SalienceItem(
                 weight=_WEIGHT_DECISIVE,
                 kind=KIND_VULNERABILITY,
-                statement=_truncate(assignment.statement, _STATEMENT_CAP),
+                statement=assignment.statement,
                 cites=tuple(assignment.cites),
             )
         )
@@ -458,7 +443,7 @@ def assess_conclusion_salience(
             SalienceItem(
                 weight=_WEIGHT_TENSION,
                 kind=KIND_TENSION,
-                statement=_truncate(assignment.statement, _STATEMENT_CAP),
+                statement=assignment.statement,
                 cites=tuple(assignment.cites),
             )
         )
@@ -467,7 +452,7 @@ def assess_conclusion_salience(
             SalienceItem(
                 weight=_WEIGHT_ACCOMPANYING,
                 kind=KIND_VULNERABILITY,
-                statement=_truncate(assignment.statement, _STATEMENT_CAP),
+                statement=assignment.statement,
                 cites=tuple(assignment.cites),
             )
         )

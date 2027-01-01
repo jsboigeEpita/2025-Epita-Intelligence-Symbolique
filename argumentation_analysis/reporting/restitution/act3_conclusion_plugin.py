@@ -131,7 +131,13 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     select_primary_native,
     sourced_rejection_attacks,
 )
-from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
+from .conclusion_salience import (
+    NATURE_DECISIF_FORMEL,
+    NATURE_STRUCTURAL,
+    ConclusionSalience,
+    SurplusItem,
+    assess_conclusion_salience,
+)
 from argumentation_analysis.core.passage_groups import passage_groups
 
 from .lens_convergence import (  # #4115 — a passage in the document's own words
@@ -4219,6 +4225,34 @@ def _speaker_marker(speakers: Mapping[str, str], unit_id: str) -> str:
     return f" [tour : {tag}]" if tag else ""
 
 
+def _established_surplus_lines(established: Sequence[SurplusItem]) -> str:
+    """The « ÉTABLI » lines of the surplus block, each fact told once (#4414).
+
+    The decisive points and the structured relations are printed whole in the
+    two blocks above this one. Copied here they were the heads of the same
+    sentences, cut at 160 characters (23 relations of 23 on c30). The block
+    says which of them count as surplus, and where they are; a convergence is
+    one short line and stays.
+    """
+    lines: List[str] = []
+    if any(s.nature == NATURE_DECISIF_FORMEL for s in established):
+        lines.append("  - les points décisifs (P1) de la HIÉRARCHIE DU VERDICT")
+    frames = [
+        cite for s in established if s.nature == NATURE_STRUCTURAL for cite in s.cites
+    ]
+    if frames:
+        lines.append(
+            "  - les relations du bloc CE QUE LES CADRES STRUCTURÉS "
+            f"ÉTABLISSENT ({', '.join(dict.fromkeys(frames))})"
+        )
+    lines.extend(
+        f"  - {s.statement} (ancres : {', '.join(s.cites)})"
+        for s in established
+        if s.nature not in (NATURE_DECISIF_FORMEL, NATURE_STRUCTURAL)
+    )
+    return "\n".join(lines)
+
+
 def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     """Build the §4-compliant LLM-conducted prompt for the Acte III conclusion.
 
@@ -4819,10 +4853,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "et compteurs restent du contexte, pas des findings)"
         )
     if sal is not None and sal.surplus.established:
-        surplus_established = "\n".join(
-            f"  - {s.statement} (ancres : {', '.join(s.cites)})"
-            for s in sal.surplus.established
-        )
+        surplus_established = _established_surplus_lines(sal.surplus.established)
     else:
         surplus_established = (
             "  - RIEN au-delà d'une lecture attentive : aucun résultat de cette "
