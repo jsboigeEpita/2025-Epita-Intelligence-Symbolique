@@ -422,7 +422,7 @@ def test_modal_count_excludes_unasked_propositional_bases():
 
 
 def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
-    signals = [SimpleNamespace(lens="bipolar")]
+    signals = [SimpleNamespace(lens="bipolar", roles=(census.ROLE_PORTEUR,))]
     candidates = [SimpleNamespace(unit_id="a", signals=signals)]
     monkeypatch.setattr(
         census,
@@ -445,6 +445,7 @@ def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
     assert census.direct_convergence_screen(state) == {
         "candidates": 1,
         "present_unverified": 1,
+        "bipolar_edge_unknown": 1,
         "already_present": 0,
         "newly_inserted": 1,
     }
@@ -457,3 +458,13 @@ def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
         "newly_inserted": 0,
     }
     assert census.direct_convergence_screen({}) == {"missing_narrative": 1}
+
+
+def test_direct_bipolar_edge_checks_direction_and_incomplete_data():
+    check = census.direct_bipolar_edge_verdict
+    state = {"bipolar_results": [{"supports": [["a", "b"]]}]}
+    assert check(state, "a") == "true"
+    assert check(state, "b") == "false"
+    state["bipolar_results"][0]["supports"].append(["incomplete"])
+    assert check(state, "b") == "unknown"
+    assert check({}, "a") == "unknown"

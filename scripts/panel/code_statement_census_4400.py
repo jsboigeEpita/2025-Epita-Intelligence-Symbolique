@@ -35,7 +35,9 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     _collect_structured_arg_findings,
 )
 from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
+    LENS_BIPOLAR,
     LENS_DUNG,
+    ROLE_PORTEUR,
     _sentence_and_anchor,
     apply_convergence_sentences,
 )
@@ -982,6 +984,29 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def direct_bipolar_edge_verdict(state: Mapping[str, Any], unit: str) -> str:
+    """Check only an outgoing recorded support, not its textual interpretation."""
+    entries = state.get("bipolar_results")
+    if not isinstance(entries, list):
+        return "unknown"
+    readable = False
+    malformed = False
+    for entry in entries:
+        if not isinstance(entry, Mapping) or not isinstance(
+            entry.get("supports"), list
+        ):
+            malformed = True
+            continue
+        readable = True
+        for edge in entry["supports"]:
+            if not isinstance(edge, (list, tuple)) or len(edge) != 2:
+                malformed = True
+                continue
+            if edge[0] == unit and isinstance(edge[1], str) and edge[1] != unit:
+                return "true"
+    return "false" if readable and not malformed else "unknown"
+
+
 def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Replay direct Act II insertion; presence is not a truth verdict.
 
@@ -1010,8 +1035,14 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
         sentence, _ = _sentence_and_anchor(
             convergence, str(units.get(convergence.unit_id, "")), document
         )
-        if sentence and sentence in rendered:
+        if sentence and sentence in rendered and sentence not in sentences:
             sentences.add(sentence)
+            if any(
+                signal.lens == LENS_BIPOLAR and ROLE_PORTEUR in signal.roles
+                for signal in convergence.signals
+            ):
+                verdict = direct_bipolar_edge_verdict(state, convergence.unit_id)
+                counts[f"bipolar_edge_{verdict}"] += 1
     counts["present_unverified"] = len(sentences)
     counts["already_present"] = sum(sentence in narrative for sentence in sentences)
     counts["newly_inserted"] = len(sentences) - counts["already_present"]
@@ -1049,6 +1080,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"missing_narrative={totals['direct_missing_narrative']} "
         f"missing_sources={totals['direct_missing_sources']} "
         f"dung_unclassified={totals['direct_dung_unclassified']}"
+    )
+    print(
+        "direct_convergence.bipolar_recorded_edge "
+        f"true={totals['direct_bipolar_edge_true']} "
+        f"false={totals['direct_bipolar_edge_false']} "
+        f"unknown={totals['direct_bipolar_edge_unknown']}"
     )
     print(
         "specialist_roles.corroborant "
