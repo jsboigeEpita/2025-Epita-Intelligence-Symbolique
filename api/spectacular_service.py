@@ -48,10 +48,15 @@ from dataclasses import dataclass
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from argumentation_analysis.core.detection_placement import justification_without_tags
+from argumentation_analysis.core.detection_placement import (
+    justification_without_tags,
+    passage_ends_a_sentence,
+    passage_to_sentence_end,
+)
 from argumentation_analysis.core.skip_causes import skip_cause_sentence  # #4420
 from argumentation_analysis.reporting.restitution import native_dung
 from argumentation_analysis.reporting.restitution.cited_units import (
+    CUT_MARKER,
     governance_origin,
     qualitative_support_band,
     truncate_at_boundary,
@@ -284,6 +289,27 @@ def _unit_statement(state: Any, identifier: Any) -> Optional[str]:
     return statement.strip() or None
 
 
+def _passage_for_the_page(state: Any, quote: str) -> str:
+    """The passage the page shows beside an argument.
+
+    #4424 — the state keeps a unit's quote cut (the writer stores 100
+    characters), so the passage the page drew stopped mid-word and read as
+    the end of the document's own sentence. The resolver carries it to the
+    end of the sentence when the document carries the words; where the
+    passage cannot be carried, it says it stops there — a passage that
+    stops without saying so misreports the text.
+    """
+    text = quote.strip()
+    if not text:
+        return ""
+    resolved = passage_to_sentence_end(state, text)
+    if resolved is not None and resolved.text.strip():
+        return resolved.text.strip()
+    if passage_ends_a_sentence(text):
+        return text
+    return text + CUT_MARKER
+
+
 def _read_extraction(state: Any) -> Dict[str, Any]:
     """What the analysis found in the text: the arguments, and the claims.
 
@@ -301,8 +327,9 @@ def _read_extraction(state: Any) -> Dict[str, Any]:
                 continue
             statement, quote = unit_statement_and_quote(stored)
             item: Dict[str, Any] = {"argument": statement.strip()}
-            if quote.strip():
-                item["passage"] = quote.strip()
+            passage = _passage_for_the_page(state, quote)
+            if passage:
+                item["passage"] = passage
             items.append(item)
     claims: List[Dict[str, Any]] = []
     for extract in _get(state, "extracts", []):
