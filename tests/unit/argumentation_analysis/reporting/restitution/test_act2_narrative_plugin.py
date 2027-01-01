@@ -1347,7 +1347,7 @@ class TestUnattributedFallaciesReachTheReader:
         assert "2 sophismes détectés" in prompt  # #2046: agreement computed
         # The honest wording the comment promised, now actually emitted.
         # #2046: computed agreement — no « rattaché(s) » alternation.
-        assert "sans argument cible identifié" in prompt
+        assert "sans argument cible résolvable" in prompt
 
     def test_silent_when_every_fallacy_is_attributed(self):
         """Anti-pendule: absence of unattributed detections is not a gap to fill.
