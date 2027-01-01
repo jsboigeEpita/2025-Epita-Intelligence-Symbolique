@@ -879,6 +879,26 @@ def test_direct_bipolar_edge_checks_direction_and_incomplete_data():
     assert check({}, "a") == "unknown"
 
 
+def test_direct_aspic_decision_is_only_a_recorded_component():
+    check = census.direct_aspic_decision_verdict
+    assert check({}, "a") == "unknown"
+    assert check({"aspic_results": [{"attacks": []}]}, "a") == "unknown"
+    assert (
+        check(
+            {"aspic_results": [{"aspic_undercut_decisions": [{"target_unit": "a"}]}]},
+            "a",
+        )
+        == "true"
+    )
+    assert (
+        check(
+            {"aspic_results": [{"aspic_undercut_decisions": [{"target_unit": "b"}]}]},
+            "a",
+        )
+        == "unknown"
+    )
+
+
 def test_direct_aspic_counter_join_refuses_index_and_ambiguity():
     decision = {"target_unit": "a", "counter_id": "c"}
     counter = {

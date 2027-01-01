@@ -1623,6 +1623,24 @@ def direct_bipolar_edge_verdict(state: Mapping[str, Any], unit: str) -> str:
     return "false" if readable and not malformed else "unknown"
 
 
+def direct_aspic_decision_verdict(state: Mapping[str, Any], unit: str) -> str:
+    """Find a recorded undercut decision, without certifying the decision or join."""
+    entries = state.get("aspic_results")
+    if not isinstance(entries, list):
+        return "unknown"
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        decisions = entry.get("aspic_undercut_decisions")
+        if isinstance(decisions, list) and any(
+            isinstance(row, Mapping) and row.get("target_unit") == unit
+            for row in decisions
+        ):
+            return "true"
+    # Other attacks can generate the same sentence; absence is not a verdict.
+    return "unknown"
+
+
 def direct_aspic_counter_verdict(state: Mapping[str, Any], unit: str) -> str:
     """Check a uniquely joined undercut counter, not ASPIC's inference itself."""
     entries, counters = state.get("aspic_results"), state.get("counter_arguments")
@@ -1949,6 +1967,8 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
             if any(signal.lens == LENS_ASPIC for signal in convergence.signals):
                 verdict = direct_aspic_counter_verdict(state, convergence.unit_id)
                 counts[f"aspic_counter_{verdict}"] += 1
+                verdict = direct_aspic_decision_verdict(state, convergence.unit_id)
+                counts[f"aspic_decision_{verdict}"] += 1
             for signal in convergence.signals:
                 if signal.lens == LENS_FALLACY:
                     verdict = direct_fallacy_author_verdict(
@@ -2377,6 +2397,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['direct_bipolar_edge_true']} "
         f"false={totals['direct_bipolar_edge_false']} "
         f"unknown={totals['direct_bipolar_edge_unknown']}"
+    )
+    print(
+        "direct_convergence.aspic_recorded_undercut_decision "
+        f"true={totals['direct_aspic_decision_true']} "
+        f"unknown={totals['direct_aspic_decision_unknown']}"
     )
     print(
         "direct_convergence.aspic_counter_join "
