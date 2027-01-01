@@ -1063,13 +1063,11 @@ def arbitration_target_screen(state: Mapping[str, Any]) -> Counter[str]:
     if not isinstance(ext, dict) or not ext.get("enabled"):
         return result
     provenance = ext.get("candidates_provenance")
-    candidates: dict[str, list[Any]] = {}
+    candidates: dict[str, list[dict[str, Any]]] = {}
     if isinstance(provenance, list):
         for item in provenance:
             if isinstance(item, dict) and item.get("id"):
-                candidates.setdefault(str(item["id"]), []).append(
-                    item.get("target_argument")
-                )
+                candidates.setdefault(str(item["id"]), []).append(item)
     attacks = frame.get("attacks")
     if not isinstance(attacks, list):
         return result
@@ -1083,7 +1081,7 @@ def arbitration_target_screen(state: Mapping[str, Any]) -> Counter[str]:
     for pair in pairs:
         targets = [
             (
-                str(candidates[cid][0] or "").strip()
+                str(candidates[cid][0].get("target_argument") or "").strip()
                 if len(candidates.get(cid, [])) == 1
                 else ""
             )
@@ -1096,6 +1094,20 @@ def arbitration_target_screen(state: Mapping[str, Any]) -> Counter[str]:
         )
         result["pairs"] += 1
         result[verdict] += 1
+        families = [
+            (
+                str(candidates[cid][0].get("family") or "").strip().casefold()
+                if len(candidates.get(cid, [])) == 1
+                else ""
+            )
+            for cid in pair
+        ]
+        family_verdict = (
+            "unknown"
+            if not all(families)
+            else "same" if families[0] == families[1] else "different"
+        )
+        result[f"families_{family_verdict}"] += 1
     return result
 
 
@@ -1967,6 +1979,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"same={totals['arbitration_targets_same']} "
         f"different={totals['arbitration_targets_different']} "
         f"unknown={totals['arbitration_targets_unknown']}"
+    )
+    print(
+        f"arbitration.recorded_pair_families pairs={totals['arbitration_targets_pairs']} "
+        f"different={totals['arbitration_targets_families_different']} "
+        f"same={totals['arbitration_targets_families_same']} "
+        f"unknown={totals['arbitration_targets_families_unknown']}"
     )
     print(
         f"unverified.arbitration full_bundles={totals['arbitration_full_bundles_unknown']} "

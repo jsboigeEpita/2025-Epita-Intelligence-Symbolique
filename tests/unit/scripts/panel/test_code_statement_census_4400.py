@@ -163,9 +163,9 @@ def test_arbitration_pair_targets_use_raw_provenance():
         "extensions": {
             "enabled": True,
             "candidates_provenance": [
-                {"id": "a", "target_argument": "one"},
-                {"id": "b", "target_argument": "one"},
-                {"id": "c", "target_argument": "two"},
+                {"id": "a", "target_argument": "one", "family": "first"},
+                {"id": "b", "target_argument": "one", "family": "second"},
+                {"id": "c", "target_argument": "two", "family": "first"},
                 {"id": "d"},
             ],
         },
@@ -177,6 +177,9 @@ def test_arbitration_pair_targets_use_raw_provenance():
         "same": 1,
         "different": 1,
         "unknown": 1,
+        "families_same": 1,
+        "families_different": 1,
+        "families_unknown": 1,
     }
     frame["extensions"]["candidates_provenance"].append(
         {"id": "b", "target_argument": "two"}
