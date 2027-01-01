@@ -129,6 +129,38 @@ def dung_extension_verdict(state: Mapping[str, Any], cited: str) -> str:
     return "false" if decodable else "true"
 
 
+def quality_population_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check the population figures; the inference remains a separate claim."""
+    match = re.search(r"(\d+)/(\d+) notes mesurées", statement)
+    quality = state.get("argument_quality_scores")
+    if match is None or not isinstance(quality, dict):
+        return "unknown"
+    fractions = []
+    for entry in quality.values():
+        if not isinstance(entry, dict):
+            continue
+        scores = entry.get("scores")
+        if not isinstance(scores, dict) or not scores:
+            continue
+        score = entry.get("overall")
+        penalty = entry.get("fallacy_penalty")
+        if isinstance(penalty, dict) and penalty.get("applied"):
+            original = penalty.get("original_score")
+            if isinstance(original, (int, float)):
+                score = original
+        if isinstance(score, (int, float)):
+            fractions.append(score / len(scores))
+    if not fractions:
+        return "false"
+    actual = len(fractions)
+    displayed = (int(match.group(1)), int(match.group(2)))
+    return (
+        "true"
+        if displayed == (actual, actual) and all(f < 0.5 for f in fractions)
+        else "false"
+    )
+
+
 def quality_percentage_verdict(
     state: Mapping[str, Any], argument: str, statement: str
 ) -> str:
@@ -165,6 +197,9 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         elif role.role == "non_discriminant":
             if role.cites[0] == "qualite":
                 counts["quality_nondiscriminant_unknown"] += 1
+                counts["quality_population_said"] += 1
+                verdict = quality_population_verdict(state, role.statement)
+                counts[f"quality_population_{verdict}"] += 1
             elif role.cites[0].startswith("Dung "):
                 counts["dung_extension_said"] += 1
                 verdict = dung_extension_verdict(state, role.cites[0])
@@ -234,6 +269,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
         )
+    print(
+        f"specialist_roles.quality_population said={totals['quality_population_said']} "
+        f"true={totals['quality_population_true']} false={totals['quality_population_false']} "
+        f"unknown={totals['quality_population_unknown']}"
+    )
     print(
         f"specialist_roles.dung_extension said={totals['dung_extension_said']} "
         f"true={totals['dung_extension_true']} false={totals['dung_extension_false']} "

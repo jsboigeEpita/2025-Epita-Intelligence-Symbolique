@@ -8,6 +8,7 @@ from scripts.panel.code_statement_census_4400 import (
     measure,
     penalty_verdict,
     quality_percentage_verdict,
+    quality_population_verdict,
 )
 
 
@@ -85,6 +86,16 @@ def test_quality_percentage_is_checked_against_original_score():
     assert (
         quality_percentage_verdict({}, "a", "(20% du maximum applicable)") == "unknown"
     )
+
+
+def test_quality_population_checks_both_counts_and_threshold():
+    state = _state(True)
+    statement = "1/1 notes mesurées sous le seuil faible"
+    assert quality_population_verdict(state, statement) == "false"
+    state["argument_quality_scores"].pop("b")
+    assert quality_population_verdict(state, statement) == "true"
+    assert quality_population_verdict(state, "2/2 notes mesurées") == "false"
+    assert quality_population_verdict({}, statement) == "unknown"
 
 
 def test_extension_decodability_is_not_graph_decodability():
