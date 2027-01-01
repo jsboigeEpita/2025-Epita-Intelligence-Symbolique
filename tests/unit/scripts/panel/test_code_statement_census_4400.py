@@ -736,6 +736,27 @@ def test_writer_source_presence_does_not_infer_truncation_from_absence():
     }
 
 
+def test_selected_act2_reasons_follow_ids_and_detect_changes():
+    row = {"justification": "A complete reason. [trace:x] | Reasoning path: trace"}
+    item = SimpleNamespace(fallacy_id="f", justification="A complete reason.")
+    evidence = SimpleNamespace(
+        movements=[SimpleNamespace(arguments=[SimpleNamespace(fallacies=[item])])],
+        unattached_findings=[],
+    )
+    state = {"identified_fallacies": {"f": row}}
+    check = census.selected_act2_reasons_screen
+    assert check(state, evidence, "A complete reason.") == {
+        "selected": 1,
+        "whole_in_prompt": 1,
+    }
+    item.justification = "A complete […]"
+    assert check(state, evidence, "A complete […]") == {
+        "selected": 1,
+        "different_or_absent": 1,
+    }
+    assert check({}, evidence, "A complete […]") == {"selected": 1, "unknown": 1}
+
+
 def test_selected_act2_objections_follow_movement_arguments():
     row = {"target_arg_id": "a", "counter_content": "A complete objection."}
     item = SimpleNamespace(target_arg_id="a", snippet="A complete objection.")
