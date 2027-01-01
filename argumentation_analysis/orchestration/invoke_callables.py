@@ -9382,9 +9382,7 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         }
         dropped -= sum(len(lst) for lst in translated.values())
         beliefs = {
-            agent: lst
-            for agent, lst in translated.items()
-            if lst or not beliefs[agent]
+            agent: lst for agent, lst in translated.items() if lst or not beliefs[agent]
         } or None
     identity_payload["dropped_unresolved"] = dropped
     semantics = context.get("semantics", "grounded")
@@ -9769,7 +9767,9 @@ def _asp_cross_check_from_dung(
     attacks = attacks if isinstance(attacks, list) else []
     if not arguments:
         return {
-            "status": "skipped",
+            # #4419 — the cause is declared in the status: the executor keeps
+            # that code, never ``reason``.
+            "status": "skipped: no_argumentation_framework",
             "reason": "no_argumentation_framework",
             "note": (
                 "asp_reasoning cross-checks the run's Dung AF; the upstream "
@@ -9780,7 +9780,7 @@ def _asp_cross_check_from_dung(
     tweety_stable = _tweety_stable_extensions(dung_output)
     if tweety_stable is None:
         return {
-            "status": "skipped",
+            "status": "skipped: no_tweety_stable_extensions",
             "reason": "no_tweety_stable_extensions",
             "note": (
                 "the Dung phase computed no stable semantics (degraded or "

@@ -49,6 +49,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from argumentation_analysis.core.detection_placement import justification_without_tags
+from argumentation_analysis.core.skip_causes import skip_cause_sentence  # #4420
 from argumentation_analysis.reporting.restitution import native_dung
 from argumentation_analysis.reporting.restitution.cited_units import (
     governance_origin,
@@ -461,27 +462,35 @@ def _read_semantic_lens(state: Any) -> Dict[str, Any]:
     The visit of row 409 asked the provider for eighteen embeddings and got
     eighteen refusals: the phase was logged a success and this tab said
     nothing at all. The lens's own writer keeps its outcome in the state —
-    ``ran``, or ``skipped`` with the provider's cause — and the tab says it.
+    ``ran``, or ``skipped`` with its cause — and the tab says it, in one
+    French sentence per cause (the closed list of ``core.skip_causes``; never
+    the provider's message, which can carry an address or a key).
+
+    A state written before the outcome was kept holds the lens's spans when
+    it ran: they are read then, as the annexe reads them.
     """
     status = _get(state, "semantic_index_status", None)
-    if not isinstance(status, dict) or not status:
-        return {}
-    outcome = status.get("status")
-    cause = status.get("cause")
-    if outcome == "ran":
-        spans = _get(state, "semantic_priority_spans", []) or []
-        count = len(spans) if isinstance(spans, (list, tuple)) else 0
+    spans = _get(state, "semantic_priority_spans", []) or []
+    count = len(spans) if isinstance(spans, (list, tuple)) else 0
+    ran = None
+    if isinstance(status, dict) and status:
+        outcome = status.get("status")
+        if outcome == "skipped":
+            return {
+                "etat": (
+                    "La lentille sémantique n'a pas été utilisée : "
+                    f"{skip_cause_sentence(status.get('cause'))}."
+                )
+            }
+        if outcome == "ran":
+            ran = True
+    if ran or count > 0:
         return {
             "etat": (
                 "La lentille sémantique a été appliquée au document "
                 f"({count} passage(s) prioritaire(s))."
             )
         }
-    if outcome == "skipped":
-        text = "La lentille sémantique n'a pas été utilisée"
-        if isinstance(cause, str) and cause.strip():
-            text += f" : {cause.strip()}"
-        return {"etat": text + "."}
     return {}
 
 

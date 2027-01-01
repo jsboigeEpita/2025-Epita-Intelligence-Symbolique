@@ -35,6 +35,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from .state_writers import _record_phase_failed_status  # #3087: failure father
+from argumentation_analysis.core.skip_causes import (  # #4419: the closed list
+    declared_skip_cause,
+)
 from argumentation_analysis.core.wall_clock import scaled
 from argumentation_analysis.core.utils.network_utils import (  # #3435
     phase_attempt_budget,
@@ -1301,21 +1304,18 @@ class WorkflowExecutor:
         """#4419/#4420 — the status a callable declared in its own output.
 
         ``{"status": "skipped: <cause>", "reason": "<sentence>"}`` is read as
-        :attr:`PhaseStatus.SKIPPED` with the reason (the raw status when no
-        reason is given) as the cause. Anything else — ``"ran"``, ``"degraded"``,
-        no status at all — leaves the phase COMPLETED, as before: the
-        degradation rollup (#2971) already reads ``degraded: True`` there.
+        :attr:`PhaseStatus.SKIPPED` with ``<cause>`` — the code of the closed
+        list, never the provider's sentence, which can carry an address or a
+        key. Anything else — ``"ran"``, ``"degraded"``, no status at all —
+        leaves the phase COMPLETED, as before: the degradation rollup (#2971)
+        already reads ``degraded: True`` there.
         """
         if not isinstance(output, dict):
             return None
-        raw = output.get("status")
-        if not isinstance(raw, str):
+        cause = declared_skip_cause(output.get("status"))
+        if cause is None:
             return None
-        head = raw.strip().lower()
-        if head == "skipped" or head.startswith("skipped:"):
-            cause = output.get("reason")
-            return (PhaseStatus.SKIPPED, str(cause) if cause else raw)
-        return None
+        return (PhaseStatus.SKIPPED, cause)
 
     @staticmethod
     def _checkpoint(
@@ -1349,9 +1349,7 @@ class WorkflowExecutor:
         # corpus reader found, and the phases after it still read what was
         # produced. A SKIPPED phase without output (no provider registered —
         # the executor's own skip) is unchanged: nothing to store.
-        declared_skip = (
-            result.status == PhaseStatus.SKIPPED and output is not None
-        )
+        declared_skip = result.status == PhaseStatus.SKIPPED and output is not None
         if result.status == PhaseStatus.COMPLETED or declared_skip:
             ctx[f"phase_{phase_name}_result"] = result
             ctx[f"phase_{phase_name}_output"] = output

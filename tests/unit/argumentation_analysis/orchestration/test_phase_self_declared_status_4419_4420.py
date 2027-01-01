@@ -46,7 +46,11 @@ def _registry(capability, invoke, name="stub"):
 
 
 def _lens_workflow():
-    return WorkflowBuilder("witness").add_phase("lens", capability="semantic_indexing").build()
+    return (
+        WorkflowBuilder("witness")
+        .add_phase("lens", capability="semantic_indexing")
+        .build()
+    )
 
 
 async def _refused(text, ctx):
@@ -57,11 +61,14 @@ async def _refused(text, ctx):
 
 
 async def test_a_callable_that_did_nothing_makes_its_phase_skipped():
-    results = await WorkflowExecutor(
-        _registry("semantic_indexing", _refused)
-    ).execute(_lens_workflow(), "un texte")
+    results = await WorkflowExecutor(_registry("semantic_indexing", _refused)).execute(
+        _lens_workflow(), "un texte"
+    )
     assert results["lens"].status == PhaseStatus.SKIPPED
-    assert results["lens"].error == "HTTPError: refused"
+    # #4419 — the cause is the CODE the callable declared, never its own
+    # sentence: the sentence is the provider's and can carry an address.
+    assert results["lens"].error == "embedding_failed"
+    assert "refused" not in results["lens"].error
 
 
 async def test_a_status_ran_stays_completed():
@@ -79,9 +86,7 @@ async def test_an_output_without_a_status_stays_completed():
     async def scored(text, ctx):
         return {"score": 7}
 
-    results = await WorkflowExecutor(
-        _registry("argument_quality", scored)
-    ).execute(
+    results = await WorkflowExecutor(_registry("argument_quality", scored)).execute(
         WorkflowBuilder("witness")
         .add_phase("q", capability="argument_quality")
         .build(),
@@ -99,7 +104,7 @@ async def test_the_record_counts_the_skipped_phase_and_keeps_its_cause():
     assert record["completed"] == 0
     assert record["skipped"] == 1
     assert record["phases"]["lens"] == "skipped"
-    assert record["phase_errors"]["lens"] == "HTTPError: refused"
+    assert record["phase_errors"]["lens"] == "embedding_failed"
 
 
 async def test_a_declared_skip_still_hands_its_output_to_the_next_phase():
@@ -157,9 +162,7 @@ async def test_the_debate_phase_without_arguments_is_skipped_with_its_cause():
                 text, {"phase_extract_output": {"arguments": []}}
             )
 
-    results = await WorkflowExecutor(
-        _registry("adversarial_debate", debate)
-    ).execute(
+    results = await WorkflowExecutor(_registry("adversarial_debate", debate)).execute(
         WorkflowBuilder("witness")
         .add_phase("debate_rounds", capability="adversarial_debate")
         .build(),
@@ -183,9 +186,7 @@ async def test_the_debate_phase_with_extracted_arguments_is_not_skipped():
                 {"phase_extract_output": {"arguments": [{"text": "un argument"}]}},
             )
 
-    results = await WorkflowExecutor(
-        _registry("adversarial_debate", debate)
-    ).execute(
+    results = await WorkflowExecutor(_registry("adversarial_debate", debate)).execute(
         WorkflowBuilder("witness")
         .add_phase("debate_rounds", capability="adversarial_debate")
         .build(),
@@ -244,9 +245,7 @@ async def test_the_debate_records_an_exchange_when_the_model_is_stubbed():
             )
 
     state = UnifiedAnalysisState(initial_text="Un texte a plusieurs arguments.")
-    results = await WorkflowExecutor(
-        _registry("adversarial_debate", debate)
-    ).execute(
+    results = await WorkflowExecutor(_registry("adversarial_debate", debate)).execute(
         WorkflowBuilder("witness")
         .add_phase("debate_rounds", capability="adversarial_debate")
         .build(),
@@ -287,7 +286,8 @@ async def test_the_tournament_extracts_the_arguments_before_the_debate():
             f"stub_{cap}", ComponentType.AGENT, capabilities=[cap], invoke=fn
         )
     results = await WorkflowExecutor(registry).execute(
-        build_debate_tournament_workflow(max_rounds=1), "Un texte a plusieurs arguments."
+        build_debate_tournament_workflow(max_rounds=1),
+        "Un texte a plusieurs arguments.",
     )
     assert results["extract"].status == PhaseStatus.COMPLETED
     assert seen["extract_output"] == {
@@ -326,5 +326,8 @@ async def test_the_semantic_lens_refusing_every_embedding_is_skipped(monkeypatch
     lens = results["lens"]
     assert lens.output["status"] == "skipped: embedding_failed"
     assert lens.status == PhaseStatus.SKIPPED
-    assert lens.error and "refused" in lens.error
+    # #4419 — the provider's sentence stays in the output; the cause the
+    # record keeps is the code.
+    assert lens.error == "embedding_failed"
+    assert "refused" not in (lens.error or "")
     assert state.workflow_results["witness"]["phase_errors"]["lens"] == lens.error

@@ -99,6 +99,11 @@ def _full_state() -> Dict[str, Any]:
         "aspic_results": [{"id": "aspic_1", "extensions": [["a"]]}],
         "belief_revision_results": [{"method": "dalal"}],
         "bipolar_results": [{"supports": [["a", "b"]]}],
+        # #4420/#4419 — the semantic lens: its outcome and its spans. A state
+        # without either gets no row at all, so the full projection carries
+        # both.
+        "semantic_index_status": {"status": "ran"},
+        "semantic_priority_spans": [(0, 10)],
         "debate_transcripts": [{"turns": []}, {"turns": []}],
         "governance_decisions": [{"method": "borda"}],
         "structured_arg_status": {
@@ -290,6 +295,11 @@ ANNEXE_ONLY = frozenset(
         # corpus matches (Acte I), not its outcome, so the annexe attests it
         # alone. That row is what names a lens that was refused.
         "semantic_index_status",
+        # #4419 — the lens's spans joined here: a state written before the
+        # lens kept its outcome holds the spans and no outcome, and the
+        # annexe reads them as the evidence that the lens ran. The prose
+        # reads neither (the budget selector reads the spans, not the acts).
+        "semantic_priority_spans",
         # ``formal_synthesis_reports`` left this set in #3545 (item 109): Acte
         # III now joins the DeLP derivation recorded in the report's phase
         # results, so the key moves to the intersection (PROSE_BASELINE ∩

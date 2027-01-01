@@ -154,6 +154,11 @@ _STATE_KEYS = (
     # both pages said nothing). The key holds a status and a cause, never a
     # passage of the document.
     "semantic_index_status",
+    # #4419 — the lens's spans, as the evidence of a run whose outcome was
+    # written before the lens kept one: the states of the last cycle carry
+    # the spans and no outcome, and « indisponible » on them was false.
+    # Offsets only, never a passage of the document.
+    "semantic_priority_spans",
     # #1646 — belief revision reaches the Acte III conclusion: the minimal-
     # retraction insight is NAMED by ``_belief_revision_finding`` (act3). The
     # appendix attests the axis so a report whose conclusion rests on "the one
