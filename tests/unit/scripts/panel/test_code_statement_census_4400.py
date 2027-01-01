@@ -206,6 +206,25 @@ def test_map_blockquotes_are_checked_against_recorded_document():
     assert census.map_quote_screen({"raw_text": "alpha"}, "other") == {"sections": 0}
 
 
+def test_map_heading_quotes_check_exact_punctuation_and_grouped_headings():
+    report = (
+        "### Le document, mouvement par mouvement\n"
+        "**1. « alpha beta […] »**\n"
+        "**2 à 3. « gamma delta […] » — « epsilon, zeta […] »**\n"
+        "**4. «  […] »**\n"
+        "### Another section\n**5. « ignored […] »**\n"
+    )
+    state = {"raw_text": "alpha\n beta gamma delta epsilon. zeta"}
+    assert census.map_heading_quote_screen(state, report) == {
+        "said": 4,
+        "true": 2,
+        "false": 1,
+        "unknown": 1,
+    }
+    assert census.map_heading_quote_screen({}, report) == {"said": 4, "unknown": 4}
+    assert census.map_heading_quote_screen(state, "**1. « ignored […] »**") == {}
+
+
 def test_map_movement_count_checks_recorded_reading_only():
     report = "**Ce que cette carte ne dit pas.** Le texte compte 2 mouvements."
     state = {"argument_map_reading": {"mouvements": [{}, {}]}}

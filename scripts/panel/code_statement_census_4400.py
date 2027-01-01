@@ -1481,6 +1481,30 @@ def map_quote_screen(state: Mapping[str, Any], report: str) -> Counter[str]:
     return result
 
 
+def map_heading_quote_screen(state: Mapping[str, Any], report: str) -> Counter[str]:
+    """Check quoted movement starts, including grouped headings, against the text."""
+    result: Counter[str] = Counter()
+    document = state.get("raw_text")
+    normalized = " ".join(document.split()) if isinstance(document, str) else None
+    sections = re.findall(
+        r"(?ms)^### Le document, mouvement par mouvement\s*\n(.*?)(?=^### |\Z)",
+        report,
+    )
+    for section in sections:
+        headings = re.findall(r"(?m)^\*\*\d+(?: à \d+)?\. (.*?)\*\*", section)
+        for heading in headings:
+            for quote in re.findall(r"« (.*?) \[…] »", heading):
+                result["said"] += 1
+                if normalized is None or not quote.strip():
+                    result["unknown"] += 1
+                else:
+                    verdict = (
+                        "true" if " ".join(quote.split()) in normalized else "false"
+                    )
+                    result[verdict] += 1
+    return result
+
+
 def map_movement_count_screen(state: Mapping[str, Any], report: str) -> Counter[str]:
     """Compare a printed map count with the separately recorded reading."""
     result: Counter[str] = Counter()
@@ -1608,6 +1632,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 totals.update(
                     {
+                        f"map_heading_quote_{key}": value
+                        for key, value in map_heading_quote_screen(state, text).items()
+                    }
+                )
+                totals.update(
+                    {
                         f"map_movement_{key}": value
                         for key, value in map_movement_count_screen(state, text).items()
                     }
@@ -1648,6 +1678,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"map.recorded_quotes sections={totals['map_quote_sections']} "
             f"said={totals['map_quote_said']} true={totals['map_quote_true']} "
             f"false={totals['map_quote_false']} unknown={totals['map_quote_unknown']}"
+        )
+        print(
+            f"map.recorded_heading_quotes said={totals['map_heading_quote_said']} "
+            f"true={totals['map_heading_quote_true']} false={totals['map_heading_quote_false']} "
+            f"unknown={totals['map_heading_quote_unknown']}"
         )
         print(
             f"map.recorded_movement_count reports={totals['map_reports_read']} "
