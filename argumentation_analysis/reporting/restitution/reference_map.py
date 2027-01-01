@@ -16,6 +16,7 @@ from argumentation_analysis.core.fallacy_attribution import (
     detector_confidence_note,
     move_author_label_of,
     move_author_of,
+    reason_of,
 )
 
 from .map_locations import _locate_full
@@ -79,24 +80,9 @@ def head_sentences(s: Any, cap: int = 320) -> str:
     return cut.rsplit(" ", 1)[0] + " […]"
 
 
-#: What the recorder appends to a finding's reason, for us: the descent's own
-#: trace (the reason again, under an English heading) and the taxonomy key.
-_TRACE_MARKS = re.compile(r"\s*\[(?:taxonomy|trace):[^\]]*\]")
-
 #: A recorded reason is two sentences at most (#4271, point 2): 427 characters
 #: at the longest on the 205 reasons of c30. The cap is a guard, not a cut.
 REASON_CAP = 480
-
-
-def reason_of(text: Any) -> str:
-    """The reason of a finding, without the trace the recorder adds to it.
-
-    #4271 — on the ten c30 reports the map printed ``[taxonomy:N]`` ten times
-    and the descent's English trace once, and it cut 79 reasons of 91
-    because the trace counted in their length.
-    """
-    said = str(text or "").split("| Reasoning path")[0]
-    return one_line(_TRACE_MARKS.sub("", said))
 
 
 def norm_map(text: str) -> tuple[str, list[int]]:

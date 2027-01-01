@@ -43,6 +43,7 @@ from .figure_scales import (  # #3394 — a figure prints on its own scale
 )
 from .cited_units import (  # #2967: shared cited-unit budget + boundary cut
     CITED_UNIT_TEXT_CAP,
+    OWN_SENTENCE_CAP,  # #4417 — what our instruments wrote is given whole
     cited_unit_ids,
     divergent_winner_texts,
     render_governance_lead,
@@ -80,6 +81,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     is_speaker_move,
     move_author_note,
     move_author_of,
+    reason_of,  # #4271 — the reason, without our trace
 )
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
@@ -216,7 +218,6 @@ _KIND_READABLE = {
 # Truncation caps for corpus-derived fields entering the prompt (privacy +
 # prompt-budget discipline). The LLM is told to paraphrase, not echo.
 _DESC_CAP = 220
-_JUSTIFICATION_CAP = 200
 # #3231 — the head keeps the reasoning, this cap bounds the FINAL sentence the
 # cut re-appends: a detector states its hedge at the end of its justification,
 # and the qualifier must survive the cap (same order of magnitude as the head).
@@ -226,10 +227,7 @@ _JUSTIFICATION_TAIL_CAP = 200
 # receives — a list without a cap would grow with the corpus.
 _UNATTACHED_MAX_FINDINGS = 6
 _UNATTACHED_PASSAGE_CAP = 220
-_COUNTER_CAP = 200
-# SV (#1182): truncation + count caps for governance/debate evidence (privacy
-# + prompt-budget discipline; the LLM paraphrases, never echoes).
-_DEBATE_CAP = 220
+# SV (#1182): count cap for the debate evidence (prompt-budget discipline).
 _DEBATE_MAX_EXCHANGES = 6
 
 # Fallacy families form the mouvement theme (taxonomy constants, not source
@@ -1562,7 +1560,7 @@ def _unattached_finding(
         family=_reconcile_family(fdata),
         type=str(fdata.get("type", "inconnu")),
         justification=truncate_head_and_tail(
-            justification, _JUSTIFICATION_CAP, _JUSTIFICATION_TAIL_CAP
+            reason_of(justification), OWN_SENTENCE_CAP, _JUSTIFICATION_TAIL_CAP
         ),
         passage=truncate_at_boundary(passage, _UNATTACHED_PASSAGE_CAP),
         examined=bool(given_quote)
@@ -1648,8 +1646,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             family=_reconcile_family(fdata),
             type=str(fdata.get("type", "inconnu")),
             justification=truncate_head_and_tail(
-                fdata.get("justification", ""),
-                _JUSTIFICATION_CAP,
+                reason_of(fdata.get("justification", "")),
+                OWN_SENTENCE_CAP,
                 _JUSTIFICATION_TAIL_CAP,
             ),
             target_arg_id=str(tid),
@@ -1691,7 +1689,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             CounterEvidence(
                 strategy=str(ca.get("strategy", "")),
                 target_arg_id=str(tid),
-                snippet=_truncate(ca.get("counter_content", ""), _COUNTER_CAP),
+                snippet=_truncate(ca.get("counter_content", ""), OWN_SENTENCE_CAP),
                 reply_note=reply_note(ca),
                 outside_note=outside_fact_note(ca),
             )
@@ -2091,8 +2089,8 @@ def _collect_debate(state: Any) -> List[DebateExchange]:
         for ex in exchanges:
             if not isinstance(ex, dict):
                 continue
-            point = _truncate(ex.get("point", ""), _DEBATE_CAP)
-            rebuttal = _truncate(ex.get("rebuttal", ""), _DEBATE_CAP)
+            point = _truncate(ex.get("point", ""), OWN_SENTENCE_CAP)
+            rebuttal = _truncate(ex.get("rebuttal", ""), OWN_SENTENCE_CAP)
             # Fail-loud: skip empty exchanges (no point AND no rebuttal) — they
             # would read as fabricated debate matter (#1019).
             if not point and not rebuttal:
@@ -2797,10 +2795,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 # no passage: say why, in the vocabulary's own sentence.
                 line += f" — {unattached_reason_label_fr(finding.reason)}"
             if finding.justification:
-                line += (
-                    " — raison du détecteur : "
-                    f"{truncate_at_boundary(finding.justification, _JUSTIFICATION_CAP)}"
-                )
+                line += f" — raison du détecteur : {finding.justification}"
             named_lines.append(line)
         unnamed = n_unattr - len(named_lines)
         if unnamed > 0 and not document_only:

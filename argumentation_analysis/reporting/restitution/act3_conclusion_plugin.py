@@ -154,6 +154,7 @@ from .carrying_fallacies import (  # #4079 — the state's flagged claims
 )
 from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
     CITED_UNIT_TEXT_CAP,
+    OWN_SENTENCE_CAP,  # #4417 — what our instruments wrote is given whole
     act2_joined_unit_ids,
     cited_unit_ids,
     divergent_winner_texts,
@@ -191,6 +192,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     MOVE_AUTHOR_SPEAKER,  # #3559 — only the speaker's own moves get a marker
     move_author_label_of,
     move_author_of,
+    reason_of,  # #4271 — the reason, without our trace
     reported_position_qualifier,  # #3513 — one qualifier reader, every surface
     taxonomy_definition_note,  # #3394
 )
@@ -238,20 +240,16 @@ logger = logging.getLogger(__name__)
 
 # Truncation caps for corpus-derived fields entering the prompt (privacy +
 # prompt-budget discipline). The LLM is told to paraphrase, not echo.
-_JUSTIFICATION_CAP = 200
 # #3231 — bounds the FINAL sentence the cut re-appends (same contract as Act
 # II's tail cap: a detector states its hedge at the end of its justification).
 _JUSTIFICATION_TAIL_CAP = 200
-_COUNTER_CAP = 200
-# #1622 — how many counter-strategies the prompt ENUMERATES. Distinct from
-# ``_COUNTER_CAP`` above (that one truncates each snippet's *text*). Named so the
+# #1622 — how many counter-strategies the prompt ENUMERATES. Named so the
 # truncation notice below is computed from the same constant that produces the
 # truncation: a literal ``[:8]`` and a hard-coded "8" in the notice can drift
 # apart silently. Do NOT raise it — 16 would have the identical defect at 17;
 # the fix is to *say* the list is partial, not to show more of it.
 _COUNTER_LIST_CAP = 8
-# SV (#1182): caps for governance/debate evidence (privacy + prompt budget).
-_DEBATE_CAP = 200
+# SV (#1182): count cap for the debate evidence (prompt budget).
 _DEBATE_MAX_EXCHANGES = 4
 #: #3158 (second instance) — a debate reply is an objection an agent produced;
 #: nothing verified it, and its VERDICT is the reply's, never the report's.
@@ -1030,11 +1028,9 @@ class Act3Result:
 
 
 def _truncate(text: Any, cap: int) -> str:
-    """Coerce to str and cap length (privacy + prompt budget)."""
-    if not text:
-        return ""
-    s = str(text).strip()
-    return s if len(s) <= cap else s[:cap].rstrip() + " […]"
+    """Coerce to str and cap length, on a boundary — never mid-word (#4417:
+    the rule of #2967 had reached Act II only)."""
+    return truncate_at_boundary(text, cap)
 
 
 def _pl_verdict(result: Dict[str, Any]) -> Optional[bool]:
@@ -1166,8 +1162,8 @@ def _collect_weak_points(
                 label=fallacy_taxonomy_label(ftype, family, fdata.get("taxonomy_path")),
                 target_arg_id=str(tid),
                 detail=truncate_head_and_tail(
-                    fdata.get("justification", ""),
-                    _JUSTIFICATION_CAP,
+                    reason_of(fdata.get("justification", "")),
+                    OWN_SENTENCE_CAP,
                     _JUSTIFICATION_TAIL_CAP,
                 ),
                 # #3231 — the detector's own standing travels with the point:
@@ -3500,8 +3496,8 @@ def _collect_debate(state: Any) -> List[DebateExchange]:
         for ex in exchanges:
             if not isinstance(ex, dict):
                 continue
-            point = _truncate(ex.get("point", ""), _DEBATE_CAP)
-            rebuttal = _truncate(ex.get("rebuttal", ""), _DEBATE_CAP)
+            point = _truncate(ex.get("point", ""), OWN_SENTENCE_CAP)
+            rebuttal = _truncate(ex.get("rebuttal", ""), OWN_SENTENCE_CAP)
             if not point and not rebuttal:
                 continue
             # G8 (#1184): carry scheme grounding (None when no match — honest).
@@ -3805,7 +3801,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
             CounterStrategy(
                 strategy=str(ca.get("strategy", "")),
                 target_arg_id=str(tid),
-                snippet=_truncate(content, _COUNTER_CAP),
+                snippet=_truncate(content, OWN_SENTENCE_CAP),
                 reply_note=reply_note(ca),
                 outside_note=outside_fact_note(ca),
             )
