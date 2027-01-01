@@ -57,6 +57,24 @@ from argumentation_analysis.reporting.restitution.specialist_roles import (  # n
     classify_specialist_roles,
 )
 
+COVERAGE_PHASES = (
+    "nl_to_logic",
+    "fallacy_per_argument",
+    "quality",
+    "af_family_frame",
+    "propositional_logic",
+    "fol_reasoning",
+    "atms",
+    "counter",
+    "stakes",
+    "jtms",
+    "debate",
+    "governance",
+    "governance_vote",
+    "synthesis_args",
+    "synthesis_fallacies",
+)
+
 STRUCTURED_CAPABILITIES = (
     "aspic_plus_reasoning",
     "bipolar_argumentation",
@@ -947,12 +965,12 @@ def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
         (s for s in lines if s.startswith("Unités examinées à chaque étape : ")), ""
     )
     entries = [
-        fig
+        (phase, fig)
         for phase, fig in sorted(table.items())
         if phase != "anchor_census" and isinstance(fig, dict) and "k" in fig
     ]
     segments = line.partition(": ")[2].split(" ; ") if line else []
-    for index, fig in enumerate(entries):
+    for index, (phase, fig) in enumerate(entries):
         result["said"] += 1
         ids = fig.get("unit_ids")
         match = (
@@ -969,6 +987,9 @@ def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
         else:
             verdict = "true" if int(match.group(1)) == len(ids) else "false"
         result[verdict] += 1
+        safe_phase = phase if phase in COVERAGE_PHASES else "other"
+        result[f"phase_{safe_phase}_said"] += 1
+        result[f"phase_{safe_phase}_{verdict}"] += 1
     return result
 
 
@@ -1354,6 +1375,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['coverage_ids_true']} false={totals['coverage_ids_false']} "
         f"unknown={totals['coverage_ids_unknown']}"
     )
+    for phase in (*COVERAGE_PHASES, "other"):
+        prefix = f"coverage_ids_phase_{phase}"
+        print(
+            f"coverage.selection.{phase} said={totals[f'{prefix}_said']} "
+            f"true={totals[f'{prefix}_true']} false={totals[f'{prefix}_false']} "
+            f"unknown={totals[f'{prefix}_unknown']}"
+        )
     print(
         f"unverified.direct_convergence candidates={totals['direct_candidates']} "
         f"present={totals['direct_present_unverified']} "

@@ -135,12 +135,53 @@ def test_dung_truncated_quote_is_counted_and_not_certified(monkeypatch):
 def test_coverage_count_checks_recorded_ids_not_phase_execution():
     entry = {"k": 2, "N": 5, "unit_ids": ["a", "b"]}
     state = {"analysis_coverage": {"quality": entry}}
-    assert census.coverage_count_screen(state) == {"said": 1, "true": 1}
+    assert census.coverage_count_screen(state) == {
+        "said": 1,
+        "true": 1,
+        "phase_quality_said": 1,
+        "phase_quality_true": 1,
+    }
     entry["k"] = 1
-    assert census.coverage_count_screen(state) == {"said": 1, "false": 1}
+    assert census.coverage_count_screen(state) == {
+        "said": 1,
+        "false": 1,
+        "phase_quality_said": 1,
+        "phase_quality_false": 1,
+    }
     entry.pop("unit_ids")
-    assert census.coverage_count_screen(state) == {"said": 1, "unknown": 1}
+    assert census.coverage_count_screen(state) == {
+        "said": 1,
+        "unknown": 1,
+        "phase_quality_said": 1,
+        "phase_quality_unknown": 1,
+    }
     assert census.coverage_count_screen({}) == {}
+    state = {
+        "analysis_coverage": {"unexpected label": {"k": 1, "N": 1, "unit_ids": ["a"]}}
+    }
+    assert census.coverage_count_screen(state)["phase_other_true"] == 1
+    assert all(
+        "unexpected label" not in key for key in census.coverage_count_screen(state)
+    )
+
+
+def test_coverage_phase_counts_partition_multiple_verdicts():
+    state = {
+        "analysis_coverage": {
+            "quality": {"k": 2, "N": 5, "unit_ids": ["a", "b"]},
+            "debate": {"k": 2, "N": 5, "unit_ids": ["a"]},
+            "stakes": {"k": 1, "N": 5},
+        }
+    }
+    result = census.coverage_count_screen(state)
+    assert result["phase_quality_true"] == 1
+    assert result["phase_debate_false"] == 1
+    assert result["phase_stakes_unknown"] == 1
+    for verdict in ("said", "true", "false", "unknown"):
+        assert result[verdict] == sum(
+            result[f"phase_{phase}_{verdict}"]
+            for phase in (*census.COVERAGE_PHASES, "other")
+        )
 
 
 def test_anchor_count_checks_provenance_without_assuming_missing_data():
