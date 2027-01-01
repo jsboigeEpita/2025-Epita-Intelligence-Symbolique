@@ -768,6 +768,16 @@ def test_setaf_recorded_proper_subset_is_separate_from_singletons():
     assert census.setaf_component_verdict(state, statement, "subsets") == "false"
     attacks[1]["target"] = "elsewhere"
     assert census.setaf_component_verdict(state, statement, "subsets") == "true"
+    attacks.append({"target": "d", "attackers": None})
+    assert census.setaf_component_verdict(state, statement, "subsets") == "unknown"
+    assert census.setaf_component_verdict(state, statement, "singletons") == "unknown"
+    attacks.append({"target": "d", "attackers": ["a"]})
+    assert census.setaf_component_verdict(state, statement, "singletons") == "false"
+    attacks[-1]["target"] = "elsewhere"
+    attacks[-2]["target"] = "elsewhere"
+    assert census.setaf_component_verdict(state, statement, "subsets") == "true"
+    attacks.append({"attackers": ["a"]})
+    assert census.setaf_component_verdict(state, statement, "subsets") == "unknown"
 
 
 def test_global_components_check_target_and_penalty_independently(monkeypatch):

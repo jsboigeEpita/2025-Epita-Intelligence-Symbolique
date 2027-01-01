@@ -654,7 +654,7 @@ def setaf_component_verdict(
 
     verdicts = []
     for number, listed, target in claims:
-        candidates = []
+        candidates: list[bool | None] = []
         for frame in frames.values():
             sidecar = (
                 frame.get("formalism_specific") if isinstance(frame, dict) else None
@@ -677,18 +677,22 @@ def setaf_component_verdict(
                     else:
                         raw_target = str(attack.get("target")).strip()
                         smaller_found = False
+                        unreadable = False
                         for other in attacks:
-                            if (
-                                not isinstance(other, dict)
-                                or str(other.get("target")).strip() != raw_target
+                            if not isinstance(other, dict) or not isinstance(
+                                other.get("target"), str
                             ):
+                                unreadable = True
+                                continue
+                            if other["target"].strip() != raw_target:
                                 continue
                             raw_members = other.get("attackers")
-                            if not isinstance(raw_members, list):
+                            if not isinstance(raw_members, list) or not all(
+                                isinstance(x, str) and x.strip() for x in raw_members
+                            ):
+                                unreadable = True
                                 continue
-                            subset = {
-                                str(x).strip() for x in raw_members if str(x).strip()
-                            }
+                            subset = {x.strip() for x in raw_members}
                             if subset and (
                                 (component == "subsets" and subset < set(members))
                                 or (
@@ -699,8 +703,10 @@ def setaf_component_verdict(
                             ):
                                 smaller_found = True
                                 break
-                        candidates.append(not smaller_found)
-        if not candidates or len(set(candidates)) != 1:
+                        candidates.append(
+                            False if smaller_found else None if unreadable else True
+                        )
+        if not candidates or len(set(candidates)) != 1 or candidates[0] is None:
             verdicts.append("unknown")
         else:
             verdicts.append("true" if candidates[0] else "false")
