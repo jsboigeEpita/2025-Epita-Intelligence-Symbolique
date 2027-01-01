@@ -60,6 +60,15 @@ def test_initial_inside_player_name_does_not_cut_away_the_name():
     assert quote not in _format_strategic_block(read, source_text=text)
 
 
+def test_title_before_player_name_does_not_hide_the_name():
+    text = "M. Martin demande une révision. Une autre personne répond."
+    quote = "demande une révision"
+    for name in ("M. Martin", "Martin"):
+        read = _read(name, quote)
+        read["players"][0]["offset"] = text.index(quote)
+        assert quote in _format_strategic_block(read, source_text=text)
+
+
 def test_name_in_first_sentence_does_not_authorize_a_second_sentence():
     quote = "Camille Martin répond. Une autre personne intervient."
     read = _read("Camille Martin", quote)
