@@ -3949,9 +3949,7 @@ async def build_act2_narrative(
             "; ".join(s[:90] for s in (_first_flagged + _first_letters)[:3]),
         )
 
-    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
-        _dressed.text, _document
-    )
+    narrative = _dressed.text
     # #3389 — the retained draft's « … » spans are compared with the document
     # here, on the WRITER'S prose and before the record's bounds are appended
     # below (same seam as the checks inside ``_dress_act2_prose``: the record's
@@ -3967,6 +3965,9 @@ async def build_act2_narrative(
     # which look for the passages the act treats.
     narrative, _letter_named_motif = name_printed_letters(
         narrative, _assemble_act2_prompt(evidence), state, "Acte II"
+    )
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        narrative, _document
     )
     # #3349 — the Dung annex ref must ride the sentence it proves (#1914
     # citation contract). The prompt carries the rule; this is the guarantee:

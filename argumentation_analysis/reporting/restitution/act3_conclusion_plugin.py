@@ -6215,9 +6215,7 @@ async def build_act3_conclusion(
             ),
         )
 
-    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
-        _dressed.text, _document
-    )
+    narrative = _dressed.text
     # #3389 — the retained draft's « … » spans are compared with the document
     # while it is still in memory, on the WRITER'S prose: the absent-axis
     # paragraph and the record's bounds are grafted below, and their wording is
@@ -6230,6 +6228,9 @@ async def build_act3_conclusion(
     # put here are the document's by construction. See Act II.
     narrative, _letter_named_motif = name_printed_letters(
         narrative, _writer_prompt, state, "Acte III"
+    )
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        narrative, _document
     )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
