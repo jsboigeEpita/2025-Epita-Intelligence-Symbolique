@@ -63,17 +63,18 @@ MCP → `services/mcp_server/tools/capability_tools.py`, `specialized_tools.py`)
 `fol_reasoning` ×6 / `propositional_logic` ×6). Aucun de ces cinq n'est « étudiant intégré » au
 sens de #35 ; ils sont cités pour fermer l'énumération de l'issue.
 
-## Lentilles formelles — réponses du 29/12 (#1644)
+## Lentilles formelles — les cinq réponses (#1644, 29/12 et 01/01)
 
 La table des projets mesure l'accès au lecteur ; elle ne suffit pas à établir que
 l'inférence d'une lentille est juste ou différenciante. Les cinq questions de #1644
 ont été relues par le coordinateur : les résultats ci-dessous reprennent son
-[State du 29/12](https://github.com/jsboigeEpita/2025-Epita-Intelligence-Symbolique/issues/1644#issuecomment-8202343237), sans nouveau comptage.
+[State du 29/12](https://github.com/jsboigeEpita/2025-Epita-Intelligence-Symbolique/issues/1644#issuecomment-8202343237), sans nouveau comptage. La réponse de la lentille
+bipolaire est du 01/01.
 
 | Lentille et question | Verdict et mesure | Suite |
 | --- | --- | --- |
 | ASPIC+ — que vise l'attaque ? | **Hors de portée sur les lectures mesurées** : 8 attaques justes sur 21 enregistrées par le cadre ; 14 éléments justes sur 37 quand la question est posée directement au texte. | #1649 fermée. |
-| Bipolaire — soutien et attaque ensemble | **Une phrase propre sur trois documents** ; cela ne tranche pas encore la question ouverte. | #3544 reste ouverte sur son événement. |
+| Bipolaire — soutien et attaque ensemble | **Non différenciant pour son solveur** : sur les dix états de c30, 204 attaques sont construites et aucune n'arrive au solveur, sur aucun document (barre : 3) ; son appel a quitté la phase. **Les soutiens entre passages restent et atteignent le lecteur** sur trois rapports de dix. Lus à la main sur 18 passages (c28 et c30) : au moins un autre argument s'y appuie sur 17, le nombre imprimé est juste sur 4. | #3544 fermée le 01/01 (#4385) ; le nombre quitte la phrase avec #4389. |
 | Premier ordre — que déduire des prémisses ? | **Non différenciant sur le panel** : 1 constat juste sur 3 ; le solveur a accepté les deux autres, erronés. Cohérence et déduction restent en annexe. | #3545 fermée ; State du 25/12 sur #1644. |
 | DeLP — quelle règle l'emporte, et pourquoi ? | **Le verdict atteint le lecteur** : 15 documents sur 15 de c28 le portent mot pour mot ; le « pourquoi » (la règle plus spécifique) n'a jamais été construit. Atteindre le lecteur ne prouve pas ici une différenciation. | #3546 fermée. |
 | JTMS — que perd-on si un soutien est retiré ? | **Le raisonneur répond, mais les liens varient selon le tirage** : la même raison est retrouvée deux fois sur 1 document sur 9. | #4272 fermée ; la ligne JTMS de la table reste à l'annexe avec sa mesure. |
@@ -81,8 +82,8 @@ ont été relues par le coordinateur : les résultats ci-dessous reprennent son
 Sur texte inventé à structure claire, les solveurs répondent correctement et de
 façon stable ; sur les discours mesurés, les liens, attaques ou règles fournis
 sont erronés environ une fois sur deux et varient avec le tirage. Ce constat porte
-sur leurs entrées, pas sur une incapacité démontrée des solveurs. Le verdict
-bipolaire et la clôture de #1644 restent liés à #3544.
+sur leurs entrées, pas sur une incapacité démontrée des solveurs. Les cinq questions
+ont leur réponse : #1644 est fermée avec cette table.
 
 ## Re-lecture du 13/11 — les mesures citées par la table
 
