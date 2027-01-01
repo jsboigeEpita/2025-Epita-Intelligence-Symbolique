@@ -93,7 +93,7 @@ def test_capped_product_and_appendix():
     br = revision([["a", "b"], ["¬a", "b"]], 2, 4, 4)
     assert _belief_revision_finding(state(belief_revision_results=[br])) is None
     appendix = render_appendix({"belief_revision_results": [br]})
-    assert "La ligne `axe_revision` recompte les unités signalées" in appendix
+    assert "La ligne « axe revision » recompte les unités signalées" in appendix
     assert "**non mobilisée** — résultat dérivé de la détection" in appendix
 
 

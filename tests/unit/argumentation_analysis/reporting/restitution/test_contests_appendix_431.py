@@ -128,6 +128,19 @@ def test_contest_without_two_matching_units_is_not_claimed_as_same_passage():
     assert "1 concours" in rendered
 
 
+def test_table_describes_structured_values_without_python_literals():
+    from argumentation_analysis.reporting.restitution.appendix import (
+        _reader_table_value,
+    )
+
+    assert _reader_table_value({"verdict": "décidé", "verifiees": 2}) == (
+        "verdict : décidé; verifiees : 2"
+    )
+    assert _reader_table_value("aspic=disponible; axe_b=absent") == (
+        "aspic : disponible; axe b : absent"
+    )
+
+
 def test_vote_annex_uses_recorded_population_and_divergent_methods():
     state = {
         "identified_arguments": {
@@ -177,6 +190,27 @@ def test_divergent_winner_survives_invalid_method_names():
     }
     rendered = render_appendix(state)
     assert rendered.count("Autre préférence enregistrée : « Second »") == 1
+
+
+def test_vote_passage_cuts_at_a_word_boundary():
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    text = "word " * 31 + "longword " * 8
+    state = {
+        "identified_arguments": {"a": {"text": text}},
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+            }
+        ],
+    }
+    rendered = " ".join(vote_appendix_section(state))
+    assert "longw […]" not in rendered
+    assert "word […] »" in rendered
 
 
 def test_superseded_vote_is_not_presented_as_current():

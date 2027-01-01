@@ -15234,8 +15234,12 @@ async def _invoke_modal_logic(
     so the #1212 ``SimpleMlReasoner`` fix — proven in unit tests
     (``test_fp11_modal_kb_roundtrip``) — was **never reached in the
     pipeline**: every spectacular ``modal`` phase fell through to the
-    no-solver path (``valid=None``). The force-set was the bug; subtracting
-    it lets the configured ``TWEETY`` default decide. ``ModalSolverChoice``
+    no-solver path (``valid=None``). That phase has since left the spectacular
+    workflow (#4301 — the modal question had no conflict to decide on the
+    panel texts); the workflows that still request this callable
+    (``formal_extended``) run the configured solver. The force-set was the
+    bug; subtracting it lets the configured ``TWEETY`` default decide.
+    ``ModalSolverChoice``
     is no longer imported here (no per-call override → config is the single
     source of truth, mirroring ``ModalHandler``'s own design).
 

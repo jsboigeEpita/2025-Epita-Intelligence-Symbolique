@@ -166,7 +166,7 @@ class TestRenderedReport:
         markdown = render_spectacular_restitution(
             self._ConvState(), source_id="doc_A"
         ).markdown
-        assert "| synthese_narrative | présente |" in markdown, (
+        assert "| synthese narrative | présente |" in markdown, (
             "a conversational run that synthesised must not be rendered 'absente' — "
             "this is the surface the one-lane bias reached"
         )

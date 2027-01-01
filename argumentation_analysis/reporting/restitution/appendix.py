@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from argumentation_analysis.core.modal_axis import (  # #4301
@@ -738,8 +739,7 @@ def _dung_machinery_section(
             )
         elif accepted is None:
             lines.append(
-                "- extension acceptée : forme non décodable — aucun rejet "
-                "déductible (#1912)"
+                "- extension acceptée : forme non décodable — aucun rejet " "déductible"
             )
         else:
             lines.append("- extension acceptée : vide (aucun argument accepté)")
@@ -966,6 +966,7 @@ def _fabrication_notes_section(state: Mapping[str, Any]) -> List[str]:
                     continue
                 text = str(motifs[motif_key]).strip()
                 if text:
+                    text = re.sub(r"\s*\(#\d{3,4}\)", "", text)
                     notes.append(f"- [{act_key} / {motif_key}] {text}")
     if not notes:
         return []
@@ -989,7 +990,7 @@ def _reader_contract_section(findings: List[Any]) -> List[str]:
     :class:`~.act_reader_contract_check.ContractFinding` (typed as ``Any``
     here to keep the import graph acyclic)."""
     lines = [
-        "### Contrôles de contrat lecteur (#1914, critères 2-4)",
+        "### Contrôles de lisibilité des actes",
         "",
         "Constats déterministes sur le texte des actes rendus — audit seul : "
         "ils n'ont ni modifié ni fait échouer le rendu.",
@@ -1016,16 +1017,15 @@ def _reader_contract_section(findings: List[Any]) -> List[str]:
     # RE-MEASURE BOTH when a c3 lexicon entry moves, or the number
     # silently rots (R1062).
     for f in (x for x in findings if x.criterion != 3):
-        lines.append(f"- **Acte** {f.act}, ligne {f.line} — {f.kind} : {f.note}")
+        lines.append(f"- **{f.act}**, ligne {f.line} — {f.note}")
     weak = [f for f in findings if f.criterion == 3]
     if weak:
         lines.append("")
         lines.append(
-            "Critère 3 — diagnostic faible mesuré, à vérifier à la lecture "
-            "(précision mesurée le 2026-10-04 : ~4/17 po-2025, 0/5 ai-01) :"
+            "Ces constats sont des indications peu fiables, à vérifier à la lecture :"
         )
         for f in weak:
-            lines.append(f"- **Acte** {f.act}, ligne {f.line} — {f.kind} : {f.note}")
+            lines.append(f"- **{f.act}**, ligne {f.line} — {f.note}")
     lines.append("")
     return lines
 
@@ -1047,6 +1047,24 @@ def _reading_ledger_section(ledger: Sequence[str]) -> List[str]:
         *(f"- {line}" for line in lines),
         "",
     ]
+
+
+def _reader_table_value(value: Any) -> str:
+    """Present structured provenance as words, retaining every recorded field."""
+    if isinstance(value, Mapping):
+        return "; ".join(
+            f"{str(key).replace('_', ' ')} : {_reader_table_value(item)}"
+            for key, item in value.items()
+        )
+    if isinstance(value, (list, tuple)):
+        return ", ".join(_reader_table_value(item) for item in value)
+    return (
+        str(value)
+        .replace("_", " ")
+        .replace("=", " : ")
+        .replace("|", " / ")
+        .replace("\n", " ")
+    )
 
 
 def render_appendix(
@@ -1143,8 +1161,7 @@ def render_appendix(
             "",
             "La colonne *Mobilisation* dit si la conclusion a lu la dimension. Une "
             "dimension disponible n'est pas nécessairement une dimension qui a nourri "
-            "le raisonnement : les deux surfaces de lecture de l'état sont distinctes "
-            "(#1624).",
+            "le raisonnement : les deux surfaces de lecture de l'état sont distinctes.",
             "",
             "| Dimension | Valeur | Mobilisation |",
             "|---|---|---|",
@@ -1157,7 +1174,8 @@ def render_appendix(
         # declaration table against the rendered rows, so the case is a guard,
         # not an expected state.
         lines.append(
-            f"| {label} | {value} | {mobilisation.get(label, 'non déclarée')} |"
+            f"| {_reader_table_value(label)} | {_reader_table_value(value)} | "
+            f"{_reader_table_value(mobilisation.get(label, 'non déclarée'))} |"
         )
     lines.append("")
 
@@ -1168,7 +1186,7 @@ def render_appendix(
         for entry in state.get("belief_revision_results", []) or []
     ):
         lines.append(
-            "La ligne `axe_revision` recompte les unités signalées par la détection "
+            "La ligne « axe revision » recompte les unités signalées par la détection "
             "des sophismes : elle n'apporte pas un second constat sur le texte."
         )
         lines.append("")

@@ -48,10 +48,16 @@ from dataclasses import dataclass
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from argumentation_analysis.core.detection_placement import justification_without_tags
+from argumentation_analysis.core.detection_placement import (
+    justification_without_tags,
+    passage_ends_a_sentence,
+    passage_to_sentence_end,
+)
+from argumentation_analysis.core.fallacy_attribution import reason_of
 from argumentation_analysis.core.skip_causes import skip_cause_sentence  # #4420
 from argumentation_analysis.reporting.restitution import native_dung
 from argumentation_analysis.reporting.restitution.cited_units import (
+    CUT_MARKER,
     governance_origin,
     qualitative_support_band,
     truncate_at_boundary,
@@ -256,6 +262,52 @@ def _unit_phrase(state: Any, identifier: str) -> str:
     return _UNNAMED_UNITS.get(kind, "un élément de l'analyse")
 
 
+# --- #4423 — the marks the writers leave in the texts they hand over ------
+
+#: The label a quality score carries: ``[quality=…]`` in front of the text
+#: the score was given for.
+_QUALITY_MARK = re.compile(r"\[quality=[^\]]*\]\s*")
+
+#: The opening a fallacy's own reading carries: ``our reading of it [type]:``.
+#: The label may arrive cut (the page caps what it shows), so the opening is
+#: removed whether its bracket is closed or not.
+_READING_MARK = re.compile(r"our reading of it \[([^\]\[]*)\]?:?")
+
+#: The opening the passage a reading answers carries: ``passage: «…»``.
+_PASSAGE_MARK = re.compile(r"passage: «[^»]*»\s*")
+
+#: The notation a writer appends to a unit's text: the statement, then the
+#: passage it quotes. It may arrive cut (the producer's echo stops at 200
+#: characters), so the head alone takes the rest with it.
+_QUOTE_MARK = re.compile(r'\[quote:\s*".*?"\]\s*', re.DOTALL)
+_QUOTE_HEAD = re.compile(r'\[quote:\s*".*$', re.DOTALL)
+
+
+def _without_writer_marks(text: Any) -> str:
+    """The text without the marks the writers leave in it.
+
+    #4423 — the writers stamp their own words on what they hand over: the
+    label of a quality, the opening of a reading, the passage it quotes,
+    the trace of the descent. The page shows what the thing says — a
+    reader that shows the stamp shows the machinery, not the finding.
+
+    The marks are the run's words: they are removed here, once, for every
+    reader — the same rule as the names of the machinery (#4350).
+    """
+    said = str(text or "")
+    said = _QUALITY_MARK.sub("", said)
+    said = _READING_MARK.sub("", said)
+    said = _PASSAGE_MARK.sub("", said)
+    said = justification_without_tags(said)
+    if "| Reasoning path" in said:
+        # The descent's trace: the reason ends before it (the report's own
+        # rule, #4271 — the trace is the run's words, not the finding's).
+        said = reason_of(said)
+    said = _QUOTE_MARK.sub("", said)
+    said = _QUOTE_HEAD.sub("", said)
+    return said.strip()
+
+
 def _without_unit_ids(value: Any, state: Any) -> Any:
     """Every text the page receives, without the names of the machinery.
 
@@ -263,7 +315,8 @@ def _without_unit_ids(value: Any, state: Any) -> Any:
     applied where the answer leaves, not in each reader (#4350).
     """
     if isinstance(value, str):
-        return _UNIT_ID_RE.sub(lambda match: _unit_phrase(state, match.group(0)), value)
+        said = _UNIT_ID_RE.sub(lambda match: _unit_phrase(state, match.group(0)), value)
+        return _without_writer_marks(said)
     if isinstance(value, list):
         return [_without_unit_ids(item, state) for item in value]
     if isinstance(value, dict):
@@ -284,6 +337,27 @@ def _unit_statement(state: Any, identifier: Any) -> Optional[str]:
     return statement.strip() or None
 
 
+def _passage_for_the_page(state: Any, quote: str) -> str:
+    """The passage the page shows beside an argument.
+
+    #4424 — the state keeps a unit's quote cut (the writer stores 100
+    characters), so the passage the page drew stopped mid-word and read as
+    the end of the document's own sentence. The resolver carries it to the
+    end of the sentence when the document carries the words; where the
+    passage cannot be carried, it says it stops there — a passage that
+    stops without saying so misreports the text.
+    """
+    text = quote.strip()
+    if not text:
+        return ""
+    resolved = passage_to_sentence_end(state, text)
+    if resolved is not None and resolved.text.strip():
+        return resolved.text.strip()
+    if passage_ends_a_sentence(text):
+        return text
+    return text + CUT_MARKER
+
+
 def _read_extraction(state: Any) -> Dict[str, Any]:
     """What the analysis found in the text: the arguments, and the claims.
 
@@ -301,8 +375,9 @@ def _read_extraction(state: Any) -> Dict[str, Any]:
                 continue
             statement, quote = unit_statement_and_quote(stored)
             item: Dict[str, Any] = {"argument": statement.strip()}
-            if quote.strip():
-                item["passage"] = quote.strip()
+            passage = _passage_for_the_page(state, quote)
+            if passage:
+                item["passage"] = passage
             items.append(item)
     claims: List[Dict[str, Any]] = []
     for extract in _get(state, "extracts", []):
@@ -342,7 +417,15 @@ def _read_fallacies(state: Any) -> Dict[str, Any]:
                 item["famille"] = family
             quote = _text(record.get("problematic_quote"))
             if quote:
-                item["passage"] = quote
+                # #4423 — the passage is the document's own words: the
+                # writer appends them in a notation, and the notation goes
+                # off the page with the other marks.
+                _statement, quoted = unit_statement_and_quote(quote)
+                item["passage"] = (
+                    _passage_for_the_page(state, quoted.strip())
+                    if quoted.strip()
+                    else quote
+                )
             target = _unit_statement(state, record.get("target_argument_id"))
             if target:
                 item["cible"] = target
@@ -385,9 +468,20 @@ def _read_counter_arguments(state: Any) -> Dict[str, Any]:
         if counter is None:
             continue
         item: Dict[str, Any] = {"contre": counter}
-        original = _text(record.get("original_argument"))
-        if original:
-            item["argument"] = original
+        # #4423 — the argument the objection answers, in its own words: the
+        # unit the state holds. The producer's echo is a cut of that text
+        # (it stops at 200 characters) and it carries the writers' marks —
+        # the page does not show it as if it were the argument.
+        statement = _unit_statement(state, record.get("target_arg_id"))
+        if statement:
+            item["argument"] = statement
+        else:
+            echo = _text(record.get("original_argument"))
+            if echo:
+                said = _without_writer_marks(echo)
+                if said and not passage_ends_a_sentence(said):
+                    said += CUT_MARKER
+                item["argument"] = said
         component = _text(record.get("attacked_component"))
         if component:
             item["vise"] = _TARGET_COMPONENT.get(component.lower(), component)
@@ -624,6 +718,71 @@ def _debate_outcome(state: Any, winner: Any) -> Optional[str]:
     return _unit_statement(state, text)
 
 
+#: The labels the debate's own prompt gives what it offers (#4423): the
+#: arguments ``A1``..``A6`` over the SELECTION, the fallacies ``F1``..``F5``
+#: and the counter-arguments ``CA1``..``CA5`` over the phase's order. The
+#: page shows the unit's words, never the label the prompt gave it.
+_DEBATE_CODE_RE = re.compile(r"\b(CA|F|A)(\d{1,2})\b")
+
+#: What the page calls the kind of thing a label names.
+_DEBATE_CODE_KINDS = {"A": "arg", "F": "fallacy", "CA": "ca"}
+
+
+def _debate_label(state: Any, prefix: str, number: int) -> Optional[str]:
+    """The unit the debate's prompt labelled — or nothing.
+
+    The arguments are numbered over the selection the debate was given (the
+    state records which units it submitted); the fallacies and the
+    counter-arguments over the order the phase produced them, which is the
+    order the state holds them in.
+    """
+    if prefix == "A":
+        coverage = _get(state, "analysis_coverage", {})
+        entry = coverage.get("debate") if isinstance(coverage, dict) else None
+        ids = entry.get("unit_ids") if isinstance(entry, dict) else None
+        if isinstance(ids, list) and 0 < number <= len(ids):
+            identifier = ids[number - 1]
+            return identifier if isinstance(identifier, str) else None
+        return None
+    if prefix == "F":
+        fallacies = _get(state, "identified_fallacies", {})
+        if isinstance(fallacies, dict):
+            keys = list(fallacies.keys())
+            if 0 < number <= len(keys):
+                return str(keys[number - 1])
+        return None
+    if prefix == "CA":
+        records = _get(state, "counter_arguments", [])
+        if isinstance(records, list) and 0 < number <= len(records):
+            record = records[number - 1]
+            if isinstance(record, dict):
+                identifier = record.get("id")
+                return identifier if isinstance(identifier, str) else None
+    return None
+
+
+def _debate_codes(state: Any, text: str) -> str:
+    """The text with the prompt's labels replaced by the units' words.
+
+    A label the state cannot resolve becomes a named absence: the page
+    says what it does not hold, never the machinery's name.
+    """
+    said = str(text or "")
+    if not said:
+        return said
+
+    def _phrase(match: "re.Match[str]") -> str:
+        prefix, number = match.group(1), int(match.group(2))
+        identifier = _debate_label(state, prefix, number)
+        if identifier is None:
+            return _UNNAMED_UNITS.get(
+                _DEBATE_CODE_KINDS.get(prefix, ""), "un élément de l'analyse"
+            )
+        return _unit_phrase(state, identifier)
+
+    return _DEBATE_CODE_RE.sub(_phrase, said)
+
+
 def _read_debate(state: Any) -> Dict[str, Any]:
     """The debate: what each voice said, and how it ended.
 
@@ -642,6 +801,12 @@ def _read_debate(state: Any) -> Dict[str, Any]:
             said = {
                 "point": _text(exchange.get("point")),
                 "réplique": _text(exchange.get("rebuttal")),
+            }
+            # #4423 — the model answered the labels of the prompt; the page
+            # shows what those things say.
+            said = {
+                key: _debate_codes(state, value) if value else value
+                for key, value in said.items()
             }
             said = {key: value for key, value in said.items() if value}
             if said:
