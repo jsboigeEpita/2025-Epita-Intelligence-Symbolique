@@ -1289,7 +1289,8 @@ def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
                 target = finding.get("target_argument_id")
                 entry = provenance.get(target) if isinstance(target, str) else None
                 if not isinstance(entry, dict):
-                    unresolved = True
+                    # The synthesis selector gives a missing target provenance
+                    # no offset; that unit contributes no positioned span.
                     continue
                 key = str(finding.get("justification") or unit)
             else:

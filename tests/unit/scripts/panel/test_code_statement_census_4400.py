@@ -274,6 +274,9 @@ def test_synthesis_span_uses_fallacy_ids_and_target_positions():
         },
     }
     assert census.coverage_span_screen(state) == {"said": 1, "matches": 1}
+    state["identified_fallacies"]["g"] = {"target_argument_id": "missing"}
+    state["analysis_coverage"]["synthesis_fallacies"]["unit_ids"].append("g")
+    assert census.coverage_span_screen(state) == {"said": 1, "matches": 1}
     state["analysis_coverage"]["synthesis_fallacies"]["span_end"] = 0.8
     assert census.coverage_span_screen(state) == {"said": 1, "different": 1}
     state["identified_fallacies"] = {}
