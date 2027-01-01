@@ -116,6 +116,7 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     split_coverage_findings,
     unit_passages,
 )
+from argumentation_analysis.core.document_voices import say_who_speaks  # #4435
 from argumentation_analysis.core.passage_groups import passage_groups
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
     CarryingFallacyReading,
@@ -3615,8 +3616,13 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
 
 def build_act2_prompt(evidence: Act2Evidence) -> str:
     """The Acte II prompt as the writer receives it: assembled, then relabelled
-    at the #3296 seam — one letter per unit, one legend for every block."""
-    return label_writer_prompt(_assemble_act2_prompt(evidence), evidence.unit_texts)
+    at the #3296 seam — one letter per unit, one legend for every block. Then
+    every passage it quotes is given to its voice, where the document marks who
+    speaks (#4435)."""
+    return say_who_speaks(
+        label_writer_prompt(_assemble_act2_prompt(evidence), evidence.unit_texts),
+        evidence.speaker.document,
+    )
 
 
 # --- LLM-conducted weaving (fail-loud) ---------------------------------------

@@ -8,11 +8,10 @@ frame's ``before`` reached back 92 — the descent read a reply with no idea
 who speaks it, attributed it to the addressed party, and Act II printed
 the misattribution verbatim.
 
-The fix is evidence again, not a new call: the producer scans the
-sentence starts BACKWARD from the unit's own sentence for the first
-sentence that opens on a speaker tag (the #3623 form the splitter already
-reads — ``NOM:`` + its reply governs its own turn; a bare ``NOM.`` opens
-the FOLLOWING one), and FORWARD for the answering turn's tag. The two
+The fix is evidence again, not a new call: the producer reads the turn
+labels of the document (``core.document_voices`` since #4435, which has its
+own tests) for the turn that holds the unit, and for the turn that answers
+it. The two
 tags ride as their own short parts; the sentence window itself is NOT
 widened (#3428's own lesson: a wider cut only moves the problem). #3741
 later widened the ``before`` reach on purpose — whole sentences up to the
@@ -51,8 +50,9 @@ from argumentation_analysis.plugins.exploration_plugin import ExplorationPlugin
 #: (tag 185 characters before the unit, window reaching 92 back). #3741
 #: widened the window to whole sentences up to the cap, so on this turn it
 #: now reaches the tag: the long turn below keeps the tag outside it.
-TAG_A = "PREMIER ORATEUR:"
-TAG_B = "SECOND ORATEUR:"
+#: #4435 — the name alone: the label's punctuation is the printer's.
+TAG_A = "PREMIER ORATEUR"
+TAG_B = "SECOND ORATEUR"
 FIRST_SENTENCE = (
     "PREMIER ORATEUR: La première phrase de la réplique ouvre le tour et "
     "annonce la couleur du débat."

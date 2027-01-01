@@ -64,6 +64,7 @@ from argumentation_analysis.agents.core.context.arena_place import (
     confronted_stakeholders,
     confronted_strategic_read,
 )
+from argumentation_analysis.core.document_voices import say_who_speaks  # #4435
 from argumentation_analysis.agents.core.reading import (
     ANCHOR_UNANCHORED,
     ANCHOR_UNRELATED,
@@ -1349,6 +1350,13 @@ def strip_coverage_passage(narrative: str) -> str:
 
 
 def build_act1_prompt(evidence: Act1Evidence) -> str:
+    """The Acte I prompt as the writer receives it: assembled, then every
+    passage it quotes given to its voice, where the document marks who speaks
+    (#4435)."""
+    return say_who_speaks(_assemble_act1_prompt(evidence), evidence.speaker.document)
+
+
+def _assemble_act1_prompt(evidence: Act1Evidence) -> str:
     """Build the §4-compliant LLM-conducted prompt for the Acte I framing.
 
     The prompt varies with the evidence (hence with the corpus) — it is not a

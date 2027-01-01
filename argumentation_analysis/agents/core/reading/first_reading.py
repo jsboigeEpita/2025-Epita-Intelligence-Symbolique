@@ -131,11 +131,8 @@ from argumentation_analysis.core.fallacy_attribution import (
     MOVE_AUTHOR_SPEAKER,
     move_author_of,
 )
-from argumentation_analysis.core.shared_state import (
-    speaker_tag_form,
-    speaker_tag_head,
-    unit_extent,
-)
+from argumentation_analysis.core.document_voices import voices_around
+from argumentation_analysis.core.shared_state import unit_extent
 
 logger = logging.getLogger("FirstReading")
 
@@ -1650,13 +1647,6 @@ FRAME_CONTEXT_MAX_CHARS = 600
 _SENTENCE_END_RE = re.compile(r'[.!?…]+[»"”\')\]]*\s+')
 
 
-_LEADING_DIRECTIONS_RE = re.compile(r"^(?:\s*\[[^\]\n]{0,200}\])+\s*")
-"""#3559 — the bracketed stage directions that may open a sentence BEFORE
-its speaker tag (``[He nods]\\n\\nINTERPRETE: sa réplique``). Anchored at the
-piece's start, square brackets only, single line, capped: strip nothing
-else, so the #3623 form definition stays the one vocabulary."""
-
-
 #: #3741 — the shortest bracketed span the frame will name as an editorial
 #: annotation. Below it the brackets are notation (``[sic]``, ``[1]``, an
 #: interval), not a note ABOUT the text.
@@ -1758,94 +1748,6 @@ def unit_editorial_span(
     return editorial_span_for(text, offset, min(end, len(text)))
 
 
-def _tag_reading_piece(piece: str) -> str:
-    """The piece with any LEADING bracketed directions removed (#3559).
-
-    Measured, c7: a turn whose tag sits right after a glued stage
-    direction read the PREVIOUS turn's tag — the form check is anchored
-    at the piece's start and the bracket hid the tag. A piece with no
-    leading direction comes back unchanged, byte for byte.
-    """
-    return _LEADING_DIRECTIONS_RE.sub("", piece)
-
-
-def _turn_speaker_tags(
-    raw: str, breaks: List[re.Match], starts: List[int], idx: int
-) -> Dict[str, str]:
-    """#3557 — the speaker tags of the unit's turn and of the turn that
-    answers it, read from the sentence starts alone. ``{}`` when no tag
-    rule fires — the frame then keeps its pre-#3557 parts byte for byte.
-
-    The rule, stated for the reader (the pull request carries the same
-    statement and the misses): scanning sentence starts BACKWARD from the
-    unit's own sentence, the first sentence that OPENS on a speaker tag
-    (``NOM:`` + its reply, the ``tag_prefix`` form) is the tag of the turn
-    the unit belongs to, and a BARE tag sentence (``NOM.`` or a childless
-    ``NOM:``, the ``tag_only`` form) opens the FOLLOWING turn, so it
-    governs the unit only when it sits before it — the #3623 semantics the
-    splitter already reads. The answering turn is the first tag FORWARD
-    from the unit's sentence. One form definition for the whole pipeline
-    (``speaker_tag_form``): uppercase-convention tags of at most 40
-    characters, no corpus word, no learned model. #3559 — leading
-    bracketed stage directions are skipped before the form check
-    (``_tag_reading_piece``). What the rule MISSES: markings outside the
-    #3623 convention (a lowercase or dash-introduced tag), a bracketed
-    direction NAMING the speaker (never read as a tag), and a tag glued
-    after prose inside a sentence with no sentence end before it — the
-    #3623/#3625 splitters prevent that form at extraction, but a recorded
-    state that still carries one reads no tag.
-    """
-    tags: Dict[str, str] = {}
-    for i in range(idx, -1, -1):
-        piece = _tag_reading_piece(
-            raw[starts[i] : breaks[i].end()] if i < len(breaks) else raw[starts[i] :]
-        )
-        form = speaker_tag_form(piece)
-        if form == "tag_prefix" or (form == "tag_only" and i < idx):
-            head = speaker_tag_head(piece)
-            if head:
-                tags["speaker"] = head
-            break
-    for i in range(idx + 1, len(starts)):
-        piece = _tag_reading_piece(
-            raw[starts[i] : breaks[i].end()] if i < len(breaks) else raw[starts[i] :]
-        )
-        if speaker_tag_form(piece):
-            head = speaker_tag_head(piece)
-            if head:
-                tags["next_speaker"] = head
-            break
-    return tags
-
-
-def own_sentence_speaker_tag(state: Any, offset: Any) -> str:
-    """#3559 — the speaker tag of the unit's OWN sentence, ``""`` otherwise.
-
-    The narrow read Act III's claim marker uses: only a ``tag_prefix``
-    opening the very sentence the offset falls in (leading bracketed
-    directions skipped) — no backward or forward scan, so a claim never
-    inherits another turn's tag from a paragraph note or a didascalie.
-    """
-    if not isinstance(offset, int) or isinstance(offset, bool):
-        return ""
-    raw = str(getattr(state, "raw_text", "") or "")
-    if not raw or not (0 <= offset < len(raw)):
-        return ""
-    breaks = list(_SENTENCE_END_RE.finditer(raw))
-    starts = [0] + [m.end() for m in breaks]
-    idx = 0
-    for i, s in enumerate(starts):
-        if s <= offset:
-            idx = i
-        else:
-            break
-    end = breaks[idx].end() if idx < len(breaks) else len(raw)
-    for variant in (raw[starts[idx] : end], _tag_reading_piece(raw[starts[idx] : end])):
-        if speaker_tag_form(variant) == "tag_prefix":
-            return speaker_tag_head(variant)
-    return ""
-
-
 def document_frame_for_unit(
     state: Any,
     unit_text: str = "",
@@ -1881,8 +1783,10 @@ def document_frame_for_unit(
       computed on the quote, not on the paraphrase's length.
     * ``speaker`` / ``next_speaker`` — #3557: the speaker tag of the turn
       the unit belongs to, and of the turn that answers it, read from the
-      sentence starts by ``_turn_speaker_tags`` (the rule and its misses
-      are stated there). On a document that marks who speaks, a tag can
+      document's turn labels (``core.document_voices``, #4435 — the rule
+      and its silences are stated there; the reader of sentence starts it
+      replaces skipped a label that carries a stage direction, and gave the
+      unit to the voice before). On a document that marks who speaks, a tag can
       sit OUTSIDE the sentence window above (measured, cycle 7: the tag
       185 characters before the unit, the window reaching 92 back), and
       the descent then read a reply with no idea who speaks it. No window
@@ -1967,9 +1871,13 @@ def document_frame_for_unit(
             "the debate"
         )
         return parts
-    # #3557 — the turn's speaker tags ride as their own parts; no tag
-    # rule fires ⇒ the parts stay byte for byte.
-    parts.update(_turn_speaker_tags(raw, breaks, starts, idx))
+    # #3557 — the turn's speaker tags ride as their own parts; a document
+    # that marks no voices keeps its parts byte for byte.
+    own, answering = voices_around(raw, offset)
+    if own:
+        parts["speaker"] = own
+    if answering:
+        parts["next_speaker"] = answering
     return parts
 
 
