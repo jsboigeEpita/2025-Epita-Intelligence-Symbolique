@@ -310,8 +310,8 @@ class TestTheDebateChannel:
         finding on a unit no detector had recorded anything for."""
         prompt = build_act3_prompt(build_act3_evidence(_act3_state(with_record=False)))
         line = next(ln for ln in prompt.splitlines() if "DÉBAT (échange" in ln)
-        assert "réplique produite par un agent de débat" in line
-        assert "jamais vérifiée" in line
+        assert "échange produit par notre débat" in line
+        assert "jamais vérifié" in line
         # on the reply's own line, where the rule it serves applies
         assert "both horns fail" in line
 

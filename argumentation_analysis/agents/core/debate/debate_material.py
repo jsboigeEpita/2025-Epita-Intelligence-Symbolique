@@ -32,7 +32,7 @@ Choisis-en trois ou quatre, ceux où l'échange apprend le plus sur ce que vaut 
 - agent_a_reply : la meilleure réponse qu'un défenseur de bonne foi ferait à cette objection, ce qu'il doit concéder compris. C'est une réponse du débat, pas de l'auteur : n'écris jamais que le texte ou l'orateur répond ;
 - judge_note : ce qui tient encore après l'échange, et ce qu'il faudrait savoir pour trancher.
 
-N'invente ni fait, ni chiffre, ni citation. N'écris ni identifiant, ni note, ni nom de sophisme ou de type d'argument : dis la chose elle-même.
+N'invente ni fait, ni chiffre, ni citation ; recopie les noms et les nombres du passage tels quels. N'écris ni identifiant, ni note, ni nom de sophisme ou de type d'argument : dis la chose elle-même.
 
 winner vaut "Agent A" si la plupart des arguments tiennent encore après l'échange, "Agent B" si la plupart cèdent, "draw" sinon. debate_quality dit, de 1 à 5, combien les échanges apprennent au lecteur.
 

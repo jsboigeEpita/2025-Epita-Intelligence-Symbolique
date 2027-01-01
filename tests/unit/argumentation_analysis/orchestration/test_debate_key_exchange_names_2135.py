@@ -96,7 +96,7 @@ class TestAct2ReceivesTheExchange:
         collected = _collect_debate(state)
         assert len(collected) == 1
         assert collected[0].point == PROMPT_SHAPED_EXCHANGE["agent_a_point"]
-        assert collected[0].scheme is not None
+        assert collected[0].rebuttal == PROMPT_SHAPED_EXCHANGE["agent_b_rebuttal"]
 
     def test_collect_debate_empty_when_writer_was_never_fixed(self):
         """Control: an all-empty exchange (what the bug produced) is skipped

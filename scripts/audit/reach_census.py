@@ -24,6 +24,9 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.debate_lines import (  # noqa: E402
+    debate_line,
+)
 
 
 def _weak_point_rendered(source: str) -> Callable[[Any, str], bool]:
@@ -41,10 +44,8 @@ def _weak_point_rendered(source: str) -> Callable[[Any, str], bool]:
 
 def _debate_rendered(evidence: Any, prompt: str) -> bool:
     return any(
-        ex.point
-        and ex.rebuttal
-        and f"position « {ex.point} » / réplique « {ex.rebuttal} »" in prompt
-        for ex in evidence.debate_exchanges
+        ex.point and ex.rebuttal and debate_line(number, ex) in prompt
+        for number, ex in enumerate(evidence.debate_exchanges, start=1)
     )
 
 

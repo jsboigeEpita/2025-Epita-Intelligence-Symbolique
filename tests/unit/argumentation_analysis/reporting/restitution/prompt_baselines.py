@@ -103,6 +103,24 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #4431: the debate may hold a reply of its own, so what the rule speaks of
+    # is the exchange, and its verdict is the objection's.
+    Reworded(
+        "#4431",
+        ("act3",),
+        "- Un échange de débat (ligne DÉBAT, marquée « jamais vérifié ») reste\n"
+        "  attribué : si tu en reprends le verdict, écris « dans le débat,\n"
+        "  l'objection est que… ». Tu ne le présentes",
+        "- Une réplique de débat (ligne DÉBAT, marquée « jamais vérifiée ») reste\n"
+        "  attribuée : si tu en reprends le verdict, écris « dans le débat, la\n"
+        "  réplique objecte que… ». Tu ne le présentes",
+    ),
+    Reworded(
+        "#4431",
+        ("act3",),
+        "même quand un échange de débat l'affirme",
+        "même quand une réplique de débat l'affirme",
+    ),
     # #4322: no heading, no example and no order of judgement names a vote the
     # writer does not receive. The states of these digests carry no decision
     # and no debate, so the whole section leaves with its heading.

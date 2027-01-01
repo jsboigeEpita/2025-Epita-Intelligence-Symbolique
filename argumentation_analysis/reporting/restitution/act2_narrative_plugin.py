@@ -51,6 +51,11 @@ from .cited_units import (  # #2967: shared cited-unit budget + boundary cut
     truncate_at_boundary,
     truncate_head_and_tail,  # #3231 — the producer's final sentence survives the cap
 )
+from .debate_lines import (  # #4431 — one reader for the two acts
+    DebateExchange,
+    collect_debate,
+    debate_line,
+)
 from .unit_labels import (  # #3296 — per-act label table + legend
     LEGEND_REFERENT_CAP,
     RAW_UNIT_ID_RE,
@@ -633,27 +638,6 @@ class GovernanceVerdict:
     # engine found on the declared profile. Empty when the play changed
     # nothing — the deliberation passage is then byte-identical.
     coalition_note: str = ""
-
-
-@dataclass
-class DebateExchange:
-    """One Walton-Krabbe adversarial-debate exchange (point vs rebuttal).
-
-    SV (#1182): the debate phase produces key exchanges. NB (gap β G8): the
-    schemes-engine (student ``ArgumentationEngine`` 10 schemes) was dropped in the
-    #35 unification → exchanges can be sparse. We surface what exists honestly
-    and never fabricate a rich debate (#1019). G8 is a separate follow-up.
-
-    G8 (#1184) CLOSED: the 10-scheme engine is restored; each exchange now
-    carries the Walton ``scheme`` it relies on + its ``critical_question`` when
-    the deterministic classifier matched (None when no scheme fit — honest, not
-    fabricated). The SV reader contract (point/rebuttal) is preserved.
-    """
-
-    point: str
-    rebuttal: str
-    scheme: Optional[str] = None
-    critical_question: Optional[str] = None
 
 
 @dataclass
@@ -2068,58 +2052,8 @@ def _collect_governance(state: Any) -> Optional[GovernanceVerdict]:
 
 
 def _collect_debate(state: Any) -> List[DebateExchange]:
-    """Collect adversarial-debate key exchanges (SV #1182, spec §1.2.4).
-
-    Reads ``state.debate_transcripts`` (written by
-    ``state_writers._write_debate_to_state``). Each transcript carries a list of
-    ``exchanges`` (point + rebuttal). Gap β G8: the schemes-engine was dropped in
-    #35 unification → exchanges can be sparse; we surface ONLY the real, non-empty
-    ones and never invent exchanges (#1019). Capped to keep the prompt budget sane.
-    """
-    transcripts = getattr(state, "debate_transcripts", []) or []
-    if not isinstance(transcripts, list):
-        return []
-    out: List[DebateExchange] = []
-    for t in transcripts:
-        if not isinstance(t, dict):
-            continue
-        exchanges = t.get("exchanges", []) or []
-        if not isinstance(exchanges, list):
-            continue
-        for ex in exchanges:
-            if not isinstance(ex, dict):
-                continue
-            point = _truncate(ex.get("point", ""), OWN_SENTENCE_CAP)
-            rebuttal = _truncate(ex.get("rebuttal", ""), OWN_SENTENCE_CAP)
-            # Fail-loud: skip empty exchanges (no point AND no rebuttal) — they
-            # would read as fabricated debate matter (#1019).
-            if not point and not rebuttal:
-                continue
-            # G8 (#1184): carry the scheme grounding (None when no scheme matched
-            # — honest absence, not fabricated).
-            scheme_raw = ex.get("scheme")
-            scheme = (
-                str(scheme_raw).strip()
-                if isinstance(scheme_raw, str) and scheme_raw.strip()
-                else None
-            )
-            cq_raw = ex.get("critical_question")
-            critical_question = (
-                str(cq_raw).strip()
-                if isinstance(cq_raw, str) and cq_raw.strip()
-                else None
-            )
-            out.append(
-                DebateExchange(
-                    point=point,
-                    rebuttal=rebuttal,
-                    scheme=scheme,
-                    critical_question=critical_question,
-                )
-            )
-            if len(out) >= _DEBATE_MAX_EXCHANGES:
-                return out
-    return out
+    """The debate's exchanges, capped to the prompt's budget (#4431)."""
+    return collect_debate(state, _DEBATE_MAX_EXCHANGES)
 
 
 def _pl_verdict(result: Dict[str, Any]) -> Optional[bool]:
@@ -3049,16 +2983,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             deliberation_lines.append(f"  {gv.coalition_note}")
     if evidence.debate_exchanges:
         for i, ex in enumerate(evidence.debate_exchanges, start=1):
-            scheme_anchor = ""
-            if ex.scheme:
-                scheme_anchor = f" [scheme : {ex.scheme}"
-                if ex.critical_question:
-                    scheme_anchor += f" — question critique : {ex.critical_question}"
-                scheme_anchor += "]"
-            deliberation_lines.append(
-                f"  - DÉBAT (échange {i}) : position « {ex.point} » / "
-                f"réplique « {ex.rebuttal} »{scheme_anchor}."
-            )
+            deliberation_lines.append(debate_line(i, ex))
     deliberation_block = "\n".join(deliberation_lines)
 
     quality_note = (

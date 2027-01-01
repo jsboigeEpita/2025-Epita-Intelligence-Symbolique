@@ -37,6 +37,8 @@ PLUGINS = {
     "act1": RESTITUTION / "act1_framing_plugin.py",
     "act2": RESTITUTION / "act2_narrative_plugin.py",
     "act3": RESTITUTION / "act3_conclusion_plugin.py",
+    # #4431 — the reader Acts II and III share for the debate.
+    "debate_lines": RESTITUTION / "debate_lines.py",
 }
 
 # A tuple names the lenses; a string says why there is none.

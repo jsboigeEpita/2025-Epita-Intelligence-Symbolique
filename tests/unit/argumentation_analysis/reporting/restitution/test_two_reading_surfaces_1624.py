@@ -129,6 +129,7 @@ _PROSE_MODULES = (
     "act1_framing_plugin.py",
     "act2_narrative_plugin.py",
     "act3_conclusion_plugin.py",
+    "debate_lines.py",  # #4431 — the debate reader Acts II and III share
     # #1911 — the global-projection helper is a prose module: it reads state to
     # feed the acts' conducted prompts, so its ``getattr(state, ...)`` calls
     # belong to the prose reading surface the sweep measures.
