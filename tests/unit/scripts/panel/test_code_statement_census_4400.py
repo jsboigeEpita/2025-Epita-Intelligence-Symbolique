@@ -195,6 +195,13 @@ def test_global_components_check_target_and_penalty_independently(monkeypatch):
     assert census.global_quality_fraction_verdict(state, "a") == "false"
 
 
+def test_counter_presence_is_not_evidence_of_discrimination():
+    check = census.global_counter_presence_verdict
+    assert check({}, "a") == "unknown"
+    assert check({"counter_arguments": []}, "a") == "false"
+    assert check({"counter_arguments": [{"target_arg_id": "a"}]}, "a") == "unknown"
+
+
 def test_structured_findings_are_counted_but_not_certified(monkeypatch):
     monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [])
     monkeypatch.setattr(census, "project_global_findings", lambda state: [])

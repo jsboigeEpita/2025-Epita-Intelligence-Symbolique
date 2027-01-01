@@ -187,6 +187,18 @@ def global_fallacy_verdict(state: Mapping[str, Any], argument: str) -> str:
     )
 
 
+def global_counter_presence_verdict(state: Mapping[str, Any], argument: str) -> str:
+    """An absent raw target refutes the counter claim; presence is inconclusive."""
+    counters = state.get("counter_arguments")
+    if not isinstance(counters, list):
+        return "unknown"
+    if any(
+        isinstance(c, dict) and c.get("target_arg_id") == argument for c in counters
+    ):
+        return "unknown"
+    return "false"
+
+
 def global_quality_fraction_verdict(state: Mapping[str, Any], argument: str) -> str:
     """Check weak-score threshold and a population above it, not independence."""
     quality = state.get("argument_quality_scores")
@@ -406,6 +418,13 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
     global_findings = project_global_findings(view)
     counts["global_convergence_unknown"] = len(global_findings)
     for global_finding in global_findings:
+        if (
+            len(global_finding.cites) > 1
+            and "contre-argument" in global_finding.cites[1:]
+        ):
+            counts["global_counter_said"] += 1
+            verdict = global_counter_presence_verdict(state, global_finding.cites[0])
+            counts[f"global_counter_{verdict}"] += 1
         if len(global_finding.cites) > 1 and "sophisme" in global_finding.cites[1:]:
             counts["global_fallacy_said"] += 1
             verdict = global_fallacy_verdict(state, global_finding.cites[0])
@@ -472,7 +491,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
         )
-    for component in ("global_fallacy", "global_quality"):
+    for component in ("global_fallacy", "global_quality", "global_counter"):
         print(
             f"global_convergence.{component} said={totals[f'{component}_said']} "
             f"true={totals[f'{component}_true']} false={totals[f'{component}_false']} "
