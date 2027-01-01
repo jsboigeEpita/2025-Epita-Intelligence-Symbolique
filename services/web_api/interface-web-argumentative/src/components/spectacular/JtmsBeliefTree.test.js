@@ -21,7 +21,7 @@ const PARKING = 'La place doit garder ses places de stationnement.';
 const BAKERY = 'La boulangerie ouvre déjà à six heures.';
 
 const SENTENCE =
-  '1 argument a été mis de côté par la recherche de sophismes. La course n’a enregistré aucun autre argument qui tombe avec lui.';
+  '1 argument a été mis de côté par la recherche de sophismes. L’analyse n’a enregistré aucun autre argument qui tombe avec lui.';
 
 const ANSWER = 'La boulangerie ferme à midi : l’heure d’ouverture ne prouve rien.';
 
@@ -158,7 +158,7 @@ describe('JtmsBeliefTree — ce que l’analyse a mis de côté, dit par ses mot
     render(<JtmsBeliefTree fields={FULL} />);
     const support = screen.getByTestId('set-aside-support');
     expect(support.textContent).toBe(
-      `Si l'on retirait « ${ROAD} », il perdrait son appui : « ${PARKING} », « ${BAKERY} » ; le reste tient`
+      `Si l'on retirait « ${ROAD} », perdraient aussi leur appui : « ${PARKING} », « ${BAKERY} » ; le reste tient`
     );
   });
 
@@ -180,7 +180,7 @@ describe('JtmsBeliefTree — ce que l’analyse a mis de côté, dit par ses mot
       />
     );
     expect(screen.getByTestId('set-aside-support')).toHaveTextContent(
-      'perdrait son appui :'
+      'perdrait aussi son appui :'
     );
     expect(screen.getByTestId('set-aside-support')).toHaveTextContent(
       'le reste ne tient pas'

@@ -363,7 +363,7 @@ class TestSetAside:
         assert "Tombe avec lui" not in _field(section, "retraits")["value"][0]
         assert _field(section, "bilan")["value"] == (
             "1 argument a été mis de côté par la recherche de sophismes. "
-            "La course n'a enregistré aucun autre argument qui tombe avec lui."
+            "L'analyse n'a enregistré aucun autre argument qui tombe avec lui."
         )
 
     def test_an_argument_of_the_text_that_falls_is_named(
@@ -399,7 +399,7 @@ class TestSetAside:
         assert len(_field(section, "retraits")["value"]) == 2
         assert _field(section, "bilan")["value"] == (
             "2 arguments ont été mis de côté par la recherche de sophismes. "
-            "La course n'a enregistré aucun autre argument qui tombe avec eux."
+            "L'analyse n'a enregistré aucun autre argument qui tombe avec eux."
         )
 
     def test_the_family_the_cause_names_is_shown_when_no_fallacy_names_the_unit(
@@ -608,7 +608,7 @@ class TestAcceptedTogether:
     ) -> None:
         text = _texts(_fields(run.state, "ensembles"))[0]
         assert text == (
-            "La course a essayé 4 ensembles d'arguments acceptés ensemble, "
+            "L'analyse a essayé 4 ensembles d'arguments acceptés ensemble, "
             "bâtis sur 3 arguments : 3 tiennent, 1 se contredit. "
             + _WHO_CONTRADICTS
             + " "
@@ -632,13 +632,13 @@ class TestAcceptedTogether:
         text = _texts(_fields(run.state, "ensembles"))[0]
         assert _WHO_CONTRADICTS not in text
         assert text.startswith(
-            "La course a essayé 4 ensembles d'arguments acceptés ensemble, "
+            "L'analyse a essayé 4 ensembles d'arguments acceptés ensemble, "
             "bâtis sur 3 arguments : les 4 tiennent."
         )
 
     def test_the_sentence_says_why_nothing_is_shown(self, run: SimpleNamespace) -> None:
         text = _texts(_fields(run.state, "ensembles"))[0]
-        assert text.startswith("La course a essayé ")
+        assert text.startswith("L'analyse a essayé ")
         assert _WHY in text
 
     @pytest.mark.parametrize(
@@ -662,7 +662,7 @@ class TestAcceptedTogether:
         _write_beliefs(run.state, chain=[], supports=[], contexts=contexts)
         text = _texts(_fields(run.state, "ensembles"))[0]
         assert text.startswith(
-            "La course a essayé 4 ensembles d'arguments acceptés ensemble, "
+            "L'analyse a essayé 4 ensembles d'arguments acceptés ensemble, "
             "bâtis sur 3 arguments" + said + "."
         )
 
@@ -672,7 +672,7 @@ class TestAcceptedTogether:
         _write_beliefs(run.state, chain=[], supports=[], contexts=contexts)
         text = _texts(_fields(run.state, "ensembles"))[0]
         assert text.startswith(
-            "La course a essayé 1 ensemble d'arguments acceptés ensemble, "
+            "L'analyse a essayé 1 ensemble d'arguments acceptés ensemble, "
             "bâti sur 3 arguments : il tient."
         )
 

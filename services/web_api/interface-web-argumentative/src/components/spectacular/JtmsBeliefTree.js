@@ -128,10 +128,16 @@ function SetAside({ text, entry }) {
   );
 }
 
-// What rests on what, as one sentence: « Si l'on retirait « X », il perdrait
-// son appui : « Y » ; le reste tient ». The arguments' words are set between
-// guillemets: they end with a period of their own, and two passages are never
-// glued in one line.
+// What rests on what, as one sentence: « Si l'on retirait « X », perdait
+// aussi son appui : « Y » ; le reste tient ». The arguments' words are set
+// between guillemets: they end with a period of their own, and two passages
+// are never glued in one line.
+//
+// #4374 — the sentence said « il perdrait son appui : » before the argument
+// it speaks of: the pronoun stood where the argument was not yet named, so it
+// had no one to name. The pronoun is gone; the argument that names the
+// subject now follows the phrase, in order. The verb agrees with the number
+// of arguments that fall.
 function Support({ entry }) {
   const falls = list(entry[SUPPORT_LOSES]).filter((value) => words(value));
   const rest = words(entry[SUPPORT_REST]);
@@ -145,7 +151,11 @@ function Support({ entry }) {
       {falls.length > 0 && (
         <>
           {', '}
-          <span className="set-aside-support-lead">il perdrait son appui :</span>{' '}
+          <span className="set-aside-support-lead">
+            {falls.length > 1
+              ? 'perdraient aussi leur appui :'
+              : 'perdrait aussi son appui :'}
+          </span>{' '}
           <span className="set-aside-support-values">
             {falls.map((fall, index) => (
               <span key={index} className="set-aside-support-value">

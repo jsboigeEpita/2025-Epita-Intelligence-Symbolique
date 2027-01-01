@@ -172,9 +172,12 @@ export const EXAMPLE_SPECTACULAR = {
       ],
     },
     // #4349 (queue row 411) — the argument our fallacy search set aside, with
-    // its author named; what rests on what; and what the run recorded of the
-    // sets of arguments accepted together, which is reported and not shown.
+    // its author named; and what rests on what.
     // The two sentences are the route's own wording.
+    // #4374 — the section « Arguments acceptés ensemble » is not in the
+    // example either: it says nothing of the text, and #4370 names the cause.
+    // The reader and its trip-wire stay in the code and in the tests —
+    // #4370's fix brings the section back.
     {
       key: 'retraits',
       title: 'Arguments mis de côté',
@@ -186,7 +189,7 @@ export const EXAMPLE_SPECTACULAR = {
           label: 'Le compte, et ce qui tombe',
           kind: 'text',
           value:
-            "1 argument a été mis de côté par la recherche de sophismes. La course n'a enregistré aucun autre argument qui tombe avec lui.",
+            "1 argument a été mis de côté par la recherche de sophismes. L'analyse n'a enregistré aucun autre argument qui tombe avec lui.",
         },
         {
           key: 'retraits',
@@ -215,21 +218,6 @@ export const EXAMPLE_SPECTACULAR = {
               'Le reste': 'tient',
             },
           ],
-        },
-      ],
-    },
-    {
-      key: 'ensembles',
-      title: 'Arguments acceptés ensemble',
-      status: 'written',
-      cause: null,
-      fields: [
-        {
-          key: 'constat',
-          label: 'Ce que la course a enregistré',
-          kind: 'text',
-          value:
-            "La course a essayé 3 ensembles d'arguments acceptés ensemble, bâtis sur 3 arguments : 2 tiennent, 1 se contredit. Un ensemble ne se contredit ici que parce qu'il accepte un argument que notre recherche de sophismes a signalé. Aucun n'est montré : ces ensembles sont formés par rang et par note — tous les arguments, tous sauf le dernier, les mieux notés, le premier seul — et ce qu'ils en concluent s'appuie sur la place des arguments dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte.",
         },
       ],
     },

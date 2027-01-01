@@ -120,7 +120,7 @@ describe("SpectacularDashboard — l'onglet dessine la course demandée", () => 
     render(<SpectacularDashboard />);
     expect(await screen.findByTestId('section-extraction')).toBeInTheDocument();
     expect(screen.getByTestId('status-extraction')).toHaveTextContent(
-      'Écrit par cette course'
+      'Écrit par cette analyse'
     );
     // The same argument is shown in two sections: the one that is read is
     // the extraction's own.
@@ -405,7 +405,7 @@ describe('SpectacularDashboard — deux sections dessinent une vue à elles', ()
     expect(screen.queryByTestId('dung-graph')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fallacy-taxonomy')).not.toBeInTheDocument();
     expect(screen.getByTestId('status-dung')).toHaveTextContent(
-      "Cette phase n'a pas tourné dans cette course"
+      "Cette étape n'a pas été faite dans cette analyse"
     );
     expect(screen.getByTestId('status-sophismes')).toHaveTextContent(
       "La phase a tourné et n'a rien trouvé"

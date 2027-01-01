@@ -404,14 +404,16 @@ const FrameworkBuilder = () => {
     <div className="framework-builder">
       <div className="framework-header">
         {/* #4365 — the title says what the tab does, in the words the visitor
-            already reads here. The formalism's name is kept as the name of a
-            lens, on its own line under the title — never as the only word. */}
+            already reads here. #4374 — the lens is named by its kind, not by
+            the name of its author: a visitor reads our instrument's own
+            vocabulary as ours, and the sentence that follows is about the
+            formalism, not about the person who wrote it down. */}
         <h2>🏗️ Construire un framework d'argumentation</h2>
         <p>Créez des frameworks d'argumentation et calculez leurs extensions selon différentes sémantiques.</p>
         <p className="framework-lens">
-          Le formalism de Phan Minh Dung : un ensemble d'arguments, et les
-          attaques qui les visent. Ses « extensions » sont les ensembles
-          d'arguments qui résistent ensemble à toutes les attaques.
+          Le formalisme : un ensemble d'arguments, et les attaques qui les
+          visent. Ses « extensions » sont les ensembles d'arguments qui
+          résistent ensemble à toutes les attaques.
         </p>
       </div>
 
