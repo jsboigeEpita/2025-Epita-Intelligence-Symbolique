@@ -103,6 +103,83 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #4322: no heading, no example and no order of judgement names a vote the
+    # writer does not receive. The states of these digests carry no decision
+    # and no debate, so the whole section leaves with its heading.
+    Reworded(
+        "#4322",
+        ("act2",),
+        "RÔLES DES RÉSULTATS DE SPÉCIALISTES (",
+        "DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
+        "le verdict de gouvernance ou un échange de débat peut appuyer un "
+        "battement, jamais une sous-section isolée) :\n"
+        "  (aucune délibération governance/débat non-triviale dans le state — "
+        "ne la fabrique pas, note l'absence honnêtement si tu l'évoques)\n\n"
+        "RÔLES DES RÉSULTATS DE SPÉCIALISTES (",
+    ),
+    Reworded(
+        "#4322",
+        ("act2",),
+        "(« l'objection opposée à ce passage »). ",
+        "(« l'argument arrivé en tête », « la méthode de vote employée »). ",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]\n",
+        "[DÉLIBÉRATION COLLECTIVE — governance + débat]\n"
+        "  (aucune délibération governance/débat non-triviale — "
+        "ne la fabrique pas)\n\n"
+        "[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]\n",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "par leur RÔLE en français courant. L'opacité",
+        "par leur RÔLE en français courant (« l'argument\n"
+        "  arrivé en tête », « la méthode de vote employée »). L'opacité",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "  sémantique : présente-les",
+        "  sémantique ou de méthode de vote : présente-les",
+    ),
+    Reworded(
+        "#4309",
+        ("act1",),
+        "  ne l'invente JAMAIS.",
+        "  ne l'invente JAMAIS.\n"
+        "- Le spectre est soit dérivé du genre, soit général — la note ci-dessous\n"
+        "  dit pourquoi. Ne prétends pas une dérivation que tu n'as pas.",
+    ),
+    Reworded(
+        "#4309",
+        ("act2",),
+        "  Pour Dung : si tu cites la volumétrie du graphe, reprends le pont ",
+        "  Pour Dung : le graphe est BÂTI à partir des arguments retenus "
+        "pour le graphe (pas un oracle externe) — cadre-le comme une "
+        "réorganisation du matériau extrait, pas comme une vérification "
+        "indépendante. Si tu cites la volumétrie du graphe, reprends le pont ",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "  l'accompagnement. Un label hors\n",
+        "  l'accompagnement. Un item [preference] est la préférence de la\n"
+        "  délibération collective — le coup que son vote a placé en tête :\n"
+        "  rends-le comme tel (un choix de la délibération, jamais une force\n"
+        "  établie par un solveur) et jamais au-dessus d'un P1. Un label hors\n",
+    ),
+    # #4309: restore the former missing-axis instruction for older digests.
+    Reworded(
+        "#4309",
+        ("act3",),
+        "- Les axes manquants de la liste ne sont pas comptés parmi les axes\n"
+        "  non triviaux de cette bande.\n",
+        "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
+        "  qualité n'est pas concluable dans cette analyse »), ne le simule JAMAIS.\n",
+    ),
     # #4322: no check of our own page is handed to a writer any more, so the
     # line that says there is no convergence stops naming one.
     Reworded(
@@ -260,8 +337,59 @@ NO_WEAKNESS_4125 = Reworded(
 )
 
 
+def restore_4309_wording(prompt: str, act: str) -> str:
+    """Restore the changed fragments for historical fingerprint fixtures."""
+    fragments = {
+        "act1": [
+            ("Quatre paragraphes en prose", "Quatre battements en prose"),
+            (
+                "4 paragraphes thématiques,",
+                "4 paragraphes thématiques (un par battement),",
+            ),
+            ("premier paragraphe (« Le texte »)", "premier battement (« Le texte »)"),
+        ],
+        "act2": [
+            ("sur le paragraphe qui mobilise", "sur le battement qui mobilise"),
+            ("dans le paragraphe du mouvement", "dans le battement du mouvement"),
+            ("UN SEUL paragraphe de clôture", "UN SEUL battement de clôture"),
+            ("PREUVE d'un paragraphe", "PREUVE d'un battement"),
+            ("appuie le paragraphe. Le MOT", "appuie le battement. Le MOT"),
+            ("appuyer un paragraphe, jamais", "appuyer un battement, jamais"),
+            ("CONFIANCE d'un paragraphe", "CONFIANCE d'un battement"),
+            ("tisse :", "tisse en UN battement :"),
+            ("a droit à un paragraphe", "a droit à un battement"),
+        ],
+        "act3": [
+            (
+                "remplir un paragraphe (anti-pendule",
+                "remplir un battement (anti-pendule",
+            ),
+            (
+                "Si un paragraphe\nmanque de matière",
+                "Si un battement\nmanque de matière",
+            ),
+            ("sur le paragraphe qui mobilise", "sur le battement qui mobilise"),
+            ("sur le paragraphe concerné", "sur le battement concerné"),
+            ("deuxième paragraphe", "deuxième battement"),
+            ("DEUXIÈME paragraphe", "DEUXIÈME battement"),
+            ("troisième paragraphe", "troisième battement"),
+            ("Trois paragraphes en prose", "Trois battements en prose"),
+            (
+                "3 paragraphes thématiques,",
+                "3 paragraphes thématiques (un par battement),",
+            ),
+        ],
+    }
+    pairs = fragments[act]
+    assert any(now in prompt for now, _ in pairs), "#4309: no changed fragment"
+    for now, former in pairs:
+        prompt = prompt.replace(now, former)
+    return prompt
+
+
 def restore_former_wording(prompt: str, act: str, *extra: Reworded) -> str:
     """The prompt as it read before every declared change of wording."""
+    prompt = restore_4309_wording(prompt, act)
     for change in (*extra, *REWORDED):
         if act not in change.acts:
             continue

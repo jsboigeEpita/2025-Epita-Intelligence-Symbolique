@@ -37,6 +37,8 @@ from argumentation_analysis.core.reading_window import (
     WIDE_NET_WINDOW,
 )
 from argumentation_analysis.plugins.fallacy_workflow_plugin import (
+    ONE_SHOT_QUOTE_ASK,
+    ONE_SHOT_QUOTE_JSON_KEY,
     FallacyWorkflowPlugin,
 )
 
@@ -127,7 +129,7 @@ def test_text_over_the_bound_is_read_whole_in_calls_of_one_capacity():
 
 def test_texts_at_or_under_the_bound_preserve_the_unbounded_prompt():
     """At and under the bound, preserve the unbounded prompt apart from the
-    intentional #4271 addition; the resulting prompt has a new replay key."""
+    intentional #4271 and #4284 additions; the prompt has a new replay key."""
     for length in (500, BOUND):
         text = _prose(length)
         prompts, result = _run_one_shot_and_capture(text)
@@ -184,10 +186,17 @@ def test_texts_at_or_under_the_bound_preserve_the_unbounded_prompt():
             "Rédige explanation en français, en deux phrases au plus ; "
             "conserve les noms de la taxonomie.\n"
         )
-        assert prompt.count(language_instruction) == 1
-        assert prompt.replace(language_instruction, "", 1) == legacy, (
+        for added in (
+            language_instruction,
+            ONE_SHOT_QUOTE_ASK,
+            ONE_SHOT_QUOTE_JSON_KEY,
+        ):
+            assert prompt.count(added) == 1
+            prompt = prompt.replace(added, "", 1)
+        assert prompt == legacy, (
             f"at length {length} (≤ bound), apart from the intentional #4271 "
-            "language instruction, the full unbounded prompt must be preserved"
+            "language instruction and the #4284 quotation, the full unbounded "
+            "prompt must be preserved"
         )
 
 

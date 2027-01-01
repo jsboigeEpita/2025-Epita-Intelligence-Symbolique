@@ -72,7 +72,8 @@ def _fallacy_state(quote: str = QUOTE) -> SimpleNamespace:
     if quote:
         record["problematic_quote"] = quote
     return _state(
-        raw_text="Un propos inventé, tenu une fois.",
+        # #4284 — a span is cited when the document carries it.
+        raw_text=f"Un propos inventé, tenu une fois : {quote}.",
         identified_arguments={"arg_1": "La réserve est vide, donc l'hiver a été doux."},
         identified_fallacies={"fallacy_1": record},
     )

@@ -171,6 +171,56 @@ export const EXAMPLE_SPECTACULAR = {
         },
       ],
     },
+    // #4349 (queue row 411) — the argument our fallacy search set aside, with
+    // its author named; and what rests on what.
+    // The two sentences are the route's own wording.
+    // #4374 — the section « Arguments acceptés ensemble » is not in the
+    // example either: it says nothing of the text, and #4370 names the cause.
+    // The reader and its trip-wire stay in the code and in the tests —
+    // #4370's fix brings the section back.
+    {
+      key: 'retraits',
+      title: 'Arguments mis de côté',
+      status: 'written',
+      cause: null,
+      fields: [
+        {
+          key: 'bilan',
+          label: 'Le compte, et ce qui tombe',
+          kind: 'text',
+          value:
+            "1 argument a été mis de côté par la recherche de sophismes. L'analyse n'a enregistré aucun autre argument qui tombe avec lui.",
+        },
+        {
+          key: 'retraits',
+          label: 'Arguments mis de côté',
+          kind: 'items',
+          value: [
+            {
+              Argument: EXAMPLE_MARKER,
+              Type: 'Simplification abusive',
+              Famille: 'Insuffisance',
+              Justification:
+                "L'exemple ne pèse aucun des autres moyens d'augmenter l'usage des transports.",
+              'Contre-argument': EXAMPLE_COUNTER,
+            },
+          ],
+        },
+        {
+          key: 'appuis',
+          label: 'Ce qui repose sur quoi',
+          kind: 'items',
+          value: [
+            {
+              Argument:
+                "L'exemple : la ville a compté le coût de la gratuité sur dix ans.",
+              'Perdrait son appui': [EXAMPLE_ARGUMENT],
+              'Le reste': 'tient',
+            },
+          ],
+        },
+      ],
+    },
     {
       key: 'debat',
       title: 'Débat',
@@ -245,6 +295,21 @@ export const EXAMPLE_SPECTACULAR = {
           kind: 'text',
           value:
             "### Ce qu'il reste à trancher\n\nL'exemple : la thèse tient sur une prémisse non établie. Une demande claire, une objection ouverte.",
+        },
+      ],
+    },
+    {
+      key: 'lentille_semantique',
+      title: 'La lentille sémantique',
+      status: 'written',
+      cause: null,
+      fields: [
+        {
+          key: 'etat',
+          label: 'État de la lentille',
+          kind: 'text',
+          value:
+            "L'exemple : la lentille sémantique a été appliquée au document (1 passage prioritaire).",
         },
       ],
     },

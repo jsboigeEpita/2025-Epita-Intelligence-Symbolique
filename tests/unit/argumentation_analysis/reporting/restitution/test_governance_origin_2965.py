@@ -41,6 +41,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from argumentation_analysis.reporting.restitution.appendix import render_appendix
+from argumentation_analysis.reporting.restitution.state_adapter import (
+    state_to_appendix_mapping,
+)
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration.state_writers import (
     _write_governance_to_state,
@@ -199,20 +203,25 @@ class TestTheVoteOriginIsNotAModelAssessment:
                 "method_provenance": "llm_recommendation",
             }
         )
-        text = _deliberation(_PROMPTS[act](st))
-        assert _VOTE in text.lower()  # the vote is the origin
-        assert _STRATEGY_WARNING not in text  # no model-verdict warning
-        # the model is named as the METHOD's recommender, not the verdict's
-        assert "méthode de vote recommandée par le modèle" in text
+        # The whole prompt: with its vote gone the block has no heading (#4322).
+        text = _PROMPTS[act](st)
+        assert _VOTE not in text.lower()
+        assert _STRATEGY_WARNING not in text
+        appendix = render_appendix(state_to_appendix_mapping(st))
+        assert "Vote de la délibération" in appendix
+        assert "clause opératoire" in appendix
+        assert _STRATEGY_WARNING not in appendix
 
     def test_a_vote_winner_is_framed_as_a_ranked_unit(self, act: str) -> None:
         """Only a vote writes a ranked unit into ``winner`` — so only a vote
         earns the ranked-argument framing (R1078: that framing on a strategy
         was the blocker). The unit's referent travels on the line (#2989)."""
         st = _gov_state({"winner_provenance": "vote_aggregate"})
-        text = _deliberation(_PROMPTS[act](st))
-        assert _VOTE in text.lower()
-        assert "clause opératoire" in text  # the winner's text is on the line
+        text = _PROMPTS[act](st)
+        assert _VOTE not in text.lower()
+        appendix = render_appendix(state_to_appendix_mapping(st))
+        assert "Vote de la délibération" in appendix
+        assert "clause opératoire" in appendix
 
 
 @pytest.mark.parametrize("act", ["act2", "act3"])

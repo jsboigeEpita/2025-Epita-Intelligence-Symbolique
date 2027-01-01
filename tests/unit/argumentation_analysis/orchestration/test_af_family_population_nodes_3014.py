@@ -1047,20 +1047,31 @@ class TestBipolarNodesAreUnits:
         assert result["arguments"] == ["arg_1", "arg_2"]
         assert result.get("argument_labels") == _LABELS
         assert "argument_ids_absent_reason" not in result
-        args, attacks, supports, _fw_type = handler_seen[0]["args"]
-        assert list(args) == ["arg_1", "arg_2"]
-        assert [list(a) for a in attacks] == [["arg_2", "arg_1"]]
-        assert [list(s) for s in supports] == [["arg_1", "arg_2"], ["arg_2", "arg_1"]]
+        # #3544: the solver's call left the phase — the handler is never
+        # reached, so it never sees the frame. The frame is id-keyed in the
+        # payload instead: the attacks and the supports the phase records are
+        # the frame's unit ids.
+        assert handler_seen == []
+        assert [list(a) for a in result["attacks"]] == [["arg_2", "arg_1"]]
+        assert [list(s) for s in result["supports"]] == [
+            ["arg_1", "arg_2"],
+            ["arg_2", "arg_1"],
+        ]
         # The echoed supports the export reads are id-keyed, and the #1645
         # insight (circular authority) is computed over the id-keyed edges.
         assert result["supports"] == [["arg_1", "arg_2"], ["arg_2", "arg_1"]]
         assert result["support_cycles"] == [["arg_1", "arg_2"]]
 
-    async def test_the_honest_absent_payload_still_joins(
+    async def test_the_payload_still_joins(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The JVM-down degraded return carries the node identity fields too —
-        every return site, degraded or not, is joinable (#3009 parity)."""
+        """The payload carries the node identity fields — joinable (#3009 parity).
+
+        #3544: the phase has ONE return site now (the solver's call, and the
+        two branches it needed, left the phase). The parity the previous test
+        froze — the identity fields ride the payload, whatever the JVM's state
+        — is therefore a property of the payload itself.
+        """
         state = _RecordingState(
             identified_arguments={"arg_1": _UNIT_1, "arg_2": _UNIT_2}
         )
@@ -1071,10 +1082,8 @@ class TestBipolarNodesAreUnits:
             [[_UNIT_1, _UNIT_2]],
             [],
         )
-        # The code resolves the JVM state at call time from the home module
-        # (import inside the function): pin "not started" there so the
-        # honest-absent branch fires regardless of the conftest session JVM,
-        # then make the handler's own import raise via None in sys.modules.
+        # The JVM's state is pinned to "not started" and the handler's own
+        # module is made unimportable: the phase must answer either way.
         import argumentation_analysis.core.jvm_setup as jvm_setup
 
         monkeypatch.setattr(jvm_setup, "is_jvm_started", lambda: False)
@@ -1086,11 +1095,11 @@ class TestBipolarNodesAreUnits:
 
         result = await ic._invoke_bipolar(_UNIT_1, context)
 
-        assert result.get("degraded") is True
+        assert result.get("degraded") is None
         assert result["arguments"] == ["arg_1", "arg_2"]
         assert result.get("argument_labels") == _LABELS
-        # The supports the translator established before the failure survive,
-        # translated to node ids.
+        # The supports the translator established survive, translated to node
+        # ids.
         assert result["supports"] == [["arg_1", "arg_2"]]
 
     async def test_the_writer_curates_labels(

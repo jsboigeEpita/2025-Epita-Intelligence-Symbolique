@@ -52,6 +52,7 @@ files, append-only.
 from __future__ import annotations
 
 import logging
+import math
 import re
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -80,7 +81,10 @@ from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     COVER_UNJOINED,
     COVER_UNSOURCED,
     KIND_RULE,
+    contest_passages,
+    delp_contests,
     program_lines,
+    query_results,
     read_delp_record,
     strict_knowledge_decides,
     strict_program_heads,
@@ -128,7 +132,13 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     select_primary_native,
     sourced_rejection_attacks,
 )
-from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
+from .conclusion_salience import (
+    NATURE_DECISIF_FORMEL,
+    NATURE_STRUCTURAL,
+    ConclusionSalience,
+    SurplusItem,
+    assess_conclusion_salience,
+)
 from argumentation_analysis.core.passage_groups import passage_groups
 
 from .lens_convergence import (  # #4115 — a passage in the document's own words
@@ -145,6 +155,7 @@ from .carrying_fallacies import (  # #4079 — the state's flagged claims
 )
 from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
     CITED_UNIT_TEXT_CAP,
+    OWN_SENTENCE_CAP,  # #4417 — what our instruments wrote is given whole
     act2_joined_unit_ids,
     cited_unit_ids,
     divergent_winner_texts,
@@ -169,6 +180,9 @@ from argumentation_analysis.agents.core.counter_argument.document_reply import (
 from argumentation_analysis.agents.core.counter_argument.outside_fact import (
     outside_fact_note,  # #4288 — does the objection rest on an outside fact
 )
+from argumentation_analysis.core.detection_placement import (  # #4284
+    quotation_of_document,
+)
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     confidence_of,  # #3231
     detector_confidence_note,  # #3231
@@ -179,6 +193,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     MOVE_AUTHOR_SPEAKER,  # #3559 — only the speaker's own moves get a marker
     move_author_label_of,
     move_author_of,
+    reason_of,  # #4271 — the reason, without our trace
     reported_position_qualifier,  # #3513 — one qualifier reader, every surface
     taxonomy_definition_note,  # #3394
 )
@@ -206,10 +221,12 @@ from .virtuous_identification import (
     VirtuousModeAssessment,
     detect_virtuous_mode,
     fallacy_passage_attachments,  # #4251
+    unattached_speaker_fallacies,  # #4251, #4284
 )
 from .writer_record import (  # #4322 — what the writer receives of the record
     SCOPE_IS_SAID_ELSEWHERE,
     act3_document_record,
+    act3_without_vote,
     writers_document_only_enabled,
 )
 from argumentation_analysis.agents.core.governance.coalition_play import (
@@ -224,20 +241,16 @@ logger = logging.getLogger(__name__)
 
 # Truncation caps for corpus-derived fields entering the prompt (privacy +
 # prompt-budget discipline). The LLM is told to paraphrase, not echo.
-_JUSTIFICATION_CAP = 200
 # #3231 — bounds the FINAL sentence the cut re-appends (same contract as Act
 # II's tail cap: a detector states its hedge at the end of its justification).
 _JUSTIFICATION_TAIL_CAP = 200
-_COUNTER_CAP = 200
-# #1622 — how many counter-strategies the prompt ENUMERATES. Distinct from
-# ``_COUNTER_CAP`` above (that one truncates each snippet's *text*). Named so the
+# #1622 — how many counter-strategies the prompt ENUMERATES. Named so the
 # truncation notice below is computed from the same constant that produces the
 # truncation: a literal ``[:8]`` and a hard-coded "8" in the notice can drift
 # apart silently. Do NOT raise it — 16 would have the identical defect at 17;
 # the fix is to *say* the list is partial, not to show more of it.
 _COUNTER_LIST_CAP = 8
-# SV (#1182): caps for governance/debate evidence (privacy + prompt budget).
-_DEBATE_CAP = 200
+# SV (#1182): count cap for the debate evidence (prompt budget).
 _DEBATE_MAX_EXCHANGES = 4
 #: #3158 (second instance) — a debate reply is an objection an agent produced;
 #: nothing verified it, and its VERDICT is the reply's, never the report's.
@@ -321,6 +334,7 @@ _ASPIC_SCOPE_GLOSS: Dict[str, str] = {
 _FORMALISM_NODE_CAP = 120  # truncate corpus-derived atoms (privacy HARD, #1702)
 _ABA_CONTRARY_PAIR_CAP = 3  # max assumption↔contrary pairs named in prose
 _SETAF_JOINT_ATTACK_CAP = 3  # max collective-attack coalitions named
+_SETAF_TOLD_CAP = 2  # max coalitions the act tells, each with all its passages
 # #3162 item 2 — the reading rule the Act III briefing carries ONLY when a
 # SETAF line is qualified « (position rapportée) ». It states the direction of
 # the defeat (the reported position's camp loses, the attacker is not weakened)
@@ -351,6 +365,16 @@ _WEIGHTED_DIST_ATTACK_CAP = 8  # max attacks sampled for the weight distribution
 
 # #2952 sites 1a-3 (DeLP / EAF / ADF) — same prompt-budget discipline as above.
 _DELP_VERDICT_CAP = 3  # max named dialectical verdicts (warranted/defeated)
+#: The name the act prints before a contest (#4377).
+_DELP_CONTEST_LABEL = "les questions auxquelles le document répond dans les deux sens"
+#: The longest passage a contest quotes: past the usual anchor, because a
+#: charge cut before its verb no longer answers the question.
+_DELP_PASSAGE_CAP = 220
+_CONTEST_CLOSE = {
+    "YES": ", et la raison du premier est la plus précise",
+    "NO": ", et la raison du second est la plus précise",
+    "UNDECIDED": ", sans qu'une raison soit plus précise que l'autre",
+}
 _FOL_INFERENCE_CAP = 3  # max named entailment verdicts (#3545, mirrors DeLP)
 # #3545 (item 109) — max DeLP rule lines whose FOL coverage is named. The
 # coverage is the LINE's (``program_sources`` is one list per line, #3845):
@@ -615,6 +639,9 @@ class CounterStrategy:
     strategy: str
     target_arg_id: str
     snippet: str
+    # #4439 — what an objection without a target argument answers: the finding
+    # it was written from, named; empty when the state does not say.
+    answers: str = ""
     # #4176 — whether the document replies to this objection, in one of the two
     # fixed forms; empty when the run did not ask.
     reply_note: str = ""
@@ -795,7 +822,10 @@ class Act3Evidence:
     # the text attributes to one of its characters. Both are findings of the
     # record; the conclusion names them instead of printing « aucun point
     # faible localisé » beside them.
+    # #4284 — ``unattached_fallacies_total`` holds both kinds; the second field
+    # says how many of them quote a passage, which no argument we kept holds.
     unattached_fallacies_total: int = 0
+    unattached_fallacies_quoting: int = 0
     character_fallacies_total: int = 0
     # #3429 — the third parties the text actually NAMES for those reported
     # moves. Empty means the text named none, and the block must then say so
@@ -1002,11 +1032,9 @@ class Act3Result:
 
 
 def _truncate(text: Any, cap: int) -> str:
-    """Coerce to str and cap length (privacy + prompt budget)."""
-    if not text:
-        return ""
-    s = str(text).strip()
-    return s if len(s) <= cap else s[:cap].rstrip() + " […]"
+    """Coerce to str and cap length, on a boundary — never mid-word (#4417:
+    the rule of #2967 had reached Act II only)."""
+    return truncate_at_boundary(text, cap)
 
 
 def _pl_verdict(result: Dict[str, Any]) -> Optional[bool]:
@@ -1138,8 +1166,8 @@ def _collect_weak_points(
                 label=fallacy_taxonomy_label(ftype, family, fdata.get("taxonomy_path")),
                 target_arg_id=str(tid),
                 detail=truncate_head_and_tail(
-                    fdata.get("justification", ""),
-                    _JUSTIFICATION_CAP,
+                    reason_of(fdata.get("justification", "")),
+                    OWN_SENTENCE_CAP,
                     _JUSTIFICATION_TAIL_CAP,
                 ),
                 # #3231 — the detector's own standing travels with the point:
@@ -1151,8 +1179,11 @@ def _collect_weak_points(
                 definition=taxonomy_definition_note(fdata),
                 # #3572 item 105 — the span the detection itself quotes, so
                 # the justification is read beside the words it restates.
+                # #4284 — the document's words only: the states recorded before
+                # the writer checked carry our own sentence in that field.
                 quote=truncate_at_boundary(
-                    fdata.get("problematic_quote", ""), CITED_UNIT_TEXT_CAP
+                    quotation_of_document(state, fdata.get("problematic_quote")),
+                    CITED_UNIT_TEXT_CAP,
                 ),
                 detail_link=counted_list_note(state, fdata),
             )
@@ -1734,8 +1765,8 @@ def _axis_label(capability: str) -> str:
     return _ABSENT_DIMENSION_LABELS.get(capability, capability.replace("_", " "))
 
 
-def _cycle_phrase(nodes: List[str]) -> str:
-    """French prose naming a support-cycle group as circular authority (#1645).
+def _cycle_phrase(nodes: List[str], held: bool = False) -> str:
+    """French prose stating a support-cycle group, and naming its figure (#1645).
 
     ``nodes`` is a sorted list of opaque argument identifiers locked in a
     mutual-support cycle (a non-trivial SCC of the support digraph). The
@@ -1744,19 +1775,64 @@ def _cycle_phrase(nodes: List[str]) -> str:
     « autorité circulaire » is appended so the structural figure is NAMED, not
     merely described — this is the projection no attack-only axis or LLM fallacy
     detector can produce.
+
+    #4408 — the phrase states the cycle and NOTHING more. The old wording
+    (« sans ancrage externe ») asserted the ABSENCE of an external anchor,
+    which the cycle alone cannot establish: a recorded support coming from
+    outside the cycle contradicts it, and the absence of a recorded support is
+    not proof that no anchor exists. The recorded external support, when the
+    record holds one, is named by the caller — a recorded fact, read from the
+    edges.
+
+    ``held`` is True when the record holds such a support. The figure is then
+    left out (review of #4416): « A et B se soutiennent mutuellement (autorité
+    circulaire), C soutient A » named a circular authority and, in the same
+    breath, what holds it. A cycle the record shows held by something else is
+    a support cycle; the words stay only when no outside support is recorded,
+    and they are never a claim that there is none.
     """
+    figure = "" if held else " (autorité circulaire)"
     if len(nodes) == 1:
-        return (
-            f"« {nodes[0]} » se soutient lui-même, sans ancrage externe "
-            f"(autorité circulaire)"
-        )
+        return f"« {nodes[0]} » se soutient lui-même{figure}"
     if len(nodes) == 2:
         return (
-            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement, "
-            f"sans ancrage externe (autorité circulaire)"
+            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement" f"{figure}"
         )
     joined = ", ".join(f"« {n} »" for n in nodes)
-    return f"{joined} forment un cycle de soutien sans ancrage externe (autorité circulaire)"
+    return f"{joined} forment un cycle de soutien{figure}"
+
+
+def _cycle_external_supporters(
+    supports: Any, cycle_ids: Sequence[str]
+) -> List[Tuple[str, str]]:
+    """The recorded supports that reach the cycle from outside it (#4408).
+
+    ``supports`` is the entry's list of ``[source, target]`` pairs — the
+    support edges the frame recorded. A pair whose TARGET is a member of the
+    cycle and whose SOURCE is not is an incoming support from outside it: the
+    record shows the cycle is held by something else, which is exactly what
+    the cycle alone cannot tell. Nothing is inferred: a pair that is not
+    recorded says nothing, and the absence of a pair never proves that no
+    anchor exists.
+    """
+    members = {str(node).strip() for node in cycle_ids if str(node).strip()}
+    found: List[Tuple[str, str]] = []
+    if not members or not isinstance(supports, (list, tuple)):
+        return found
+    for pair in supports:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            continue
+        source = str(pair[0]).strip()
+        target = str(pair[1]).strip()
+        if not source or not target:
+            continue
+        if (
+            target in members
+            and source not in members
+            and (source, target) not in found
+        ):
+            found.append((source, target))
+    return found
 
 
 def _player_for_point(
@@ -1826,10 +1902,8 @@ def _multi_dependent_phrase(
     """French prose naming a passage several other arguments rest on (#4060).
 
     The lens says what it DID record: a passage that at least two distinct
-    others rest on, with their number and their text. It is a positive
-    finding — one more support found elsewhere does not refute it — replacing
-    the sole-support claim that held 12 times out of 76 (#4060). No figure is
-    named: the dependent count conveys how many recorded arguments rest on it.
+    others rest on; at least one of the listed arguments does (#4389). It is
+    a positive finding, replacing the sole-support claim (#4060).
 
     #3544 — the node and its dependents arrive as TEXT (resolved through the
     entry's ``argument_labels`` by the caller), and ``player`` names whose
@@ -1838,11 +1912,8 @@ def _multi_dependent_phrase(
     node_t = _truncate(node, _SUPPORT_NODE_CAP)
     deps_t = [_truncate(d, _SUPPORT_NODE_CAP) for d in dependents if d]
     listed = ", ".join(f"« {d} »" for d in deps_t)
-    count = len(deps_t)
-    noun = "argument" if count == 1 else "arguments"
-    relation = "s'appuie sur ce passage" if count == 1 else "s'appuient sur ce passage"
     tail = f", dans le cas de {player}" if player else ""
-    return f"« {node_t} » : {count} {noun} {relation} ({listed}){tail}"
+    return f"« {node_t} » : au moins un argument parmi {listed} s'appuie sur ce passage{tail}"
 
 
 def _unit_text(state: Any, labels: Mapping[str, str], unit_id: str) -> str:
@@ -1856,7 +1927,6 @@ def _multi_dependent_reader_sentence(
     state: Any,
     labels: Mapping[str, str],
     node_id: str,
-    count: int,
     player: Optional[str],
 ) -> str:
     """What the act says of a passage several arguments rest on (#4115).
@@ -1871,7 +1941,7 @@ def _multi_dependent_reader_sentence(
 
     def sentence(anchor: str) -> str:
         return (
-            f"{count} arguments s'appuient sur le passage qui dit "
+            "Le texte appuie au moins un autre argument sur le passage qui dit "
             f"{in_guillemets(anchor)}{tail}."
         )
 
@@ -1888,9 +1958,10 @@ def _cycle_reader_sentence(
 ) -> str:
     """What the act says of passages that hold each other up (#4115).
 
-    States the recorded relation and stops there: « sans ancrage externe » is
-    a claim about everything the lens did not record, so it stays in the full
-    form. Every passage is quoted or the act prints no line.
+    States the recorded relation and stops there: the absence of an external
+    anchor is a claim about everything the lens did not record (#4408), so
+    neither the reader's sentence nor the writers' statement carries it. Every
+    passage is quoted or the act prints no line.
     """
     if len(node_ids) < 2:
         return ""
@@ -1961,23 +2032,35 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             continue
         entry_labels = entry.get("argument_labels")
         labels = entry_labels if isinstance(entry_labels, dict) else {}
+        supports = entry.get("supports") or []
         for group in entry.get("support_cycles") or []:
             if not isinstance(group, list):
                 continue
+            cycle_ids = [str(n).strip() for n in group if str(n).strip()]
             nodes = [
-                _truncate(
-                    _resolve_unit_label(labels, str(n).strip()), _SUPPORT_NODE_CAP
-                )
-                for n in group
-                if str(n).strip()
+                _truncate(_resolve_unit_label(labels, node_id), _SUPPORT_NODE_CAP)
+                for node_id in cycle_ids
             ]
             if nodes:
-                cycle_parts.append(_cycle_phrase(nodes))
-                reader_parts.append(
-                    _cycle_reader_sentence(
-                        state, labels, [str(n).strip() for n in group if str(n).strip()]
-                    )
-                )
+                # #4408 — the recorded edges, read once: a support coming
+                # from outside the cycle is named (a recorded fact), and the
+                # phrase never claims the cycle has no external anchor.
+                external = _cycle_external_supporters(supports, cycle_ids)
+                clauses = [
+                    f"« {_truncate(_resolve_unit_label(labels, source), _SUPPORT_NODE_CAP)} »"
+                    f" soutient « {_truncate(_resolve_unit_label(labels, target), _SUPPORT_NODE_CAP)} »"
+                    for source, target in external
+                    if _resolve_unit_label(labels, source)
+                    and _resolve_unit_label(labels, target)
+                ]
+                # A cycle an outside support holds is not named a circular
+                # authority (review of #4416): the figure would contradict
+                # the clause that follows it.
+                phrase = _cycle_phrase(nodes, held=bool(clauses))
+                if clauses:
+                    phrase = f"{phrase} — {', '.join(clauses)}"
+                cycle_parts.append(phrase)
+                reader_parts.append(_cycle_reader_sentence(state, labels, cycle_ids))
                 if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
                     break
         if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
@@ -2023,9 +2106,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
                     )
                 )
                 reader_parts.append(
-                    _multi_dependent_reader_sentence(
-                        state, labels, node_id, len(deps), player
-                    )
+                    _multi_dependent_reader_sentence(state, labels, node_id, player)
                 )
                 if len(multi_dependent_parts) >= _MULTI_DEPENDENT_CAP:
                     break
@@ -2327,6 +2408,41 @@ def _setaf_target_side(state: Any, target: str) -> str:
     return reported_position_qualifier(state, target)
 
 
+def _setaf_reader_sentence(
+    state: Any, attackers: Sequence[str], target: str, side: str
+) -> str:
+    """What the act says of reasons that bear only together (#3560).
+
+    The passages in the document's own words. The full form names the units by
+    their ids, which no reader can open, and the act then told the finding
+    without its content. The last clause says what the frame records: none of
+    them is kept as enough on its own, not that none could be. A passage that
+    cannot be quoted, or that two units share: ``""``, and the act prints no
+    line.
+    """
+    document = str(getattr(state, "raw_text", "") or "")
+    anchors = [
+        verbatim_anchor(
+            _unit_text(state, {}, unit),
+            document,
+            admit=lambda printed: reads_clean(
+                f"Le passage dit {in_guillemets(printed)}."
+            ),
+        )
+        for unit in (target, *attackers)
+    ]
+    if not all(anchors) or any(
+        a in b or b in a for i, a in enumerate(anchors) for b in anchors[:i]
+    ):
+        return ""
+    against, *joined = [in_guillemets(anchor) for anchor in anchors]
+    return (
+        f"Contre {against}{side}, le document avance ensemble "
+        + ", ".join(joined[:-1])
+        + f" et {joined[-1]} ; l'analyse n'en retient aucun comme suffisant seul."
+    )
+
+
 def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the COLLECTIVE attack — what SETAF alone says (#1667).
 
@@ -2341,10 +2457,12 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
     only binary attacks added nothing the Dung projection did not already say).
 
     The statement NAMES the joint coalitions (truncated atoms — privacy HARD,
-    same bar as ABA/ASPIC+). Not a count. Returns ``None`` when no joint attack
-    is populated.
+    same bar as ABA/ASPIC+) and is the annex's. What the act tells is
+    :func:`_setaf_reader_sentence`: the passages themselves (#3560). Returns
+    ``None`` when no joint attack is populated.
     """
     joint: List[str] = []
+    reader_parts: List[str] = []
     for set_attacks in _iter_formalism_specific(state, "set_attacks"):
         if not isinstance(set_attacks, list):
             continue
@@ -2365,18 +2483,31 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
             t = _truncate(str(target).strip(), _FORMALISM_NODE_CAP)
             if not t:
                 continue
-            named = [
-                _truncate(str(a).strip(), _FORMALISM_NODE_CAP)
-                for a in attackers
-                if str(a).strip()
-            ]
+            # #4407 — a coalition is a set of DISTINCT members: the same
+            # attacker twice is one attacker. The membership read here is the
+            # recorded one (the ids), before the display truncation (120
+            # characters, privacy HARD) — and the count the statement shows
+            # is the count of that distinct membership. A coalition of ONE
+            # distinct member is not a coalition at all: it is the unary
+            # attack, nothing SETAF-specific, and it says so.
+            distinct: List[str] = []
+            for attacker in attackers:
+                member = str(attacker).strip()
+                if member and member not in distinct:
+                    distinct.append(member)
+            if len(distinct) < 2:
+                continue
+            named = [_truncate(member, _FORMALISM_NODE_CAP) for member in distinct]
             named = [n for n in named if n]
             if len(named) < 2 or not t:
                 continue
             # #3162 — reducible when a PROPER subset of the coalition already
             # attacks the same target in this frame (unary or smaller
             # coalition). The empty set is never stored, so ``<`` is enough.
-            members = frozenset(str(a).strip() for a in attackers if str(a).strip())
+            # #4407 — the subset is read on the SAME distinct membership the
+            # statement shows (a frozenset of the recorded members), so a
+            # repeated attacker cannot make a coalition look irreducible.
+            members = frozenset(distinct)
             proper_subset = any(
                 other < members for other in frame_index.get(str(target).strip(), [])
             )
@@ -2390,6 +2521,14 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
                 f"une coalition de {len(named)} arguments ({listed}) renverse "
                 f"« {t} »{side} qu'aucun ne renverse seul"
             )
+            reader_parts.append(
+                _setaf_reader_sentence(
+                    state,
+                    distinct,
+                    str(target).strip(),
+                    side,
+                )
+            )
             if len(joint) >= _SETAF_JOINT_ATTACK_CAP:
                 break
         if len(joint) >= _SETAF_JOINT_ATTACK_CAP:
@@ -2402,6 +2541,9 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
         statement=(
             "le cadre SETAF qualifie des attaques collectives irréductibles à "
             "des attaques binaires : " + " ; ".join(joint)
+        ),
+        reader_statement=" ".join(
+            [part for part in reader_parts if part][:_SETAF_TOLD_CAP]
         ),
     )
 
@@ -2423,36 +2565,27 @@ def _weighted_finding(state: Any) -> Optional[StructuredArgFinding]:
     attack is populated.
     """
     weights: List[float] = []
-    stats_from_sidecar: Optional[Dict[str, float]] = None
     for sidecar_val in _iter_formalism_specific(state, "attack_weights"):
         if not isinstance(sidecar_val, list):
-            continue
+            return None
         for atk in sidecar_val:
             if not isinstance(atk, dict):
-                continue
+                return None
             w = atk.get("weight")
-            if isinstance(w, (int, float)):
-                weights.append(float(w))
-    # weight_statistics is a sibling leaf on the same sidecar; read it directly
-    # (the helper iterates one leaf, so scan the sidecars once more for stats).
-    for sidecar_val in _iter_formalism_specific(state, "weight_statistics"):
-        if isinstance(sidecar_val, dict) and sidecar_val:
-            stats_from_sidecar = sidecar_val  # keep the last non-empty
-            break
+            if (
+                isinstance(w, bool)
+                or not isinstance(w, (int, float))
+                or not math.isfinite(w)
+            ):
+                return None
+            weights.append(float(w))
     if not weights:
         return None
-    # Prefer the producer's aggregate; fall back to computing from the sample.
-    if stats_from_sidecar and all(
-        isinstance(stats_from_sidecar.get(k), (int, float))
-        for k in ("min_weight", "max_weight", "avg_weight")
-    ):
-        lo = float(stats_from_sidecar["min_weight"])
-        hi = float(stats_from_sidecar["max_weight"])
-        avg = float(stats_from_sidecar["avg_weight"])
-    else:
-        lo = min(weights)
-        hi = max(weights)
-        avg = sum(weights) / len(weights)
+    # The sentence describes these weights, not a possibly stale or differently
+    # scoped aggregate from one sidecar (#4443).
+    lo = min(weights)
+    hi = max(weights)
+    avg = sum(weights) / len(weights)
     shown = weights[:_WEIGHTED_DIST_ATTACK_CAP]
     flat = ", ".join(f"{w:.2f}" for w in shown)
     tail = "" if len(weights) <= _WEIGHTED_DIST_ATTACK_CAP else f" (sur {len(weights)})"
@@ -2725,6 +2858,49 @@ def _delp_fol_coverage_finding(state: Any) -> Optional[StructuredArgFinding]:
     )
 
 
+def _delp_contest_reader_sentence(state: Any) -> str:
+    """What the act says of the questions the document argues both ways (#4377).
+
+    The two passages, in the document's own words, and whether the reason one
+    gives is the more precise — the criterion the solver compares them by.
+    Neither the query (our code, never the document's words) nor a verdict
+    reached with nothing opposed to it: that is the annex's. A question
+    without a printable passage on each side is not told.
+    """
+    view = _derivation_state_view(state)
+    document = str(getattr(state, "raw_text", "") or "")
+    told: List[Tuple[str, str]] = []
+    for contest in delp_contests(query_results(view), program_lines(view)):
+        for passages in contest_passages(view, contest):
+            pro, con = (
+                verbatim_anchor(
+                    passage,
+                    document,
+                    admit=lambda printed: reads_clean(
+                        f"Un passage dit {in_guillemets(printed)}."
+                    ),
+                    cap=_DELP_PASSAGE_CAP,
+                )
+                for passage in passages
+            )
+            # One passage cited on both sides answers nothing.
+            if pro and con and pro not in con and con not in pro:
+                pair = f"un passage dit {in_guillemets(pro)}, un autre {in_guillemets(con)}"
+                if pair not in [text for text, _answer in told]:
+                    told.append((pair, contest.answer))
+                break
+    told = told[:_DELP_VERDICT_CAP]
+    if not told:
+        return ""
+    if all(answer == "UNDECIDED" for _pair, answer in told):
+        return " ; ".join(pair for pair, _answer in told) + (
+            ". Aucune des deux raisons n'est plus précise que l'autre."
+            if len(told) == 1
+            else ". Dans aucun de ces couples une raison n'est plus précise que l'autre."
+        )
+    return " ; ".join(pair + _CONTEST_CLOSE[answer] for pair, answer in told) + "."
+
+
 def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the dialectical VERDICTS — what DeLP decided (#2952 site 1b).
 
@@ -2752,8 +2928,13 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     program there is no test to run and the verdicts stand as recorded.
 
     Returns ``None`` when nothing DEFEASIBLE was decided (no YES and no NO
-    among the defeasible queries): an all-UNDECIDED, all-strict or empty run
-    is an honest absence, never a fabricated verdict.
+    among the defeasible queries) and the document argues no question both
+    ways: an all-strict or empty run is an honest absence, never a fabricated
+    verdict.
+
+    #4377: the statement is the annex's. What the act tells, and what the
+    writer receives, is :func:`_delp_contest_reader_sentence`: the questions
+    argued both ways, decided or not, by their two passages.
     """
     strict_heads = strict_program_heads(program_lines(_derivation_state_view(state)))
     warranted: List[str] = []
@@ -2782,7 +2963,8 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     def _first(items: List[str]) -> List[str]:
         return items[:_DELP_VERDICT_CAP]
 
-    if not warranted and not defeated:
+    for_reader = _delp_contest_reader_sentence(state)
+    if not warranted and not defeated and not for_reader:
         return None
     parts: List[str] = []
     if warranted:
@@ -2817,13 +2999,14 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     # instead of standing alone: alone it is a constant of the production path
     # and would print the same sentence on every run.
     qualifier = _delp_criterion_qualifier(state)
-    head = "la dialectique défaisable a tranché"
+    head = "la dialectique défaisable " + ("a tranché" if parts else "n'a rien tranché")
     if qualifier:
         head += f" {qualifier}"
     return StructuredArgFinding(
         capability="delp_reasoning",
-        label=_axis_label("delp_reasoning"),
-        statement=(head + " : " + " et ".join(parts) + undecided + over),
+        label=_DELP_CONTEST_LABEL if for_reader else _axis_label("delp_reasoning"),
+        statement=(head + " : " + (" et ".join(parts) + undecided + over).lstrip(" ;")),
+        reader_statement=for_reader,
     )
 
 
@@ -3379,8 +3562,8 @@ def _collect_debate(state: Any) -> List[DebateExchange]:
         for ex in exchanges:
             if not isinstance(ex, dict):
                 continue
-            point = _truncate(ex.get("point", ""), _DEBATE_CAP)
-            rebuttal = _truncate(ex.get("rebuttal", ""), _DEBATE_CAP)
+            point = _truncate(ex.get("point", ""), OWN_SENTENCE_CAP)
+            rebuttal = _truncate(ex.get("rebuttal", ""), OWN_SENTENCE_CAP)
             if not point and not rebuttal:
                 continue
             # G8 (#1184): carry scheme grounding (None when no match — honest).
@@ -3593,14 +3776,8 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         and is_speaker_move(d)
         and ((d.get("target_argument_id") or "") or str(_f) in _attachments)
     )
-    unattached_fallacies_total = sum(
-        1
-        for _f, d in fallacies.items()
-        if isinstance(d, dict)
-        and is_speaker_move(d)
-        and not (d.get("target_argument_id") or "")
-        and str(_f) not in _attachments
-    )
+    unattached_quoting, _unattached_silent = unattached_speaker_fallacies(state)
+    unattached_fallacies_total = unattached_quoting + _unattached_silent
     character_fallacies_total = sum(
         1
         for _f, d in fallacies.items()
@@ -3690,7 +3867,8 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
             CounterStrategy(
                 strategy=str(ca.get("strategy", "")),
                 target_arg_id=str(tid),
-                snippet=_truncate(content, _COUNTER_CAP),
+                answers="" if tid else _finding_answered(state, ca, fallacies),
+                snippet=_truncate(content, OWN_SENTENCE_CAP),
                 reply_note=reply_note(ca),
                 outside_note=outside_fact_note(ca),
             )
@@ -3733,7 +3911,8 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         structured_findings=structured,
         global_findings=global_findings,
         counters_total=counters_total,
-        governance_verdict=governance_verdict,
+        # #4322: the vote no longer displaces other items in the ranking.
+        governance_verdict=None,
     )
 
     debate_exchanges = _collect_debate(state)
@@ -3932,6 +4111,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         fallacies_total=fallacies_total,
         reported_fallacies_total=reported_fallacies_total,
         unattached_fallacies_total=unattached_fallacies_total,
+        unattached_fallacies_quoting=unattached_quoting,
         character_fallacies_total=character_fallacies_total,
         reported_fallacies_labels=reported_fallacies_labels,
         counters_total=counters_total,
@@ -4033,8 +4213,8 @@ _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
     "- La bande de verdict ci-dessous gouverne la force de ta caractérisation.\n"
     "  Ne formule JAMAIS un claim au-delà de ce que la bande autorise.\n"
-    "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
-    "  qualité n'est pas concluable dans cette analyse »), ne le simule JAMAIS.\n"
+    "- Les axes manquants de la liste ne sont pas comptés parmi les axes\n"
+    "  non triviaux de cette bande.\n"
     "- Si aucun point faible n'est localisé, titre sur les vertus mesurées.\n"
     "  Ne fabrique pas de sophisme pour remplir un bloc."
 )
@@ -4104,10 +4284,69 @@ def _strategy_suffix(strategy: str) -> str:
     return f" ({s})" if s else ""
 
 
+def _finding_answered(
+    state: Any, counter: Mapping[str, Any], fallacies: Mapping[str, Any]
+) -> str:
+    """What an objection without a target argument answers, or ``""``.
+
+    #4439 — every such objection of c30 was written from a fallacy the record
+    names (``source_fallacy_id``, #4284): the reference map reads that link,
+    and the conclusion printed « Pour contrer  : … » for 24 of the 64
+    objections it listed. The passage is quoted when the document carries it.
+    """
+    finding = fallacies.get(str(counter.get("source_fallacy_id") or ""))
+    name = str(finding.get("type") or "").strip() if isinstance(finding, dict) else ""
+    if not name:
+        return ""
+    quote = truncate_at_boundary(
+        quotation_of_document(state, finding.get("problematic_quote")),
+        CITED_UNIT_TEXT_CAP,
+    )
+    return (
+        f"le sophisme « {name} »"
+        + ("" if is_speaker_move(finding) else ", que le locuteur ne commet pas")
+        + (f", passage cité : « {quote} »" if quote else "")
+    )
+
+
+def _countered(counter: CounterStrategy) -> str:
+    """The opening of an objection's line: never an empty place (#4439)."""
+    target = counter.target_arg_id or counter.answers
+    return f"Pour contrer {target}" if target else "Objection sans argument désigné"
+
+
 def _speaker_marker(speakers: Mapping[str, str], unit_id: str) -> str:
     """#3559 — the claim line's speaker marker, ``""`` when no tag was read."""
     tag = (speakers or {}).get(unit_id) or ""
     return f" [tour : {tag}]" if tag else ""
+
+
+def _established_surplus_lines(established: Sequence[SurplusItem]) -> str:
+    """The « ÉTABLI » lines of the surplus block, each fact told once (#4414).
+
+    The decisive points and the structured relations are printed whole in the
+    two blocks above this one. Copied here they were the heads of the same
+    sentences, cut at 160 characters (23 relations of 23 on c30). The block
+    says which of them count as surplus, and where they are; a convergence is
+    one short line and stays.
+    """
+    lines: List[str] = []
+    if any(s.nature == NATURE_DECISIF_FORMEL for s in established):
+        lines.append("  - les points décisifs (P1) de la HIÉRARCHIE DU VERDICT")
+    frames = [
+        cite for s in established if s.nature == NATURE_STRUCTURAL for cite in s.cites
+    ]
+    if frames:
+        lines.append(
+            "  - les relations du bloc CE QUE LES CADRES STRUCTURÉS "
+            f"ÉTABLISSENT ({', '.join(dict.fromkeys(frames))})"
+        )
+    lines.extend(
+        f"  - {s.statement} (ancres : {', '.join(s.cites)})"
+        for s in established
+        if s.nature not in (NATURE_DECISIF_FORMEL, NATURE_STRUCTURAL)
+    )
+    return "\n".join(lines)
 
 
 def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
@@ -4125,6 +4364,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     letter table, one legend, no id the writer ever sees.
     """
     document_only = writers_document_only_enabled()
+    evidence = act3_without_vote(evidence)
     if document_only:
         # #4322 — the writer receives what says something about the document.
         evidence = act3_document_record(evidence)
@@ -4157,7 +4397,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "Le pipeline n'a localisé\n"
             "AUCUN sophisme sur ce texte — ce n'est pas un manque à combler, c'est\n"
             "le résultat honnête. Ne fabrique JAMAIS de sophisme ni de point faible\n"
-            "pour remplir un battement (anti-pendule #1019/#369). Si un battement\n"
+            "pour remplir un paragraphe (anti-pendule #1019/#369). Si un paragraphe\n"
             "manque de matière faiblesse, titre sur la force qui le justifie.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
         )
@@ -4265,15 +4505,26 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     # Printed only when the record holds such a row, so a state without one
     # keeps the prompt byte-identical.
     _unattached_lines: List[str] = []
-    if evidence.unattached_fallacies_total:
-        _n_un = evidence.unattached_fallacies_total
+    _n_quoting = evidence.unattached_fallacies_quoting
+    _n_un = evidence.unattached_fallacies_total - _n_quoting
+    if _n_un:
         _unattached_lines.append(
             f"  - [sophisme du locuteur sans passage localisable] "
-            f"{accord(_n_un, 'sophisme', 'sophismes')} "
-            f"{accord(_n_un, 'relevé', 'relevés')} sur l'ensemble du discours, "
+            f"{accord(_n_un, 'sophisme relevé', 'sophismes relevés')} "
+            "sur l'ensemble du discours, "
             "sans passage : la détection porte sur l'argumentation d'ensemble, "
             "pas sur une unité précise — ne la présente pas comme l'absence "
             "de point faible."
+        )
+    if _n_quoting:
+        # #4284 — these have a place in the text: said « sans passage », the
+        # conclusion would contradict the finding Act II shows.
+        _unattached_lines.append(
+            f"  - [sophisme du locuteur hors des arguments retenus] "
+            f"{accord(_n_quoting, 'sophisme relevé', 'sophismes relevés')} "
+            "sur un passage du texte "
+            "qui n'appartient à aucun des arguments retenus — ce n'est pas "
+            "l'absence de point faible."
         )
     if _unattached_lines:
         if weaknesses_lines.strip() == "(aucun point faible localisé)":
@@ -4350,9 +4601,9 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand un point faible "
             "porte une référence d'annexe Dung (entre crochets) :\n"
             f"- Tu PEUX la citer TELLE QUELLE, entre parenthèses, sur le "
-            f"battement qui mobilise ce point faible : "
+            f"paragraphe qui mobilise ce point faible : "
             f"« … (voir {_wp_refs[0]}) ».\n"
-            "- Cite une référence SEULEMENT sur le battement concerné ; "
+            "- Cite une référence SEULEMENT sur le paragraphe concerné ; "
             "jamais sans lui, jamais inventée ni modifiée : copie-la "
             "exactement depuis le bloc ci-dessus.\n"
             "- Une référence ne change PAS le rôle hiérarchique du point "
@@ -4374,7 +4625,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     )[:_COUNTER_LIST_CAP]
     if shown_counters:
         counters_lines = "\n".join(
-            f"  - Pour contrer {cs.target_arg_id}{_strategy_suffix(cs.strategy)} : {cs.snippet}"
+            f"  - {_countered(cs)}{_strategy_suffix(cs.strategy)} : {cs.snippet}"
             + (f"\n    {cs.reply_note}" if cs.reply_note else "")
             # #4288 — the reader is told that the objection rests on a fact the
             # text does not state, so that it is not taken as established.
@@ -4544,11 +4795,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 f"réplique « {ex.rebuttal} »{scheme_anchor}. "
                 f"{_DEBATE_PROVENANCE_TAG}"
             )
-    deliberation_block = (
-        "\n".join(deliberation_lines)
-        if deliberation_lines
-        else "  (aucune délibération governance/débat non-triviale — ne la fabrique pas)"
-    )
+    deliberation_block = "\n".join(deliberation_lines)
 
     # #1605 — what the run did NOT genuinely evaluate. Measured on three real
     # corpora: the conclusion read the same whether 0, 2 or 4 axes of 5 had been
@@ -4699,10 +4946,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "et compteurs restent du contexte, pas des findings)"
         )
     if sal is not None and sal.surplus.established:
-        surplus_established = "\n".join(
-            f"  - {s.statement} (ancres : {', '.join(s.cites)})"
-            for s in sal.surplus.established
-        )
+        surplus_established = _established_surplus_lines(sal.surplus.established)
     else:
         surplus_established = (
             "  - RIEN au-delà d'une lecture attentive : aucun résultat de cette "
@@ -4764,9 +5008,25 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     verdict_section = (
         f"[VERDICT GATED — plafond de claim honnête]\n{synthesis_block}\n\n"
     )
-    deliberation_section = (
-        f"[DÉLIBÉRATION COLLECTIVE — governance + débat]\n{deliberation_block}\n\n"
-    )
+    # #4322 — the vote is told in the appendix. This writer is asked to tell a
+    # decision only when one is handed to it; the debate has its own heading.
+    if gv is not None:
+        deliberation_section = (
+            "[DÉLIBÉRATION COLLECTIVE — governance + débat]\n"
+            f"{deliberation_block}\n\n"
+        )
+        role_examples = (
+            " (« l'argument\n" "  arrivé en tête », « la méthode de vote employée »)"
+        )
+        solver_choices = "sémantique ou de méthode de vote"
+    else:
+        deliberation_section = (
+            f"[OBJECTIONS ET RÉPLIQUES — débat]\n{deliberation_block}\n\n"
+            if deliberation_lines
+            else ""
+        )
+        role_examples = ""
+        solver_choices = "sémantique"
     frames_section = f"[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]\n{presence_block}\n\n"
     global_section = (
         "[CONVERGENCES GLOBALES — synthèse inter-axes, ancrées]\n" f"{global_block}\n\n"
@@ -4791,7 +5051,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     )
     frames_consigne = (
         "- Si le bloc CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT porte une relation,\n"
-        "  SERS-T'EN dans le deuxième battement : elle dit comment les propos du\n"
+        "  SERS-T'EN dans le deuxième paragraphe : elle dit comment les propos du\n"
         "  locuteur se tiennent ENTRE EUX (ce qui s'appuie sur quoi, quel\n"
         "  enchaînement résiste), ce qu'aucune autre analyse du rapport ne dit.\n"
         "  Rends-la en français courant, au service du jugement du lecteur, sans\n"
@@ -4802,7 +5062,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     count_clauses = act3_count_clauses(evidence)
     convergence_consigne = (
         "- Si le bloc CONVERGENCES GLOBALES porte des convergences, SERS-T'EN\n"
-        "  comme DEGRÉ DE CONFIANCE du verdict dans le deuxième battement :\n"
+        "  comme DEGRÉ DE CONFIANCE du verdict dans le deuxième paragraphe :\n"
         "  quand plusieurs méthodes indépendantes s'accordent sur un même\n"
         "  argument, dis-le au lecteur en français courant (ce qui frappe, c'est\n"
         "  que tout converge vers le même point faible) — sans énumérer les\n"
@@ -4810,19 +5070,16 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  ne se dégage, n'invente aucune unanimité.\n"
     )
     hierarchy_consigne = (
-        "- HIÉRARCHIE : fonde le deuxième battement sur la HIÉRARCHIE DU VERDICT\n"
+        "- HIÉRARCHIE : fonde le deuxième paragraphe sur la HIÉRARCHIE DU VERDICT\n"
         "  ci-dessus, dans cet ordre — les P1 (points décisifs) d'abord,\n"
         "  puis les tensions, puis\n"
-        "  l'accompagnement. Un item [preference] est la préférence de la\n"
-        "  délibération collective — le coup que son vote a placé en tête :\n"
-        "  rends-le comme tel (un choix de la délibération, jamais une force\n"
-        "  établie par un solveur) et jamais au-dessus d'un P1. Un label hors\n"
+        "  l'accompagnement. Un label hors\n"
         "  hiérarchie est du contexte : il peut illustrer, jamais porter le\n"
         "  verdict. Ne rejoue pas chaque label au même niveau.\n"
     )
     question_consigne = (
         "- QUESTION : si le bloc LA QUESTION DE L'ACTE I porte une question,\n"
-        "  le DEUXIÈME battement y répond EXPLICITEMENT : tranche-la au moyen\n"
+        "  le DEUXIÈME paragraphe y répond EXPLICITEMENT : tranche-la au moyen\n"
         "  de la hiérarchie du verdict (les points décisifs, P1, d'abord),\n"
         "  puis dis franchement ce\n"
         "  qui reste ouvert. Si le document ne donne aucune des réponses\n"
@@ -4840,7 +5097,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     )
     absence_consigne = (
         "- Si le bloc DIMENSIONS NON ÉVALUÉES en liste, DIS-LE au lecteur dans le\n"
-        "  troisième battement, en une phrase et en français courant : quel angle\n"
+        "  troisième paragraphe, en une phrase et en français courant : quel angle\n"
         "  d'analyse n'a pas abouti sur ce texte, et donc ce que ce verdict ne\n"
         "  couvre pas. Le lecteur doit pouvoir situer la portée de ce qu'il lit.\n"
         "  N'en fais ni un titre ni un paragraphe : une absence dite est une\n"
@@ -4852,9 +5109,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "- « Le cadre d'argumentation isole cette revendication comme rejetée »\n"
         "  reste disponible — toujours au service du jugement du lecteur, jamais\n"
         "  en sous-section isolée.\n"
-    )
-    role_examples = (
-        " (« l'argument\n" "  arrivé en tête », « la méthode de vote employée »)"
     )
     absence_rule = ABSENCE_SCOPE_RULE
     joined_section = (
@@ -4872,7 +5126,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  les verdicts formels et la qualité mesurée établissent ; (3)\n"
         "  EFFICACITÉ RHÉTORIQUE — ce que les procédés accomplissent sur\n"
         "  l'auditoire ; (4) PRÉFÉRENCE DE SOLVEUR/MODÈLE — les choix de\n"
-        "  sémantique ou de méthode de vote : présente-les comme des choix\n"
+        f"  {solver_choices} : présente-les comme des choix\n"
         "  d'outil, jamais comme des vérités du discours.\n"
     )
     if document_only:
@@ -4902,17 +5156,12 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         verdict_section = ceiling_consigne = ""
         if not any(wp.source == "dung" for wp in evidence.weak_points):
             frame_sentence_consigne = ""
-        deliberation_section = (
-            f"[OBJECTIONS ET RÉPLIQUES — débat]\n{deliberation_block}\n\n"
-            if deliberation_lines
-            else ""
-        )
         if not evidence.structured_findings:
             frames_section = frames_consigne = ""
         if not evidence.global_findings:
             global_section = convergence_consigne = ""
         hierarchy_consigne = (
-            "- HIÉRARCHIE : fonde le deuxième battement sur la HIÉRARCHIE DU VERDICT\n"
+            "- HIÉRARCHIE : fonde le deuxième paragraphe sur la HIÉRARCHIE DU VERDICT\n"
             "  ci-dessus, dans cet ordre — les P1 (points décisifs) d'abord,\n"
             "  puis les tensions, puis l'accompagnement. Un label hors\n"
             "  hiérarchie est du contexte : il peut illustrer, jamais porter le\n"
@@ -4934,14 +5183,13 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             f"non vérifiées. {SCOPE_IS_SAID_ELSEWHERE}\n"
         )
         reading_rule = count_clauses = ""
-        role_examples = ""
 
     prompt = (
         "Tu es l'auteur de l'ACTE III d'un rapport de restitution argumentative\n"
         "— la CONCLUSION ORIENTÉE LECTEUR : un lecteur qui a vu ou lu le discours\n"
         "doit pouvoir s'y retrouver, relier le verdict à ce qui a été dit, et se\n"
         "faire son propre avis. Va chercher le lecteur dans sa connaissance du\n"
-        "contexte et des locuteurs. Trois battements en prose :\n"
+        "contexte et des locuteurs. Trois paragraphes en prose :\n"
         "1. Ce que le discours dit vraiment : nomme le locuteur et l'arène (d'après\n"
         "   les blocs de données ci-dessus, chacun avec sa provenance étiquetée),\n"
         "   et CITE ce qui a réellement été dit (les\n"
@@ -5016,7 +5264,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             else ""
         )
         + f"{consigne_virtue}"
-        "- Rédige 3 paragraphes thématiques (un par battement), en prose lisible,\n"
+        "- Rédige 3 paragraphes thématiques, en prose lisible,\n"
         "  pas une liste de champs. Titres thématiques en ###.\n"
         "- OUVRE en nommant le locuteur d'après le bloc LOCUTEUR et l'arène\n"
         "  d'après le bloc ARÈNE DISCURSIVE ci-dessus — chacun avec sa\n"
@@ -5492,6 +5740,7 @@ def _assemble_act3_retry_prompt(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The bounded ONE writer retry (#3343) — the writer rewrites its own prose.
 
@@ -5585,6 +5834,10 @@ def _assemble_act3_retry_prompt(
             "pas les phrases repérées : rends la conclusion complète, prête à "
             "lire.\n"
         )
+    if script_flagged:
+        from .unrelated_script import script_retry_instruction
+
+        prompt += script_retry_instruction(script_flagged)
     return prompt
 
 
@@ -5594,11 +5847,17 @@ def build_act3_retry_prompt(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The retry prompt as the writer receives it: assembled, then relabelled."""
     return label_writer_prompt(
         _assemble_act3_retry_prompt(
-            evidence, flagged, virtue_flagged, virtue_table, letter_flagged
+            evidence,
+            flagged,
+            virtue_flagged,
+            virtue_table,
+            letter_flagged,
+            script_flagged,
         ),
         evidence.unit_texts,
     )
@@ -5611,6 +5870,7 @@ async def weave_act3_conclusion_retry(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> WeaveOutcome:
     """The bounded ONE retry (#3343), under the same fail-loud contract."""
     return await weave(
@@ -5620,6 +5880,7 @@ async def weave_act3_conclusion_retry(
             virtue_flagged=virtue_flagged,
             virtue_table=virtue_table,
             letter_flagged=letter_flagged,
+            script_flagged=script_flagged,
         ),
         llm_callable,
         "Acte III (relance)",
@@ -5950,9 +6211,20 @@ async def build_act3_conclusion(
     # existing motives: one call, three correction blocks, and the summed
     # cost comparison already sees a printed letter (a designation leak,
     # #2980/#3317) through ``designation_leak_count``.
+    from argumentation_analysis.core.detection_placement import document_text
+    from .unrelated_script import (
+        unrelated_script_sentences,
+        withdraw_unrelated_script_sentences,
+    )
+
+    _document = document_text(state)
     _first_letters = _dressed.letter_sentences
+    _first_scripts = unrelated_script_sentences(_dressed.text, _document)
     if not refusal_retry_used and (
-        _dressed.superlative_note or _dressed.virtue_note or _first_letters
+        _dressed.superlative_note
+        or _dressed.virtue_note
+        or _first_letters
+        or _first_scripts
     ):
         from .readability_gate import designation_leak_count
         from .virtue_attribution_check import (
@@ -5976,6 +6248,7 @@ async def build_act3_conclusion(
             virtue_flagged=_first_virtue,
             virtue_table=_virtue_table,
             letter_flagged=_first_letters,
+            **({"script_flagged": _first_scripts} if _first_scripts else {}),
         )
         if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act3_prose(_retry.narrative, state, evidence)
@@ -5983,12 +6256,14 @@ async def build_act3_conclusion(
                 len(_first_superlative)
                 + len(_first_virtue)
                 + len(_first_letters)
+                + len(_first_scripts)
                 + designation_leak_count(_dressed.text)
             )
             _after_total = (
                 len(_second.superlative_sentences)
                 + len(_second.virtue_sentences)
                 + len(_second.letter_sentences)
+                + len(unrelated_script_sentences(_second.text, _document))
                 + designation_leak_count(_second.text)
             )
             if _after_total < _before_total:
@@ -6003,6 +6278,7 @@ async def build_act3_conclusion(
                     _first_virtue,
                     _virtue_table,
                     _first_letters,
+                    _first_scripts,
                 )
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
@@ -6051,6 +6327,28 @@ async def build_act3_conclusion(
     narrative, _letter_named_motif = name_printed_letters(
         narrative, _writer_prompt, state, "Acte III"
     )
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        narrative, _document
+    )
+    if _script_withdrawn and not narrative.strip():
+        return Act3Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act3_conclusion": "Conclusion indisponible après retrait du texte illisible.",
+                "act3_unrelated_script_withdrawal": (
+                    f"Acte III : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **({cut_code("act3_conclusion"): _cut_motif} if _cut_motif else {}),
+                **(
+                    {
+                        "act3_retry_refused": "La relance du rédacteur a refusé ; le premier texte a été retiré."
+                    }
+                    if _retry_refused
+                    else {}
+                ),
+            },
+        )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
@@ -6081,6 +6379,10 @@ async def build_act3_conclusion(
     degraded: Dict[str, str] = (
         {cut_code("act3_conclusion"): _cut_motif} if _cut_motif else {}
     )  # #3658 46a — the truncation of the draft the reader receives
+    if _script_withdrawn:
+        degraded["act3_unrelated_script_withdrawal"] = (
+            f"Acte III : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+        )
     # #3310 — the prose was CHANGED here, and an auditor must be able to find
     # it: act, motive, count, never the sentence (#3249). Filed under the
     # #2046 fabrication-note keys, so it is archived in the appendix and never

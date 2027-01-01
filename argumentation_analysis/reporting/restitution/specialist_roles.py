@@ -72,11 +72,16 @@ ROLE_LABELS = {
 }
 
 # Bounded budget, same discipline as #1911: the hierarchy section must not
-# dominate the conducted prompt whatever the corpus size. #1914 : raised from
-# 160 so a decisive statement can carry its tested-content derivation without
-# being sliced mid-quote (an untruncated « à l'épreuve : … » beats a badge).
+# dominate the conducted prompt whatever the corpus size.
 _MAX_PER_ROLE = 3
-_STATEMENT_CAP = 240
+# #4414 : a statement is bounded by its PARTS, and never cut once composed. Two
+# passages of full length never fitted the 240 characters the whole was cut at:
+# on c30 the five Dung statements reached the writers with a broken quotation,
+# three of them without the second of the « deux passages » they announce.
+# ``_STATEMENT_CAP`` is the bound the parts add up to, read by the tests — a
+# producer over it bounds its own parts.
+_PASSAGE_CAP = 120
+_STATEMENT_CAP = 340
 
 # Quality verdicts read the NORMALIZED fraction of the applicable maximum
 # (#1942): ``overall`` is a sum over the evaluated virtues, and post-#1923
@@ -162,12 +167,6 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     collected: Dict[str, List[RoleAssignment]] = {role: [] for role in ROLE_ORDER}
 
     def _add(role: str, statement: str, cites: Tuple[str, ...]) -> None:
-        if len(statement) > _STATEMENT_CAP:
-            # #1914 : cut at the last sentence boundary, never mid-word — a
-            # half-sentence anchor invites the conductor to echo broken prose.
-            cut = statement[:_STATEMENT_CAP]
-            dot = cut.rfind(". ")
-            statement = cut[: dot + 1] if dot > 0 else cut.rstrip() + "…"
         collected[role].append(
             RoleAssignment(role=role, statement=statement, cites=cites)
         )
@@ -200,8 +199,8 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
         attack = sourced_attacks.get(arg_id)
         if not attack:
             continue
-        quote = truncate_at_boundary(attack[1], 120)
-        target_quote = truncate_at_boundary(attack[3], 120)
+        quote = truncate_at_boundary(attack[1], _PASSAGE_CAP)
+        target_quote = truncate_at_boundary(attack[3], _PASSAGE_CAP)
         _add(
             ROLE_DECISIF,
             "Graphe de Dung : l'analyse met ces deux passages en opposition : "
@@ -224,6 +223,7 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
             QUALITY_WEAK_FRACTION,
             independent_quality_fraction,
             independent_quality_population_spans_weak,
+            quality_lowered_by_a_fallacy,
         )
 
         fallacy_by_arg = _fallacy_targets(getattr(state, "identified_fallacies", None))
@@ -247,7 +247,16 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
                     f"du maximum applicable) — les axes se contredisent.",
                     (arg_id, "sophisme", "qualite"),
                 )
-            elif fraction < QUALITY_WEAK_FRACTION and quality_spans:
+            elif (
+                fraction < QUALITY_WEAK_FRACTION
+                and quality_spans
+                # #3394 ask 5 — a score the fallacy itself lowered is not a
+                # second method. The convergence count already refuses it, so a
+                # unit that has two witnesses without it keeps its line in the
+                # global block; the others were told as an agreement that the
+                # count denies.
+                and not quality_lowered_by_a_fallacy(qs)
+            ):
                 _add(
                     ROLE_CORROBORANT,
                     f"Les axes sophisme et qualité corroborent la faiblesse de "
@@ -314,12 +323,26 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
             f"applicable) — la faiblesse mesurée n'y distingue rien.",
             ("qualite", "évaluateur de vertus"),
         )
-    for label in decode_native_dung(state).non_concluable:
+    decoding = decode_native_dung(state)
+    for label in decoding.non_concluable:
         _add(
             ROLE_NON_DISCRIMINANT,
             f"L'extension Dung {label} n'est pas décodable — aucun rejet "
             f"dérivable, l'axe ne peut pas trancher.",
             (f"Dung {label}",),
+        )
+    # #4406 — the attack graph is not the extension. An extension that reads
+    # fine under a graph that cannot be read is NOT an undecodable extension:
+    # the role says the true cause, and cites the GRAPH it is about (the
+    # census reads a « Dung … » citation as a claim on the extension, so a
+    # claim about the graph must not wear that citation).
+    for label in decoding.graph_undecodable:
+        _add(
+            ROLE_NON_DISCRIMINANT,
+            f"Le graphe d'attaque de l'axe Dung {label} n'est pas décodable : "
+            f"l'extension est lisible, mais aucun rejet n'en est dérivable — "
+            f"l'axe ne peut pas trancher.",
+            (f"graphe Dung {label}",),
         )
 
     out: List[RoleAssignment] = []

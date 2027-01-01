@@ -529,14 +529,14 @@ def test_the_prompt_no_longer_asks_the_writer_to_name_the_convergence(
     prompt = build_act2_prompt(evidence)
     assert "CONVERGENCE NOMMÉE" not in prompt
     assert "Une seule exception" not in prompt
-    assert "« la méthode de vote employée »). L'opacité des sources" in prompt
+    assert "« l'objection opposée à ce passage »). L'opacité des sources" in prompt
     # the passages are resolved all the same — the code, not the prompt,
     # is what carries them
     assert [item.unit_id for item in evidence.lens_convergences] == ["arg_1"]
 
 
-def test_the_bipolar_reading_agrees_in_number(lc: Any) -> None:
-    """#4060 — singular one, plural several, and the documented no-other case."""
+def test_the_bipolar_reading_does_not_count_links(lc: Any) -> None:
+    """#4389 — one, several or missing related IDs never print a count."""
     convergence = lc.NamedConvergence(
         unit_id="arg_1", signals=(), load_bearing=True, fragile=False, figure=""
     )
@@ -550,22 +550,18 @@ def test_the_bipolar_reading_agrees_in_number(lc: Any) -> None:
         )
         return lc._reading(convergence, signal, name_kind=False)
 
-    assert (
-        reading(("arg_2",)) == "voit un passage sur lequel s'appuie un autre argument"
-    )
-    assert (
-        reading(("arg_2", "arg_3"))
-        == "voit un passage sur lequel s'appuient 2 autres arguments"
-    )
-    assert reading(()) == "voit un passage sur lequel d'autres arguments s'appuient"
+    for related in (("arg_2",), ("arg_2", "arg_3"), ()):
+        assert reading(related) == (
+            "voit un passage sur lequel le texte appuie au moins un autre argument"
+        )
 
 
-def test_the_bipolar_signal_detail_gives_the_count(lc: Any) -> None:
+def test_the_bipolar_signal_detail_does_not_count_links(lc: Any) -> None:
     state = _state(**_bipolar())
     signal = next(
         s for s in lc.lens_signals(state)["arg_1"] if s.lens == lc.LENS_BIPOLAR
     )
-    assert signal.detail == "2 arguments s'appuient sur ce passage"
+    assert signal.detail == "un passage sur lequel le texte s'appuie"
     assert "point d'articulation" not in signal.detail
 
 

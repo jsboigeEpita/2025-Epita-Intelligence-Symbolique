@@ -117,7 +117,9 @@ def _act2() -> Act2Evidence:
             RoleAssignment(ROLE_NON_DISCRIMINANT, "rien distingué témoin", ("fol",)),
             RoleAssignment(ROLE_CORROBORANT, "appui témoin", ("arg_1",)),
         ],
-        governance_verdict=GovernanceVerdict("copeland", "arg_2"),
+        governance_verdict=GovernanceVerdict(
+            "copeland", "arg_2", winner_provenance="vote_aggregate"
+        ),
         governance_winner_text="Le budget est voté.",
         coverage_review="[COUVERTURE TÉMOIN] un passage nommé.",
         dung_arbitration="ARBITRAGE DUNG témoin",
@@ -139,7 +141,9 @@ def _act3() -> Act3Evidence:
         args_total=3,
         claim_excerpts=[("arg_1", "La dette doublera sans réforme.")],
         claim_excerpts_total=1,
-        governance_verdict=GovernanceVerdict("copeland", "arg_2"),
+        governance_verdict=GovernanceVerdict(
+            "copeland", "arg_2", winner_provenance="vote_aggregate"
+        ),
         governance_winner_text="Le budget est voté.",
         global_findings=[AGREEMENT],
         structured_findings=[
@@ -187,11 +191,21 @@ def test_unset_and_off_are_the_same_prompts(monkeypatch):
     monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, "off")
     assert (build_act2_prompt(_act2()), build_act3_prompt(_act3())) == unset
     for value in OUR_INSTRUMENTS:
-        assert value in unset[0], value
+        if value not in (
+            "ARBITRAGE DUNG",
+            "Bromure",
+            "revue de couverture",
+            "GOUVERNANCE",
+            "copeland",
+        ):
+            assert value in unset[0], value
+    assert "ARBITRAGE DUNG" not in unset[0]
+    assert "GOUVERNANCE" not in unset[0]
     assert MOVEMENT_COUNT_RULE in unset[0]
     assert all(ABSENCE_SCOPE_RULE in prompt for prompt in unset)
-    for value in ("ligne de règle 10", "Vote témoin.", "SURPLUS MULTI-AGENTS"):
+    for value in ("ligne de règle 10", "SURPLUS MULTI-AGENTS"):
         assert value in unset[1], value
+    assert "Vote témoin." not in unset[1]
 
 
 def test_act2_writer_receives_the_document_only(monkeypatch):
@@ -210,7 +224,6 @@ def test_act2_writer_receives_the_document_only(monkeypatch):
         "un argument rejeté",
         "Deux méthodes affaiblissent",
         "appui témoin",
-        "LECTURES RIVALES témoin",
         "« cher ami »",
         MOVEMENT_BEAT_RULE,
         SCOPE_IS_SAID_ELSEWHERE,
@@ -381,10 +394,10 @@ def test_a_contest_reaches_the_writer_when_one_reading_wins():
     won = _arbitrated(["a"], {"b": "x"}, [["a", "b"], ["b", "a"], ["a", "z"]])
     note = arbitration_note(won, decided_only=True)
     # Told once, and a name the taxonomy knows comes with its definition (#4309).
-    assert note.count("» résiste à « Flatterie") == 1
-    assert "« Bromure (" in note and "« Flatterie (" in note
-    assert "sans noms résolus" in arbitration_note(won)
-    assert "sans noms résolus" not in note
+    assert note.count("» résiste à « ") == 1
+    assert "(Bromure) »" in note and "(Flatterie) »" in note
+    assert "1 concours sans unité commune établie" in arbitration_note(won)
+    assert "sans unité commune établie" not in note
     neither = _arbitrated([], {"a": "x", "b": "x"}, [["a", "b"]])
     assert "écarte" in arbitration_note(neither)
     assert arbitration_note(neither, decided_only=True) == ""

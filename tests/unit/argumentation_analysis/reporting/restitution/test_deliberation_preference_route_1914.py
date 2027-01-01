@@ -28,6 +28,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution import conclusion_salience as cs
+from argumentation_analysis.reporting.restitution import specialist_roles as sr
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
     build_act3_prompt,
@@ -211,7 +212,7 @@ class TestTheKindIsItsOwn:
         pref = next(i for i in sal.ranked if i.kind == cs.KIND_PREFERENCE)
         assert "préférence de délibération" in pref.statement
         assert "pas une force établie par un solveur" in pref.statement
-        assert len(pref.statement) <= cs._STATEMENT_CAP
+        assert len(pref.statement) <= sr._STATEMENT_CAP
 
     def test_never_above_a_decisif(self):
         sal = cs.assess_conclusion_salience(_decisif_state(), governance_verdict=_gv())
@@ -237,7 +238,7 @@ class TestCapAndDuplicate:
         assert "deliberation" in citing[0].cites, "the anchor must travel"
         assert citing[0].kind != cs.KIND_PREFERENCE, "annotated, not duplicated"
         assert "aussi le coup que la délibération" in citing[0].statement
-        assert len(citing[0].statement) <= cs._STATEMENT_CAP
+        assert len(citing[0].statement) <= sr._STATEMENT_CAP + len(cs.PREFERENCE_SUFFIX)
 
     def test_winner_survives_the_cap_and_decisif_stays_first(self):
         sal = cs.assess_conclusion_salience(_full_cap_state(), governance_verdict=_gv())
@@ -249,8 +250,7 @@ class TestCapAndDuplicate:
 
 
 class TestAct3Wiring:
-    """The production path: ONE ``_collect_governance`` read, verdict passed
-    to the salience, kind rendered and named in the consigne."""
+    """The vote stays in the record but does not displace findings or enter the writer."""
 
     def _governed_decisif_state(self) -> SimpleNamespace:
         state = _decisif_state()
@@ -263,20 +263,15 @@ class TestAct3Wiring:
         ]
         return state
 
-    def test_evidence_ranks_the_preference_from_the_real_leaf(self):
+    def test_evidence_keeps_vote_without_ranking_it(self):
         evidence = build_act3_evidence(self._governed_decisif_state())
         assert evidence.governance_verdict is not None
         assert evidence.governance_verdict.winner == "arg_99"
-        assert any(
-            i.kind == cs.KIND_PREFERENCE for i in evidence.salience.ranked
-        ), "the collected verdict must feed the salience route"
+        assert not any(i.kind == cs.KIND_PREFERENCE for i in evidence.salience.ranked)
+        assert all(cs.PREFERENCE_CITE not in i.cites for i in evidence.salience.ranked)
 
-    def test_prompt_renders_the_kind_and_the_consigne_names_it(self):
+    def test_prompt_does_not_instruct_writer_to_use_vote(self):
         prompt = build_act3_prompt(build_act3_evidence(self._governed_decisif_state()))
-        assert "- P2 [preference]" in prompt, "the data line must reach the prompt"
-        # the consigne pin, in ITS OWN wording (distinct from the data
-        # statement — naming a constant is not naming a presence), and WITHIN
-        # one rendered line: the consigne is hard-wrapped, a pin straddling
-        # a wrap matches nothing
-        assert "un choix de la délibération, jamais une force" in prompt
-        assert "jamais au-dessus d'un P1" in prompt
+        assert "[preference]" not in prompt
+        assert "un choix de la délibération, jamais une force" not in prompt
+        assert "jamais au-dessus d'un P1" not in prompt

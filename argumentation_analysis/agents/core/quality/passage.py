@@ -13,9 +13,10 @@ rendent ``None`` quand la citation ne se localise pas — l'unité reste alors
 ``CLAIM``, comptée par la phase (jamais devinée).
 """
 
-import re
 import unicodedata
 from typing import List, Optional, Tuple
+
+from argumentation_analysis.utils.sentences import split_sentences
 
 _MAX_PASSAGE_CHARS = 1500
 _DEFAULT_NEIGHBORS = 1
@@ -23,8 +24,6 @@ _DEFAULT_NEIGHBORS = 1
 # Limite basse : une citation plus courte que ça se localise par sous-chaîne
 # n'importe où (mots vides), et la « preuve » ne prouve rien.
 _MIN_QUOTE_CHARS = 8
-
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])\s+")
 
 
 def _normalize_with_map(text: str) -> Tuple[str, List[int]]:
@@ -95,18 +94,6 @@ def locate_quote(source_text: str, quote: str) -> Optional[Tuple[int, int]]:
     if end < start:
         return None
     return start, end + 1
-
-
-def split_sentences(text: str) -> List[Tuple[int, int]]:
-    """Offsets des phrases du texte (séparation regex, sans modèle)."""
-    sentences: List[Tuple[int, int]] = []
-    start = 0
-    for match in _SENTENCE_SPLIT.finditer(text):
-        sentences.append((start, match.start()))
-        start = match.end()
-    if start < len(text):
-        sentences.append((start, len(text)))
-    return [(s, e) for s, e in sentences if text[s:e].strip()]
 
 
 def sentence_passage(

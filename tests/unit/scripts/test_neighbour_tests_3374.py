@@ -46,6 +46,16 @@ KNOWN_POPULATION_GUARDS = [
     "tests/unit/test_undefined_names_gate_2536.py",
     "tests/unit/test_index_backed_tree_walk_2821.py",
     "tests/scripts/test_env_loader_one_parser_2487.py",
+    # #4371: guards that walk the tree through the shared helper
+    # (tests.support.tree_walk) — the sweep saw none of them and they name no
+    # module of a change; the red of #3867 in the CI of #4360 was paid for the
+    # first of them, the census of 31/12 named the others. They are seen now
+    # because the helper's two walkers are read as population calls.
+    "tests/unit/argumentation_analysis/test_stored_state_paths_stay_inside_the_root_3867.py",
+    "tests/unit/argumentation_analysis/config/test_config_classes_resolve_2720.py",
+    "tests/unit/argumentation_analysis/evaluation/test_person_sweep_2004.py",
+    "tests/unit/test_1794_env_premise_guard.py",
+    "tests/unit/test_fixture_modules_resolve_2416.py",
 ]
 
 _IMPORTER = "from argumentation_analysis.core.reading_window import persona_reading\n"
@@ -190,6 +200,9 @@ class TestTheSet:
             "ROOT.glob('*.py')",
             "ROOT.iterdir()",
             "ast.parse(source)",
+            # the shared helper the rule for the tree walks prescribes (#4371)
+            "tree_walk.iter_files(ROOT)",
+            "iter_tracked_files(ROOT)",
         ],
     )
     def test_each_way_of_walking_the_tree_is_seen(self, call):

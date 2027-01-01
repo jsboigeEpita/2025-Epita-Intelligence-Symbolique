@@ -104,6 +104,11 @@ ACT_III = "## Acte III — conclusion\n\nTrois promesses, une seule date."
 #: ``fallacy_12``, ``ca_7``, ``task_2``…). The document holds none.
 _IDENTIFIER = re.compile(r"\b[a-z]+_\d+\b")
 
+#: The family our fallacy search retained, and the network's own belief for
+#: it — a name of the machinery, never for the page.
+FALLACY_FAMILY = "Argument d’autorité personnelle"
+FALLACY_BELIEF = f"FALLACY:{FALLACY_FAMILY}"
+
 #: The phases of a run where everything ran.
 PHASES = [
     {
@@ -250,6 +255,66 @@ def run() -> SimpleNamespace:
         {},
     )
 
+    # #4349 (queue row 411) — what the two phases of beliefs answered: our
+    # fallacy search set one argument aside, one argument rests on another,
+    # and the run tried sets of arguments accepted together.
+    state_writers._write_jtms_to_state(
+        {
+            "beliefs": {FALLACY_BELIEF: "True"},
+            "retraction_chain": [
+                {
+                    "trigger": FALLACY_BELIEF,
+                    "retracted": [f"{travaux}:{ARG_TRAVAUX}"],
+                    "cascaded": ["_CONTRADICTION_"],
+                    "cascade_edges": [],
+                    "reason": "directly set to False",
+                    "causes": {
+                        f"{travaux}:{ARG_TRAVAUX}": (
+                            f"set False by fallacy {FALLACY_FAMILY} on unit {travaux}"
+                        ),
+                        "_CONTRADICTION_": "cascaded through justification",
+                    },
+                }
+            ],
+            "counterfactual_withdrawals": [
+                {
+                    "premise": f"{reservoir}:{ARG_RESERVOIR}",
+                    "premise_unit_id": reservoir,
+                    "text": ARG_RESERVOIR,
+                    "falls": [{"name": f"{etude}:{ARG_ETUDE}", "unit_id": etude}],
+                    "rest_stands": True,
+                }
+            ],
+        },
+        state,
+        {},
+    )
+    state_writers._write_atms_to_state(
+        {
+            "environments": {
+                ARG_RESERVOIR: {"is_assumption": True, "environments": [[ARG_ETUDE]]}
+            },
+            "assumption_count": 1,
+            "node_count": 1,
+            "consistent_derivations": [],
+            "has_contradictions": False,
+            "atms_contexts": [
+                {
+                    "hypothesis_id": "h_full_trust",
+                    "label": "All arguments accepted",
+                    "assumptions": [ARG_RESERVOIR, ARG_ETUDE, ARG_TRAVAUX],
+                    "coherent": True,
+                    "derivable_beliefs": [CLAIM],
+                    "contradicting_beliefs": [],
+                    "derivation_count": 1,
+                    "contradiction_count": 0,
+                }
+            ],
+        },
+        state,
+        {},
+    )
+
     state_writers._write_debate_to_state(
         {
             "llm_debate_assessment": {
@@ -305,6 +370,10 @@ def run() -> SimpleNamespace:
     state_writers._write_act2_narrative_to_state({"act2_narrative": ACT_II}, state, {})
     state_writers._write_act3_conclusion_to_state(
         {"act3_conclusion": ACT_III}, state, {}
+    )
+    # #4420 — the semantic lens ran: the tab names it, with what it found.
+    state_writers._write_semantic_index_to_state(
+        {"status": "ran", "priority_spans": [(0, 20)]}, state, {}
     )
 
     return SimpleNamespace(
@@ -362,10 +431,13 @@ class TestExtraction:
     def test_an_argument_is_shown_with_the_passage_beside_it(
         self, run: SimpleNamespace
     ) -> None:
+        # #4424 — the passage is the document's words to the END of the
+        # sentence: the quote the extractor carried stops before the mark,
+        # and a passage that stops there reads as the end of the sentence.
         items = _items(run.state, "extraction", "arguments")
         assert items == [
-            {"Argument": ARG_RESERVOIR, "Passage": QUOTE_RESERVOIR},
-            {"Argument": ARG_ETUDE, "Passage": QUOTE_ETUDE},
+            {"Argument": ARG_RESERVOIR, "Passage": QUOTE_RESERVOIR + "."},
+            {"Argument": ARG_ETUDE, "Passage": QUOTE_ETUDE + "."},
             {"Argument": ARG_TRAVAUX},
         ]
 
@@ -830,13 +902,16 @@ class TestWhatThePageReceives:
             "famille",
             "force",
             "justification",
+            "le_reste",
             "note",
             "origine",
             "passage",
+            "perd_appui",
             "point",
             "réplique",
             "revendication",
             "soutien",
+            "tombe_avec",
             "type",
             "vise",
             "vertus",

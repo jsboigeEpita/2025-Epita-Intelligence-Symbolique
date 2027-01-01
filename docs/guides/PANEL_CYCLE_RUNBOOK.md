@@ -307,6 +307,7 @@ What the runner does, and where it stops (each stop was paid for once):
 |---|---|
 | reads the panel, the zero-shot arm and the credit | a panel document has no zero-shot answer; the credit left is not above `--min-credit` |
 | writer lock of `analysis_kb/` | another pipeline of this clone holds it: nothing is started, the lock file is named |
+| the arms of the run, read before the pipeline | a switch differs from its default and was not declared with its reason (`--arm NAME=VALUE "why"`), or the declaration is not the value the seat holds: nothing is started, the switch and the value the seat holds are named (#4379) |
 | pipeline on the panel | its exit code is not 0 — no paid judge on a failed batch |
 | reads `HEAD` again | it moved during the pipeline |
 | harvest into `panel_cycles/<tag>/` | a panel document has no state or signature written during this run (an older file belongs to an earlier cycle) |
@@ -397,7 +398,7 @@ value of an environment variable, with the same code on both sides:
 | `ARGUMENTATION_BUDGET_PRIORITY` | `off`, `central_claims` | at every budgeted selection, the passages stating the central claims take their seats first, at the same budget (#4081) |
 | `ARGUMENTATION_BLIND_SPOT_CHECK` | `withdraw` (unset), `named`, `off` | what the historian and the strategist list as left out is searched for in the whole document before Act III prints it; a thing the document speaks of is taken off the list (#3748). `named` also asks, in one more call, whether the document names the actor of each thing still listed, and writes it on the record; no act reads it |
 | `ARGUMENTATION_OPENING_CHECK` | `withdraw` (unset), `off` | a sentence of an act that places something at the opening is confronted with the first tenth of the document; when it sits elsewhere, « opens on » becomes « presents » (#4090) |
-| `ARGUMENTATION_SPEAKER_PARTY_CHECK` | `off`, `on` | one call asks the whole document who speaks, which parties it names, and whether a listed name is a character; Act I receives the passages found, instead of calling an unverified speaker what the document states (#3556) |
+| `ARGUMENTATION_SPEAKER_PARTY_CHECK` | `on` (unset), `off` | one call asks the whole document who speaks, which parties it names, and whether a listed name is a character; Act I receives the passages found, instead of calling an unverified speaker what the document states (#3556) |
 | `ARGUMENTATION_READ_FIRST` | `off`, `on` | the report opens, before Act I, on at most six passages that act on the audience: a free analysis of the whole document, then a list drawn from it; no act reads it (#4138) |
 | `ARGUMENTATION_OBJECTION_AIM` | `on` (unset), `off` | one call per counter-argument asks whom it is aimed at; those that defend the speaker or answer a position the speaker only reports stay on the record, the acts do not receive them and the appendix counts them; when none is left, the map says so (#4176) |
 | `ARGUMENTATION_ACT1_VOTE_APPENDIX` | `on` (unset), `off` | the voting rules, the ballots, the pivots and the count of discarded moves leave the prompt of Act I and go to the folded appendix; `off` keeps the former prompt (#4160) |
@@ -421,6 +422,29 @@ the panel's figures, never one unit with another.
 Set an arm in the launcher of that run, on that run's command, never in the
 seat's `.env`: the loader would arm every later cycle of the seat, and the
 series would change without a line saying so.
+
+**Before the first call: the arms the seat carries (#4379).** The cycle reads
+every switch of the table above through the code that reads it: once with the
+variable absent (the default) and once in the environment the run will have (the
+value). It then prints one line per switch whose value differs from its default
+— `arm: NAME=value (default: D) — why` — and records the same list in
+`pipeline.json`, under `arms`.
+
+A switch that differs needs a reason, given on the command line of the run:
+
+```
+--arm ARGUMENTATION_BLIND_SPOT_CHECK=off "the historian's list is withdrawn, as in c29a"
+```
+
+Without such a reason the cycle stops before its first call and names the
+switch, the value it holds and the default it departs from. A switch left at
+its default needs none; declaring one that is already at its default is
+refused, because the declaration would not be the one running. The declared
+value must also be the value the seat holds: the run reads the seat's
+environment, so a declaration that differs from it would be a lie about what
+ran. The check reads the switches the same way the pipeline reads them — the
+default is what that code answers with the variable absent — so a switch whose
+default changes in the code changes this table with it.
 
 ## 4. Read the cycle
 
@@ -732,6 +756,41 @@ needs.
 A fix is measured free before it is measured paid: replay the recorded states
 through the fix (§5) and state the control. The next cycle is launched when
 the criterion of §2 holds again.
+
+## Closing counts — recorded-state preparation
+
+The commands below are **offline replays or reading populations, not closure
+verdicts**. Run with the recorded states and the matching panel file; do not
+replace a human classification with a keyword count. For the private reading
+population, supply the directory of recorded judged texts as well:
+
+```bash
+python -I scripts/panel/closing_reading_population_401.py <states-dir> \
+  --renders <judged-text-dir> --panel-file <panel.txt> \
+  --out argumentation_analysis/evaluation/results/<new-reading-file>.json
+```
+
+The exporter writes a **new** private file, including the complete source,
+recorded acts and judged text. It refuses to overwrite an existing file or to
+write outside the gitignored results tree. Sentences are reading aids: headings
+and segmentation can matter, so read the complete text too. If a render is
+missing, the exporter refuses the run. `s<N>` is sorted file order, **not** a
+panel position; use `--panel-file` for `d<N>`. No classification is automatic.
+
+| Issue | Closing bar and recorded-state route |
+| --- | --- |
+| #4138 | Closing bar: within 10 percentage points of same-model zero-shot on 12 selected passages across seven documents, or measured architectural impossibility. The separate post-wiring intermediate bar is at least 60% warned on eight passages from four long documents, with no loss on short documents. Read the full report against the private reference list, then run `python -I scripts/panel/closing_passages_4138.py <reference.json> <private-population.json> <reading.json>`: the reading contains an `answers` list with `id`, `label` (`NAMED`, `SCENE`, `ABSENT`) and a verbatim report `quote` (empty for `ABSENT`). The command checks completeness and evidence, not the human's classification. |
+| #4224 | The issue's recorded-state bar is no belief-revision line in either the Act III prompt or synthesis briefing on the 20 c28a/c29a states, while the appendix retains the record; a linked-unit positive control and byte comparison of the other prompt content are also required. The coordinator's next-cycle sentence count is separate. Manually classify full judged reports from the private export for that count: the exporter does not replay the prompts, and an unavailable keyless replay is not a zero. |
+| #4271 | Zero English findings or printed internal argument identifiers; manually read the findings and the full judged text, distinguishing prose from annexes. `python -I scripts/panel/closing_identifiers_4271.py <private-population.json>` counts literal `arg_N` in acts and reports, including positions before and after the first pipeline-notes heading; absent acts and headings are reported separately. Numbered anchors in the notes are intentional (#3393); count identifiers before the heading for the closing bar. It does not reconstruct the map or classify language, and text after a heading is not automatically classified as a note. |
+| #4301 step 1 | Zero sentences claiming a modal verdict without a modal formula; manually read the complete judged reports against the main-phase modal results. Save an `answers` list of `doc` and exact `quote` in a private reading, then run `python -I scripts/panel/closing_modal_reading_4301.py <private-population.json> <reading.json>`. It checks quoted evidence and duplicates, then counts sentences separately for no recorded main-phase result, a result with an operator, and results without operators. An operator-bearing result is not this defect; the command cannot establish that the human found or classified every sentence. Coverage-review translations and the separate modal-pair study are not this count. |
+| #4309 | Every contest told by the arbitration note carries definitions for both faults, once per name per note. Run `python -I scripts/panel/arbitration_definitions_4309.py <states-dir>`: it replays both current note forms, checks each resolved lookup against the rendered note, counts unresolved names and reports character growth against the same note with definitions suppressed. Omitted contests and the next-draw human reading remain separate; this is not the historical prompt. |
+| #4288 | Zero printed external-fact objections not declared as such; manually compare the objections with the source passage, retaining a borderline class. The passage-swap control is separate. |
+| #3544 | `python scripts/panel/bipolar_attacks_census_3544.py <states-dir> --panel-file <panel.txt>`; compare the number of documents with an attack reaching the solver to the issue's threshold, and report fidelity flags. |
+| #3560 | Act II movements and coverage-review items must each be treated or included in an explicit drop count; Act III needs a stated rule for its finding populations. `python -I scripts/panel/closing_contract_motifs_3560.py <states-dir>` aggregates recorded producer motifs and the coverage partition where measurement was unproven; no motif is not proof of a pass. `python scripts/panel/act3_uncounted_findings_census.py <states-dir> --panel-file <panel.txt>` replays writer-uncounted findings, not faithful rendering or the Act II contract. Read the recorded prose and counts separately. |
+
+A missing selected population, render, or recorded field is **not zero**.
+The human-reading rows still require a classified reading and an issue-specific
+count; the exporter alone does not close them.
 
 ## 7. Privacy
 

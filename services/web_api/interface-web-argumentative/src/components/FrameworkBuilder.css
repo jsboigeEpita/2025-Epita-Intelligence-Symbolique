@@ -31,6 +31,17 @@
   font-size: 1.1rem;
 }
 
+/* #4365 — the line that names the formalism as a lens, under the title.
+   It is a sentence to read, not a subtitle to shout: smaller, and apart. */
+.framework-header p.framework-lens {
+  margin-top: 10px;
+  opacity: 0.8;
+  font-size: 0.95rem;
+  max-width: 46rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .framework-content {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -38,6 +38,7 @@ from argumentation_analysis.agents.core.context import (
     TEXT_BASIS,
 )
 from argumentation_analysis.agents.core.reading import ANCHOR_UNANCHORED
+from argumentation_analysis.reporting.restitution.speaker_record import SpeakerRecord
 from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
     Act1Evidence,
     _format_strategic_block,
@@ -132,7 +133,7 @@ class TestTheCompanionsKeepTheirLabels:
                 }
             ]
         }
-        block = _format_strategic_block(read)
+        block = _format_strategic_block(read, speaker=SpeakerRecord(value="P1"))
 
         assert f"le texte dit : « {QUOTE} »" in block
 

@@ -1012,6 +1012,7 @@ class TestTweetyInconsistanceGapRegression:
         must be absent from the prompt — it was the root cause of the finding."""
         ev = build_act2_evidence(self._fol_consistent_state())
         prompt = build_act2_prompt(ev)
+        assert "battement" not in prompt.lower()
         assert "confirme l'inconsistance de cette inférence" not in prompt, (
             "The priming template 'confirme l'inconsistance de cette inférence' "
             "must not appear in the prompt when FOL shows only consistent results "
@@ -1346,7 +1347,7 @@ class TestUnattributedFallaciesReachTheReader:
         assert "2 sophismes détectés" in prompt  # #2046: agreement computed
         # The honest wording the comment promised, now actually emitted.
         # #2046: computed agreement — no « rattaché(s) » alternation.
-        assert "sans argument cible identifié" in prompt
+        assert "sans argument cible résolvable" in prompt
 
     def test_silent_when_every_fallacy_is_attributed(self):
         """Anti-pendule: absence of unattributed detections is not a gap to fill.

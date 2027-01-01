@@ -31,6 +31,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     _ABA_CONTRARY_PAIR_CAP,
     _COUNTER_LIST_CAP,
     _FORMALISM_NODE_CAP,
+    _FAIL_LOUD_INSTRUCTION,
     _SETAF_JOINT_ATTACK_CAP,
     _SUPPORT_NODE_CAP,
     _SUPPORT_PAIR_CAP,
@@ -43,12 +44,20 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     weave_act3_conclusion,
 )
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
+from argumentation_analysis.reporting.restitution.cited_units import OWN_SENTENCE_CAP
 from argumentation_analysis.reporting.restitution.pipeline_adapter import (
     _read_act_degraded,
 )
 from argumentation_analysis.reporting.restitution.readability_gate import (
     ReadabilityGate,
 )
+
+
+def test_missing_axes_are_facts_not_a_directive_to_the_writer():
+    assert "non triviaux de cette bande" in _FAIL_LOUD_INSTRUCTION
+    assert "n'ont pas fourni de résultat concluant" not in _FAIL_LOUD_INSTRUCTION
+    assert "DIS-LE explicitement" not in _FAIL_LOUD_INSTRUCTION
+
 
 # --- state stubs -------------------------------------------------------------
 
@@ -285,6 +294,8 @@ class TestBuildEvidence:
             "strategy",
             "target_arg_id",
             "snippet",
+            # #4439 — what an objection without a target argument answers.
+            "answers",
             "reply_note",
             # #4288 — the note saying the objection rests on a fact from
             # outside the text: a note, not a verdict.
@@ -525,7 +536,7 @@ class TestBuildEvidence:
 
 class TestPrivacy:
     def test_long_justification_truncated_in_prompt(self):
-        long_just = "x" * 500  # well over the _JUSTIFICATION_CAP
+        long_just = "x" * (OWN_SENTENCE_CAP + 500)
         state = _state(
             identified_arguments={"arg_1": "arg"},
             identified_fallacies={
@@ -561,6 +572,7 @@ class TestPrivacy:
         ev = build_act3_evidence(_rich_state())
         prompt = build_act3_prompt(ev)
         assert "EXCEEDED" in prompt
+        assert "battement" not in prompt.lower()
 
     def test_prompt_carries_real_claim_excerpts(self):
         """#1262 — the prompt feeds the LLM the real claim text so it can cite
@@ -2083,14 +2095,14 @@ class TestBipolarSupportCycleInsight:
 class TestBipolarMultiDependentInsight:
     """#1645 PR2, #4060 — the second distinctive insight: the passage several
     others rest on. A passage that at least two distinct others directly
-    support is NAMED with its number and its dependents' text, never recopied
+    support is NAMED with its dependents' text but without a count, never recopied
     as innocuous pairs. The sole-support claim is no longer told: the recorded
     ``articulation_points`` stay readable for old cycles but the reader
     computes the multi-dependent unit from ``supports``.
     """
 
     def test_multi_dependent_passage_is_named_not_recopied(self) -> None:
-        """A passage two others rest on is NAMED with its number, never
+        """A passage two others rest on is NAMED without a count, never
         rendered as an 'appuie' pair.
         """
         (finding,) = build_act3_evidence(
@@ -2100,7 +2112,8 @@ class TestBipolarMultiDependentInsight:
         assert "shared_backer" in finding.statement
         assert "dep_a" in finding.statement
         assert "dep_b" in finding.statement
-        assert "2 arguments s'appuient sur ce passage" in finding.statement
+        assert "au moins un argument parmi" in finding.statement
+        assert "2 arguments s'appuient" not in finding.statement
         # Named, not recopied.
         assert " appuie " not in finding.statement
         for exclusive in ("seul appui", "perdre tout soutien", "s'effondrer"):
@@ -2135,7 +2148,8 @@ class TestBipolarMultiDependentInsight:
             ["prop_gamma", "prop_concl"],
         ]
         (finding,) = build_act3_evidence(_bipolar_state(supports)).structured_findings
-        assert "2 arguments s'appuient sur ce passage" in finding.statement
+        assert "au moins un argument parmi" in finding.statement
+        assert "2 arguments s'appuient" not in finding.statement
         # The ordinary acyclic pair is dropped when the figure is named.
         assert "prop_concl" not in finding.statement
 
@@ -2179,16 +2193,15 @@ class TestBipolarMultiDependentInsight:
         assert "s'appuient sur ce passage" not in finding.statement
         assert " appuie " in finding.statement
 
-    def test_multi_dependent_passage_names_the_count(self) -> None:
-        """A passage several arguments rest on names the dependent count, so
-        the structural weight ('how much rests on it') reaches the reader.
-        """
+    def test_multi_dependent_passage_does_not_name_the_count(self) -> None:
+        """The finding says at least one listed argument rests on the passage."""
         (finding,) = build_act3_evidence(
             _bipolar_state(
                 [["shared_backer", "dep_a"], ["shared_backer", "dep_b"]],
             )
         ).structured_findings
-        assert "2 arguments s'appuient sur ce passage" in finding.statement
+        assert "au moins un argument parmi" in finding.statement
+        assert "2 arguments s'appuient" not in finding.statement
         assert "point d'articulation" not in finding.statement
 
     def test_multi_dependent_reaches_the_act3_prompt(self) -> None:
@@ -2200,7 +2213,8 @@ class TestBipolarMultiDependentInsight:
                 _bipolar_state([["shared_backer", "dep_a"], ["shared_backer", "dep_b"]])
             )
         )
-        assert "2 arguments s'appuient sur ce passage" in prompt
+        assert "au moins un argument parmi" in prompt
+        assert "2 arguments s'appuient" not in prompt
         assert "point d'articulation" not in prompt
 
 
@@ -2421,13 +2435,13 @@ class TestWeightedPresenceChannel:
         assert "claim_" not in finding.statement  # atoms never echoed
         assert "0.50" in finding.statement  # the weight did
 
-    def test_uses_sidecar_weight_statistics_when_present(self) -> None:
+    def test_statistics_describe_recorded_weights_even_if_aggregate_differs(
+        self,
+    ) -> None:
         state = _formalism_specific_state(
             {
-                "attack_weights": [
-                    {"source": "a", "target": "b", "weight": 0.5}
-                ],  # sample of one
-                "weight_statistics": {  # producer aggregate preferred
+                "attack_weights": [{"source": "a", "target": "b", "weight": 0.5}],
+                "weight_statistics": {
                     "min_weight": 0.1,
                     "max_weight": 0.9,
                     "avg_weight": 0.42,
@@ -2435,8 +2449,46 @@ class TestWeightedPresenceChannel:
             }
         )
         (finding,) = build_act3_evidence(state).structured_findings
-        assert "0.10" in finding.statement and "0.90" in finding.statement
-        assert "0.42" in finding.statement  # the producer's avg, not the sample's 0.50
+        assert "poids de 0.50 à 0.50, moyenne 0.50" in finding.statement
+
+    def test_consistent_aggregate_agrees_with_recorded_weights(self) -> None:
+        state = _formalism_specific_state(
+            {
+                "attack_weights": [{"weight": 0.2}, {"weight": 0.8}],
+                "weight_statistics": {
+                    "min_weight": 0.2,
+                    "max_weight": 0.8,
+                    "avg_weight": 0.5,
+                },
+            }
+        )
+        (finding,) = build_act3_evidence(state).structured_findings
+        assert "poids de 0.20 à 0.80, moyenne 0.50" in finding.statement
+
+    def test_distribution_combines_sidecars_and_rounds(self) -> None:
+        state = _formalism_specific_state(
+            {
+                "attack_weights": [{"weight": 0.2}],
+                "weight_statistics": {
+                    "min_weight": 0.2,
+                    "max_weight": 0.2,
+                    "avg_weight": 0.2,
+                },
+            }
+        )
+        state.dung_frameworks["another"] = {
+            "formalism_specific": {"attack_weights": [{"weight": 0.81}]}
+        }
+        (finding,) = build_act3_evidence(state).structured_findings
+        assert "2 attaques" in finding.statement
+        assert "poids de 0.20 à 0.81, moyenne 0.51" in finding.statement
+
+    def test_malformed_weight_does_not_make_a_partial_distribution(self) -> None:
+        for invalid in (None, True, float("nan"), float("inf")):
+            state = _formalism_specific_state(
+                {"attack_weights": [{"weight": 0.5}, {"weight": invalid}]}
+            )
+            assert build_act3_evidence(state).structured_findings == []
 
 
 class TestFormalismSidecarNonVacuityAndSubstitution:

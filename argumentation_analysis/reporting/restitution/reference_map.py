@@ -2,14 +2,22 @@
 
 import bisect
 import re
+from itertools import islice
 from typing import Any
 
 Record = dict[str, Any]
 Candidate = tuple[str, int, int]
 
 from argumentation_analysis.core.fallacy_attribution import (
+    MOVE_AUTHOR_AUDIENCE,
+    MOVE_AUTHOR_CHARACTER,
+    MOVE_AUTHOR_EDITORIAL,
+    MOVE_AUTHOR_SPEAKER,
     confidence_of,
     detector_confidence_note,
+    move_author_label_of,
+    move_author_of,
+    reason_of,
 )
 
 from .map_locations import _locate_full
@@ -73,6 +81,11 @@ def head_sentences(s: Any, cap: int = 320) -> str:
     return cut.rsplit(" ", 1)[0] + " […]"
 
 
+#: A recorded reason is two sentences at most (#4271, point 2): 427 characters
+#: at the longest on the 205 reasons of c30. The cap is a guard, not a cut.
+REASON_CAP = 480
+
+
 def norm_map(text: str) -> tuple[str, list[int]]:
     chars, idx = [], []
     for i, ch in enumerate(text.lower()):
@@ -103,6 +116,12 @@ def join(
     # in the document. Recorded readings are checked like fresh ones; the check
     # only withdraws, so a window's refusal stands.
     for m in mv:
+        # A location matched without punctuation does not certify a quotation.
+        # Never trust a previously recorded rendering annotation.
+        m["_heading_quote"] = verified_heading(doc, m.get("debut"), 8, m.get("start"))
+        m["_group_heading_quote"] = verified_heading(
+            doc, m.get("debut"), 6, m.get("start")
+        )
         quote = m.get("citation")
         if m.get("quote_at") is not None and (
             not isinstance(quote, str) or _locate_full(doc, quote) is None
@@ -141,12 +160,22 @@ def join(
         for its target (``unit_passage``, #4271 point 3 — only words the
         document carries; a sentence written by the extractor is not a
         quotation of it), the record's own quotation in the last resort;
-        empty when the state names none."""
+        empty when the state names none.
+
+        #4284 — an objection that names no target answers a fallacy: its
+        passage is the one that fallacy quotes. What such an objection records
+        as the argument it answers is our own sentence about the passage, in
+        our language: counted as the document's words, it would win the
+        movement on the words we share with ourselves."""
         arg = c.get("target_arg_id")
         if isinstance(arg, str):
             passage = unit_passage(state, arg)
             if passage:
                 return passage
+        answered = fal.get(str(c.get("source_fallacy_id") or ""))
+        if isinstance(answered, dict):
+            quote = one_line(answered.get("problematic_quote"))
+            return quote if quote and in_document(state, quote) else ""
         return one_line(c.get("original_argument"))
 
     def by_inner_quotes(text: Any) -> int | None:
@@ -192,11 +221,14 @@ def join(
         fallacy_quote=0,
         fallacy_inner=0,
         counter_quote=0,
+        counter_fallacy=0,
         both=0,
         disagree=0,
         disagree_far=0,
     )
     fal = state.get("identified_fallacies") or {}
+    # #4284 — where each fallacy stands, for the objections that answer one.
+    place_of: dict[str, int] = {}
     for fid, f in fal.items():
         ki = by_inner_quotes(f.get("justification"))
         ku = movement_of(mid(f.get("target_argument_id")))
@@ -212,6 +244,7 @@ def join(
             lost["fallacy"] += 1
             unplaced["fallacy"].append(f)
             continue
+        place_of[str(fid)] = k
         mv[k]["fallacies"].append(dict(f, id=fid))
     # #4176 — an objection not aimed at the speaker is not printed, on the map
     # either. Local import (#3640): the package of the agents loads the model
@@ -227,6 +260,12 @@ def join(
         via["counter_quote"] += k is not None
         if k is None:
             k = movement_of(mid(c.get("target_arg_id")))
+        if k is None:
+            # #4284 — it names no target and says which fallacy it answers: it
+            # stands where that fallacy stands. The map did not read the link
+            # and told the reader of c30 that 64 objections had no place.
+            k = place_of.get(str(c.get("source_fallacy_id") or ""))
+            via["counter_fallacy"] += k is not None
         if k is None:
             lost["counter"] += 1
             unplaced["counter"].append(c)
@@ -287,13 +326,12 @@ def review_fallacies(item: Record) -> list[Record]:
     for f in found if isinstance(found, list) else []:
         if not isinstance(f, dict) or not one_line(f.get("fallacy_type")):
             continue
-        said = str(f.get("explanation") or "").split("| Reasoning path")[0]
         out.append(
             dict(
                 type=f.get("fallacy_type"),
                 family=f.get("family"),
                 confidence=f.get("confidence"),
-                justification=one_line(said),
+                justification=reason_of(f.get("explanation")),
                 move_author=f.get("move_author") or "speaker",
                 taxonomy_path=f.get("taxonomy_path"),
             )
@@ -327,6 +365,30 @@ def conf_key(f: Record) -> float:
 
 def first_words(s: Any, n: int = 8) -> str:
     return " ".join(one_line(s).split(" ")[:n])
+
+
+def verified_heading(document: str, beginning: Any, n: int, start: Any = None) -> str:
+    """Quote document words at an aligned location, or a uniquely verified snippet."""
+    snippet = first_words(beginning, n)
+    if not snippet:
+        return ""
+    normalized, _ = norm_map(snippet)
+    if (
+        isinstance(start, int)
+        and not isinstance(start, bool)
+        and 0 <= start < len(document)
+    ):
+        words = list(
+            islice(re.finditer(r"\S+", document[start:]), len(snippet.split()))
+        )
+        if words:
+            actual = one_line(document[start : start + words[-1].end()])
+            actual_normalized, _ = norm_map(actual)
+            if len(normalized) >= 12 and actual_normalized == normalized:
+                return actual
+    pattern = r"\s+".join(re.escape(word) for word in snippet.split())
+    matches = list(re.finditer(f"(?={pattern})", document))
+    return snippet if len(matches) == 1 else ""
 
 
 #: The part of the target an objection aims at is recorded as an English key
@@ -448,7 +510,7 @@ def unit_passage(state: Record, arg_id: str) -> str:
     return ""
 
 
-def _today_candidates(mv: list[Record]) -> list[Candidate]:
+def _today_candidates(mv: list[Record], unplaced: int = 0) -> list[Candidate]:
     def role_rank(i: int) -> tuple[int, int]:
         r = str(mv[i].get("role") or "autre")
         return (ROLE_ORDER.index(r) if r in ROLE_ORDER else len(ROLE_ORDER), i)
@@ -482,6 +544,10 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
         for r, f in enumerate(sorted(mv[i]["fallacies"], key=conf_key))
         if r >= 1 and posed(f)
     ]
+    # #4284 — a finding without a place comes after the first fallacy of each
+    # movement: told before them, five of them took the room of six answers and
+    # four fallacies the reader can go and read on the play of c30.
+    c += [(UNPLACED, 0, r) for r in range(unplaced)]
     c += [("fal", i, r) for _, i, r in sorted(more)]
     # #4320 — "read this closely" names a passage and no reason to doubt it: it
     # comes after the objections and the fallacies, which say what is wrong.
@@ -497,29 +563,40 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
     return c
 
 
-def candidates(mv: list[Record]) -> list[Candidate]:
+def candidates(mv: list[Record], unplaced: int = 0) -> list[Candidate]:
     """The order the map fills in (#4275): the text's own content first.
 
-    What the arguing movements say, want admitted and give as reasons; then
-    what they answer; then the first fallacy of each movement; then the same
-    content for the narrative movements; then everything else in today's
-    order. The unsaid premise stays in the state and is not a candidate.
+    The one sentence that says what each movement does; then what the arguing
+    movements want admitted and give as reasons; then what they answer; then
+    the first fallacy of each movement; then what the narrative movements want
+    admitted; then everything else in today's order. The unsaid premise stays
+    in the state and is not a candidate.
+
+    The sentence comes first for the narrative movements too. It used to wait
+    behind our own findings, and on a play the findings had spent the limit:
+    17 movements of 45 were printed as a heading in the document's language
+    and nothing under it.
+
+    ``unplaced`` is how many findings without a place may be told (#4284).
     """
-    c = _today_candidates(mv)
+    c = _today_candidates(mv, unplaced)
     has = set(c)
-    seen = list(dict.fromkeys(x[1] for x in c))
+    seen = list(dict.fromkeys(x[1] for x in c if x[0] != UNPLACED))
 
     def said(narrative: bool) -> list[Candidate]:
         return [
             x
             for i in seen
             if is_narr(mv[i]) == narrative
-            for x in (("fait", i, 0), ("these", i, 0), ("raisons", i, 0))
+            for x in (("these", i, 0), ("raisons", i, 0))
             if x in has
         ]
 
+    told = [("fait", i, 0) for i in seen if ("fait", i, 0) in has]
     first = (
-        said(narrative=False)
+        [x for x in told if not is_narr(mv[x[1]])]
+        + [x for x in told if is_narr(mv[x[1]])]
+        + said(narrative=False)
         + [x for x in c if x[0] == "repond"]
         + [x for x in c if x[0] == "fal" and x[2] == 0]
         + said(narrative=True)
@@ -542,11 +619,84 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
     run = mv[k : e + 1]
     kinds = {str(m.get("role") or "autre") for m in run}
     what = "de récit" if kinds == {"recit"} else "de récit ou de transition"
-    head = (
-        f"**{k + 1} à {e + 1}. « {first_words(mv[k].get('debut'), 6)} […] » … "
-        f"« {first_words(mv[e].get('debut'), 6)} […] »** — {len(run)} mouvements {what}"
-    )
+    first = mv[k].get("_group_heading_quote")
+    last = mv[e].get("_group_heading_quote")
+    quotes = f" « {first} […] » … « {last} […] »" if first and last else ""
+    head = f"**{k + 1} à {e + 1}.{quotes}** — {len(run)} mouvements {what}"
     return [head, ""]
+
+
+def whose_move(f: Record) -> str:
+    """Who commits the fallacy, when it is not the speaker; empty otherwise.
+
+    #4284 — the name the finding gives follows in brackets: on a play, "a
+    character" without saying which one leaves the reader nothing to look for.
+    """
+    author = move_author_of(f)
+    if author == MOVE_AUTHOR_SPEAKER:
+        return ""
+    if author == MOVE_AUTHOR_EDITORIAL:
+        return "procédé d'une note ajoutée au texte"
+    if author == MOVE_AUTHOR_AUDIENCE:
+        return "procédé du public"
+    said = (
+        "procédé que le texte prête à un de ses personnages"
+        if author == MOVE_AUTHOR_CHARACTER
+        else "procédé que le texte prête à un tiers"
+    )
+    name = one_line(move_author_label_of(f))
+    return f"{said} ({name})" if name else said
+
+
+def fallacy_line(f: Record) -> str:
+    """One fallacy, as the map prints it: its type, whose it is, its reason."""
+    family, who = one_line(f.get("family")), whose_move(f)
+    known = [
+        f"famille {family}" if family else "",
+        detector_confidence_note(confidence_of(f)),
+        who,
+    ]
+    return (
+        f"- Sophisme relevé — {one_line(f.get('type'))} "
+        f"({' ; '.join(k for k in known if k)}) : "
+        f"{head_sentences(reason_of(f.get('justification')), REASON_CAP)}"
+    )
+
+
+#: #4284 — how many findings without a place are named, the surest first.
+UNPLACED_NAMED = 5
+#: Their kind among the candidates; the rank is the finding's, not a movement's.
+UNPLACED = "unplaced"
+
+
+def unplaced_findings(
+    fallacies: list[Record], counters: list[Record], detailed: set[int]
+) -> list[str]:
+    """What the analysis found and cannot situate in the text.
+
+    #4284 — the reader used to be given a number ("23 sophismes ; 16
+    objections") and nothing of what was found. The surest ones are named,
+    always; those of ``detailed`` are told like every other fallacy of the map.
+    """
+    if not fallacies and not counters:
+        return []
+    named = sorted(fallacies, key=conf_key)[:UNPLACED_NAMED]
+    out = ["**Ce que nous relevons sans savoir dire à quel endroit du texte.**", ""]
+    out += [fallacy_line(f) for r, f in enumerate(named) if r in detailed]
+    brief = [one_line(f.get("type")) for r, f in enumerate(named) if r not in detailed]
+    rest = len(fallacies) - len(named)
+    if rest:
+        brief.append(f"{rest} {'autres sophismes' if rest > 1 else 'autre sophisme'}")
+    if brief:
+        lead = "Relevé aussi, sans détail" if detailed else "Relevé, sans détail"
+        out.append(f"- {lead} : " + " ; ".join(brief) + ".")
+    if counters:
+        what, them = ("objections", "les") if len(counters) > 1 else ("objection", "la")
+        out.append(
+            f"- Nous ne reprenons pas {len(counters)} {what} de l'analyse, faute de "
+            f"savoir à quel endroit du texte {them} rattacher."
+        )
+    return out + [""]
 
 
 def _numbers(ranks: list[int]) -> str:
@@ -636,7 +786,7 @@ def render_map(
     collapse: bool = False,
 ) -> str:
     n = len(mv)
-    touched = {c[1] for c in chosen}
+    touched = {c[1] for c in chosen if c[0] != UNPLACED}
     grouped_until = -1
     out = ["### Le document, mouvement par mouvement", ""]
     out.append(
@@ -666,7 +816,8 @@ def render_map(
                 continue
         i = k + 1
         role = ROLE.get(str(m.get("role") or ""), "")
-        head = f"**{i}. « {first_words(m.get('debut'))} […] »**"
+        quote = m.get("_heading_quote")
+        head = f"**{i}. « {quote} […] »**" if quote else f"**{i}.**"
         tags = [t for t in [role] if t]
         s = m.get("sert")
         if isinstance(s, int) and 1 <= s <= n and s != i:
@@ -694,15 +845,7 @@ def render_map(
             if ("fal", k, r) not in chosen:
                 rest_f.append(f)
                 continue
-            who = (
-                ""
-                if str(f.get("move_author") or "speaker") == "speaker"
-                else " ; procédé que le texte prête à un tiers"
-            )
-            lines.append(
-                f"- Sophisme relevé — {one_line(f.get('type'))} (famille {one_line(f.get('family'))} ; "
-                f"{detector_confidence_note(confidence_of(f))}{who}) : {head_sentences(f.get('justification'))}"
-            )
+            lines.append(fallacy_line(f))
         cs = m["counters"]
         shown = 0
         j = objection_index(m)
@@ -755,19 +898,11 @@ def render_map(
         if lines:
             out += lines + [""]
     out += examined_note(mv, chosen, outcomes.get("all_set_aside") or 0)
-    uf, uc = outcomes["fallacy"], outcomes["counter"]
-    if uf or uc:
-        bits = []
-        if uf:
-            bits.append(f"{len(uf)} sophisme{'s' if len(uf) > 1 else ''}")
-        if uc:
-            bits.append(f"{len(uc)} objection{'s' if len(uc) > 1 else ''}")
-        out += [
-            "**Constats que le code n'a pas su situer dans le texte.** "
-            + " ; ".join(bits)
-            + ". Leur attribution à un mouvement n'a pas pu être établie : ils ne sont rangés sous aucun mouvement.",
-            "",
-        ]
+    out += unplaced_findings(
+        outcomes["fallacy"],
+        outcomes["counter"],
+        {c[2] for c in chosen if c[0] == UNPLACED},
+    )
     return "\n".join(out).rstrip() + "\n\n"
 
 
@@ -793,13 +928,15 @@ def greedy(
 def fill(
     sp: Record, mv: list[Record], outcomes: Record, budget: int
 ) -> tuple[str, int, dict[str, list[int]]]:
-    cands = candidates(mv)
+    cands = candidates(mv, min(len(outcomes["fallacy"]), UNPLACED_NAMED))
     chosen, part, skeleton = greedy(sp, mv, outcomes, budget, cands, False)
     lb_fait = [c for c in cands if c[0] == "fait" and not is_narr(mv[c[1]])]
     if any(c not in chosen for c in lb_fait):
-        cands = [c for c in cands if not is_narr(mv[c[1]])] + [
-            c for c in cands if is_narr(mv[c[1]])
-        ]
+
+        def last(c: Candidate) -> bool:
+            return c[0] == UNPLACED or is_narr(mv[c[1]])
+
+        cands = [c for c in cands if not last(c)] + [c for c in cands if last(c)]
         chosen, part, skeleton = greedy(sp, mv, outcomes, budget, cands, True)
     kinds: dict[str, list[int]] = {}
     for c in cands:

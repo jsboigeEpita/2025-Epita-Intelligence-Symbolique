@@ -1,0 +1,30 @@
+{
+  "key": "cb953708aa127201aad18bc9d9882179c7a0c6a7c7dcf180cfc73088bee1a3ed",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_01Nv2QX1A43bUoiibqCMkUH4",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"323\", \"matches\": true, \"justification\": \"Le passage qualifie d'embl\\u00e9e les partisans d'une fermeture nocturne de personnes qui m\\u00e9prisent le bien commun, sans examiner leurs raisons (le repos de chacun). Il rend ainsi leur position condamnable et indigne d'attention, au lieu de la discuter, ce qui rel\\u00e8ve de l'appel au m\\u00e9pris.\", \"move_author\": \"reported\", \"confidence\": \"medium\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiaswUUE2EikpXYbZcsTm",
+        "created": 1798769192,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5945,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1468,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

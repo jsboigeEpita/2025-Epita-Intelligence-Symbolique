@@ -1,10 +1,12 @@
-"""#4349 — the two views of the « Spectacular » tab draw the route's fields.
+"""#4349 — the views of the « Spectacular » tab draw the route's fields.
 
-The tab draws most sections as a list of their fields. Two draw a view of
-their own, from the same fields: the attack graph (the « Dung » section) and
-the descent by family (the « Sophismes » section). Each view says which
-fields of its section it draws — the page draws the others the common way,
-so a field is never lost and never drawn twice.
+The tab draws most sections as a list of their fields. Three draw a view of
+their own, from the same fields: the attack graph (the « Attaques entre
+arguments » section), the descent by family (the « Sophismes » section), and
+the arguments set aside (queue row 411, the « Arguments mis de côté »
+section). Each view says which fields of its section it draws — the page
+draws the others the common way, so a field is never lost and never drawn
+twice.
 
 The agreement lives between two languages: the route's closed list is
 written in Python (``api.spectacular_service.SECTION_SPECS``) and the views'
@@ -58,6 +60,7 @@ def _claimed(file: str, declaration: str) -> List[str]:
     [
         ("dung", "DungGraph.js", "DUNG_FIELDS"),
         ("sophismes", "FallacyTaxonomy.js", "TAXONOMY_FIELDS"),
+        ("retraits", "JtmsBeliefTree.js", "SET_ASIDE_FIELDS"),
     ],
 )
 def test_the_view_draws_every_field_the_route_names_for_its_section(
@@ -87,4 +90,5 @@ def test_the_page_binds_each_view_to_its_own_section() -> None:
     assert bindings == {
         "dung": ("DungGraph", "DUNG_FIELDS"),
         "sophismes": ("FallacyTaxonomy", "TAXONOMY_FIELDS"),
+        "retraits": ("JtmsBeliefTree", "SET_ASIDE_FIELDS"),
     }

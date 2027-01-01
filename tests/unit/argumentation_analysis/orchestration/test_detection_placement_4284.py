@@ -180,20 +180,22 @@ class TestWriter:
         assert entry["target_argument_id"] == arg2
 
     def test_the_detectors_own_quote_keeps_its_place(self):
-        """The detector's citation is the detector's wording: no origin."""
+        """The detector's citation keeps its place — no origin — even beside a
+        justification that quotes another passage."""
         state, _, _ = _state()
         output = {
             "fallacies": [
                 {
                     "type": "Appel sans preuve",
-                    "explanation": "Une justification sans mot du document.",
-                    "problematic_quote": "La citation donnee par le detecteur.",
+                    "explanation": "Le texte cite « La memoire du peuple "
+                    "syntheticien portait les chants du matin. » sans source.",
+                    "problematic_quote": _WIND,
                 }
             ]
         }
         _write_hierarchical_fallacy_to_state(output, state, {})
         entry = next(iter(state.identified_fallacies.values()))
-        assert entry["problematic_quote"] == "La citation donnee par le detecteur."
+        assert entry["problematic_quote"] == _WIND
         assert "passage_origin" not in entry
 
 
@@ -229,6 +231,12 @@ class TestAct2NamesTheFindings:
         assert "Appel sans preuve" in prompt
         assert "Insuffisance" in prompt
         assert "aucune citation du texte n'est donnée" in prompt
+        assert (
+            "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement "
+            "pour ces détections." in prompt
+        )
+        assert "Si tu les évoques, dis-le honnêtement" not in prompt
+        assert "ne leur invente NI cible" not in prompt
 
 
 class TestConversationalLane:

@@ -28,9 +28,24 @@ def test_contests_define_each_fault_once_and_leave_unknown_bare(monkeypatch):
     note = arbitration_note(state)
     assert note.count("Définition de la peur.") == 1
     assert note.count("Définition du dilemme.") == 1
-    assert "appel à la peur (Définition de la peur.)" in note
-    assert "faux dilemme (Définition du dilemme.)" in note
+    assert "Définition de la peur. (appel à la peur)" in note
+    assert "Définition du dilemme. (faux dilemme)" in note
     assert "appel à la peur et faute inconnue se contestent" in note
+
+
+def test_decided_note_gives_meaning_first_without_final_instruction(monkeypatch):
+    monkeypatch.setattr(
+        taxonomy_loader,
+        "taxonomy_definition",
+        lambda name, path: {"appel à la peur": "Sens A", "faux dilemme": "Sens B"}.get(
+            name, ""
+        ),
+    )
+    note = arbitration_note(_state(), decided_only=True)
+    assert "Sens A (appel à la peur)" in note
+    assert "Sens B (faux dilemme)" in note
+    assert "Dis-le" not in note
+    assert "battement" not in note
 
 
 def test_contest_definitions_use_candidate_and_unique_finding_paths(monkeypatch):
@@ -54,8 +69,8 @@ def test_contest_definitions_use_candidate_and_unique_finding_paths(monkeypatch)
         }
     }
     note = arbitration_note(state)
-    assert "appel à la peur (Définition A.)" in note
-    assert "faux dilemme (Définition B.)" in note
+    assert "Définition A. (appel à la peur)" in note
+    assert "Définition B. (faux dilemme)" in note
     state.identified_fallacies["other"] = deepcopy(state.identified_fallacies["f"])
     assert "Définition B." not in arbitration_note(state)
 
@@ -98,6 +113,31 @@ def test_new_provenance_names_faults_and_passage():
     assert "Une phrase inventée" in note
     assert "Influence" not in note and "Obstruction" not in note
     assert "écarte faux dilemme" in note
+
+
+def test_unestablished_shared_unit_is_not_rendered():
+    for first, second in [
+        (None, "arg_1"),
+        ("arg_1", None),
+        (None, None),
+        ("arg_1", "arg_2"),
+    ]:
+        state = _state()
+        provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+        for candidate, target in zip(provenance, (first, second)):
+            if target is None:
+                candidate.pop("target_argument")
+            else:
+                candidate["target_argument"] = target
+        for appendix in (False, True):
+            note = arbitration_note(state, appendix=appendix)
+            assert "se contestent sur la même unité" not in note
+            assert "1 concours sans unité commune établie" in note
+        assert arbitration_note(state, decided_only=True) == ""
+
+    state = _state()
+    assert "se contestent sur la même unité" in arbitration_note(state)
+    assert "résiste à" in arbitration_note(state, decided_only=True)
 
 
 def test_long_passage_marks_the_truncation():

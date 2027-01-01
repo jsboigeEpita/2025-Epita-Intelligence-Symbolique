@@ -102,9 +102,10 @@ def test_the_printed_number_counts_the_sentence_once() -> None:
     state = _state(["arg_2", "arg_3", "arg_4"])
     statement = _statement(state)
 
-    assert "2 arguments s'appuient sur ce passage" in statement
-    assert "2 arguments s'appuient sur le passage qui dit" in statement
-    assert _signals(state) == ["2 arguments s'appuient sur ce passage"]
+    assert "au moins un argument parmi" in statement
+    assert "au moins un autre argument sur le passage qui dit" in statement
+    assert "2 arguments" not in statement
+    assert _signals(state) == ["un passage sur lequel le texte s'appuie"]
     assert credit_items._bipolar(vars(state)) == credit_items.DISCRIMINATES
 
 
@@ -121,7 +122,15 @@ def test_units_with_no_recorded_words_are_still_counted() -> None:
     state = _state(["arg_6", "arg_7"])
 
     assert "arg_6" not in lc.unit_passages(state)
-    assert "2 arguments s'appuient sur ce passage" in _statement(state)
+    assert "au moins un argument parmi" in _statement(state)
+    assert (
+        len(
+            detect_multi_dependent_supports(
+                state.bipolar_results[0]["supports"], lc.unit_passages(state)
+            )[0]["dependents"]
+        )
+        == 2
+    )
 
 
 class TestDetector:

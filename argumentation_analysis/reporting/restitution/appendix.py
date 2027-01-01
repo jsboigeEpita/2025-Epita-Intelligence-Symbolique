@@ -6,11 +6,11 @@ solver outputs — the "très difficile à lire" artifact) is relegated here, be
 a collapsed ``<details>`` block, for traceability only. It is no longer what the
 reader meets first.
 
-Privacy HARD: the appendix summarises *counts and verdicts* by default. The full
-state JSON is opt-in (``include_full_state_json=True``) and is meant only for
-emission under a gitignored path (the renderer never writes to disk — the caller
-chooses the path). ``raw_text`` and any ``*snippet*`` key are stripped defensively
-regardless, so a careless caller cannot leak the corpus through the appendix.
+Privacy HARD: the appendix includes short recorded passages for contests and
+votes as well as counts and verdicts. Treat rendered reports as corpus-derived
+content and keep them off GitHub-indexed surfaces. Full state JSON is opt-in
+(``include_full_state_json=True``); ``raw_text`` and ``*snippet*`` keys are
+stripped defensively, but that stripping does not remove all derived passages.
 """
 
 from __future__ import annotations
@@ -83,6 +83,19 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
     "axe_aspic": (("aspic_results",), "prose", "acte III"),
     "axe_bipolaire": (("bipolar_results",), "prose", "acte III"),
     "axe_revision": (("belief_revision_results",), "prose", "acte III"),
+    # #4420 — the semantic lens (Arg_Semantic_Index) steers the selection
+    # (#3548); what the conclusion reads of it are the corpus matches (Acte
+    # I). Its own outcome — ran, or skipped with the provider's refusal — is
+    # not read by the prose, so the annexe attests it alone: a lens that was
+    # refused is named, as the modal lens is named when it could not run.
+    # #4419 — the spans are attested too: a state written before the outcome
+    # was kept holds the spans and nothing else about the lens, and they are
+    # the evidence that it ran.
+    "axe_semantique": (
+        ("semantic_index_status", "semantic_priority_spans"),
+        "none",
+        "",
+    ),
     "deliberation": (("debate_transcripts",), "prose", "actes II–III"),
     "gouvernance": (("governance_decisions",), "prose", "actes II–III"),
     # #1676 — stakes & stakeholders reach the Acte I framing (the genre/arena
@@ -302,6 +315,36 @@ def _modal_verdict_of(result: Any) -> Optional[bool]:
     return valid if isinstance(valid, bool) else None
 
 
+def _semantic_axis_status(status: Any, spans: Any = None) -> Any:
+    """The semantic lens's own outcome (#4420).
+
+    The lens refused every embedding on the visit of row 409: the phase was
+    logged a success and no page said so. The annex names it as the modal
+    lens is named when it could not run — with one French sentence per
+    cause, from the closed list the lens declares (never the provider's
+    message, which can carry an address or a key).
+
+    A state written before ``semantic_index_status`` existed says nothing
+    about the lens: the spans are then the evidence. Some spans, the lens
+    ran — « disponible »; none, ``None`` and the row is not written at all:
+    « indisponible » there would be false on every recorded state (the ten
+    of the last cycle all ran the lens).
+    """
+    if isinstance(status, Mapping) and status:
+        if status.get("status") == "ran":
+            return "disponible"
+        if status.get("status") == "skipped":
+            from argumentation_analysis.core.skip_causes import (
+                skip_cause_sentence,
+            )
+
+            return f"indisponible ({skip_cause_sentence(status.get('cause'))})"
+        return "indisponible"
+    if isinstance(spans, (list, tuple)) and len(spans) > 0:
+        return "disponible"
+    return None
+
+
 def _modal_axis_status(modal: Any) -> Any:
     """Coarse Modal-axis status, mirroring :func:`_fol_axis_status`.
 
@@ -430,6 +473,15 @@ def _provenance_counts(state: Mapping[str, Any]) -> Dict[str, Any]:
     counts["axe_revision"] = (
         "disponible" if _g("belief_revision_results") else "indisponible"
     )
+    # #4420 — the semantic lens's own outcome, with the cause of a refusal.
+    # The visit of row 409 refused every embedding: the phase was logged a
+    # success and the annexe said nothing about the lens. A state that holds
+    # no trace of the lens (no outcome, no span) gets no row.
+    semantic = _semantic_axis_status(
+        _g("semantic_index_status"), _g("semantic_priority_spans")
+    )
+    if semantic is not None:
+        counts["axe_semantique"] = semantic
 
     # #1624 item 3 — two axes the Actes II and III genuinely mobilise and that
     # this table did not name at all. A coverage table that omits the
@@ -639,9 +691,7 @@ def _dung_machinery_section(
         fw_attacks = fw.get("attacks") or []
         fw_attacks = fw_attacks if isinstance(fw_attacks, list) else []
         accepted = (
-            set()
-            if unavailable
-            else decode_accepted_members(fw.get("extensions")) or set()
+            None if unavailable else decode_accepted_members(fw.get("extensions"))
         )
         ref = appendix_ref(sem)
         lines.append(
@@ -686,16 +736,15 @@ def _dung_machinery_section(
                 "Dung indisponible) — aucun argument n'a de verdict "
                 "d'admission (#3050)"
             )
-        else:
+        elif accepted is None:
             lines.append(
                 "- extension acceptée : forme non décodable — aucun rejet "
                 "déductible (#1912)"
             )
-        # Nothing was computed under ``unavailable``: every argument would be
-        # listed « absent » from an extension that does not exist — the
-        # admission-derived lines are skipped entirely (the graph lines above
-        # stay: the frame WAS built, #3014's cap/dropped contract included).
-        if not unavailable:
+        else:
+            lines.append("- extension acceptée : vide (aucun argument accepté)")
+        # Absence from the extension is meaningful only if it was decoded.
+        if accepted is not None:
             rejected = [str(a) for a in fw_args if str(a) not in accepted]
             # #2882: the canonical line reads the ONE shared admission rule —
             # the previous inline predicate (R1 bare) admits underscore-joined
@@ -856,6 +905,9 @@ _FABRICATION_NOTE_KEYS = frozenset(
         "act1_bound_restatement",
         "act2_bound_restatement",
         "act3_bound_restatement",
+        "act1_unrelated_script_withdrawal",
+        "act2_unrelated_script_withdrawal",
+        "act3_unrelated_script_withdrawal",
         # #3335 — same family: the woven virtue-verdict restatement is removed
         # from the prose and the pipeline's sentence carries the base. The
         # event is archived, never rendered as a repair note to the reader.
@@ -1042,6 +1094,13 @@ def render_appendix(
             "</details>\n"
         )
 
+    from types import SimpleNamespace
+
+    from .native_dung import arbitration_note
+    from .vote_appendix import vote_appendix_section
+
+    contests = arbitration_note(SimpleNamespace(**state), appendix=True)
+    vote_section = vote_appendix_section(state)
     counts = _provenance_counts(state)
     mobilisation = _mobilisation_notes(state)
     lines = [
@@ -1073,9 +1132,13 @@ def render_appendix(
     lines.extend(
         [
             (
-                "Traçabilité : agrégats et détail expérimental du vote ci-dessous."
-                if state.get("strategic_vote")
-                else "Agrégats de traçabilité uniquement — pas de contenu de corpus."
+                "Traçabilité : agrégats et détails des lectures ou du vote."
+                if contests or vote_section
+                else (
+                    "Traçabilité : agrégats et détail expérimental du vote ci-dessous."
+                    if state.get("strategic_vote")
+                    else "Agrégats de traçabilité uniquement — pas de contenu de corpus."
+                )
             ),
             "",
             "La colonne *Mobilisation* dit si la conclusion a lu la dimension. Une "
@@ -1140,6 +1203,19 @@ def render_appendix(
                 "",
             ]
         )
+
+    # #4309: contests live in the fold, not in the act writers' evidence.
+    if contests:
+        lines.extend(
+            [
+                "### Lectures en concurrence",
+                "",
+                "<pre>" + html.escape(contests) + "</pre>",
+                "",
+            ]
+        )
+
+    lines.extend(vote_section)
 
     # #3054 (#1914 criterion 6): confidence provenance — same folded block,
     # right after the table it completes. Absent when nothing to report.

@@ -403,8 +403,18 @@ const FrameworkBuilder = () => {
   return (
     <div className="framework-builder">
       <div className="framework-header">
-        <h2>🏗️ Constructeur de Framework de Dung</h2>
+        {/* #4365 — the title says what the tab does, in the words the visitor
+            already reads here. #4374 — the lens is named by its kind, not by
+            the name of its author: a visitor reads our instrument's own
+            vocabulary as ours, and the sentence that follows is about the
+            formalism, not about the person who wrote it down. */}
+        <h2>🏗️ Construire un framework d'argumentation</h2>
         <p>Créez des frameworks d'argumentation et calculez leurs extensions selon différentes sémantiques.</p>
+        <p className="framework-lens">
+          Le formalisme : un ensemble d'arguments, et les attaques qui les
+          visent. Ses « extensions » sont les ensembles d'arguments qui
+          résistent ensemble à toutes les attaques.
+        </p>
       </div>
 
       {error && (

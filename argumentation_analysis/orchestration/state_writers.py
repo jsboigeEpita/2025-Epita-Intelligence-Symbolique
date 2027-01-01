@@ -8,6 +8,7 @@ Split from unified_pipeline.py (#310).
 """
 
 import logging
+import unicodedata
 from typing import Dict, Any, List, Optional, Tuple
 
 from argumentation_analysis.plugins.identification_models import (
@@ -25,10 +26,17 @@ from argumentation_analysis.core.fallacy_attribution import (
     settle_reported_moves,  # #3747
 )
 from argumentation_analysis.core.detection_placement import (  # #4284
+    PASSAGE_ORIGIN_EXAMINED,
     PASSAGE_ORIGIN_JUSTIFICATION,
+    UNATTACHED_REASON_NO_TARGET,
+    UNATTACHED_REASON_OUTSIDE,
+    UNATTACHED_REASON_SPREAD,
     JustifiedPlacement,
+    passage_in_document,
     place_from_justification,
+    quotation_of_document,
 )
+from argumentation_analysis.core.skip_causes import declared_skip_cause  # #4420
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 from argumentation_analysis.orchestration.walk_outcomes import (
     WALK_REASON_CAP,  # #3948
@@ -774,18 +782,27 @@ def resolve_fallacy_placement(
        argument**. The wide-net whole-text pass stamps the sentinel
        ``"whole_text"`` here; accepting it would store a dangling reference
        that matches no argument and silently undermines nothing.
-    3. text-match fallbacks (``target_argument`` / ``problematic_quote`` /
-       ``explanation``) for wide-net fallacies with no grounded id.
-    4. #4284 — the fragments the JUSTIFICATION itself quotes. A passage of
+    3. the argument the detector words (``target_argument``), by its text.
+    4. #4284 — the place in the document of the passage the DETECTOR gives:
+       the one argument whose recorded span holds it is the target. Our own
+       wording of the arguments is often in another language than the
+       document's, so no text match can see this. Held by none or by two,
+       the text-match fallbacks (``problematic_quote`` / ``explanation``) are
+       still read; without one, the detection keeps its passage and no target.
+    5. #4284 — the fragments the JUSTIFICATION itself quotes. A passage of
        twenty characters or more that the document carries exactly once
        (the rule of #2968) is a passage the detector saw. A target is set
        only when EVERY located passage falls in the SAME argument; two
        candidates mean no target (#1019). The passage is kept either way,
        and the reason the target stays empty travels with it.
+    6. #4284 — the passage the detector was READING when it confirmed
+       (``examined_passage``), when nothing above gives one. It never sets a
+       target: it says where the detector was looking, and the fault may
+       stand just beside.
 
     ``justification`` is the text the record will CARRY (the caller knows
     it; the record's own words may carry the run's tags). It is read only
-    by step 4 — the other steps read the payload.
+    by step 5 — the other steps read the payload.
 
     Returns an empty placement when nothing resolves — the caller must not
     guess (#1019).
@@ -804,24 +821,47 @@ def resolve_fallacy_placement(
             or source_arg_id in _anchored_unit_ids(state)
         ):
             target_arg_id = source_arg_id
-    for key in ("target_argument", "problematic_quote", "explanation"):
-        if target_arg_id:
-            break
-        target_arg_id = _resolve_target_arg_id(state, fallacy.get(key, ""))
+    if not target_arg_id:
+        target_arg_id = _resolve_target_arg_id(
+            state, fallacy.get("target_argument", "")
+        )
     if target_arg_id:
         return JustifiedPlacement(target_arg_id=target_arg_id)
-    # #4284 — the justification's own quotations, the last attempt: it is
-    # the only step that reads the DOCUMENT the arguments are spans of.
+    # #4284 — the document the arguments are spans of, before any match of text.
+    given_quote = str(fallacy.get("problematic_quote") or "")
+    given = passage_in_document(state, given_quote)
+    if given is not None and len(given.owners) == 1:
+        return JustifiedPlacement(target_arg_id=given.owners[0])
+    for key in ("problematic_quote", "explanation"):
+        target_arg_id = _resolve_target_arg_id(state, fallacy.get(key, ""))
+        if target_arg_id:
+            return JustifiedPlacement(target_arg_id=target_arg_id)
+    if given is not None:
+        return JustifiedPlacement(
+            reason=(
+                UNATTACHED_REASON_SPREAD if given.owners else UNATTACHED_REASON_OUTSIDE
+            )
+        )
     text = justification or str(
         fallacy.get("justification") or fallacy.get("explanation") or ""
     )
     placement = place_from_justification(
         state,
         text,
-        given_quote=str(fallacy.get("problematic_quote") or ""),
+        given_quote=given_quote,
     )
     if placement.passages:
         placement.passage_origin = PASSAGE_ORIGIN_JUSTIFICATION
+        return placement
+    examined = (
+        None
+        if quotation_of_document(state, given_quote)
+        else passage_in_document(state, fallacy.get("examined_passage"))
+    )
+    if examined is not None:
+        placement.passages = [examined]
+        placement.passage_origin = PASSAGE_ORIGIN_EXAMINED
+        placement.reason = UNATTACHED_REASON_NO_TARGET
     return placement
 
 
@@ -1502,6 +1542,9 @@ def _write_hierarchical_fallacy_to_state(
             state, f, justification=full_justification
         )
         target_arg_id = placement.target_arg_id
+        # #4284 — read after the placement: the writer may need the words to
+        # find the argument again, and only the document's are a quotation.
+        problematic_quote = quotation_of_document(state, problematic_quote)
         # The detector's own citation keeps its place: it is the
         # detector's wording. When it gave none, the passage located in the
         # document is stored instead — with the origin that says it was
@@ -1768,6 +1811,18 @@ def _write_semantic_index_to_state(
     """
     if not output or not isinstance(output, dict):
         return
+    # #4420 — the lens's own outcome, before anything else: a lens that
+    # refused every embedding leaves no span and no match, and the state must
+    # still say that the lens did not run. The cause is the CODE the lens
+    # declared after ``skipped:`` (a closed list) — never ``reason``, the
+    # provider's own message, which can carry an address or a key.
+    cause = declared_skip_cause(output.get("status"))
+    if cause is not None and hasattr(state, "record_semantic_index_status"):
+        state.record_semantic_index_status("skipped", cause)
+    elif output.get("status") == "ran" and hasattr(
+        state, "record_semantic_index_status"
+    ):
+        state.record_semantic_index_status("ran")
     spans = output.get("priority_spans")
     if (
         isinstance(spans, list)
@@ -2342,6 +2397,51 @@ def _mark_declared_indeterminate(state: Any, arg_id: str, spans: List[Any]) -> N
     }
 
 
+def _normalized_shape(text: str) -> str:
+    """The text's own shape: no accents, no case, one space between words.
+
+    #4425 — the comparison that tells a unit from the document must not
+    depend on the extractor's typos: the measured unit carried the whole
+    text with its accents stripped.
+    """
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(stripped.lower().split())
+
+
+def _unit_is_the_document(unit_text: str, document: str) -> bool:
+    """Is this unit the document itself? (#4425)
+
+    An argument is a position the text takes; the text is not one. The
+    measured defect (visit of the three pages, 01/01): one of the fifteen
+    units the Spectacular tab showed was the whole document — 1 710
+    characters, 262 words, the accents stripped — so the tab showed
+    fifteen rows where the report's annex counted fourteen, and every
+    per-argument figure downstream could carry the document as its own
+    argument.
+
+    The rule is derived from the text's OWN length: a unit that covers the
+    whole document is the document. It is not a list of lengths, and a unit
+    that quotes a long passage of the document without being the document
+    stays.
+
+    This reads one unit; it does not decide alone (review of #4453). A text
+    of one sentence is at once the document and its argument, so the writer
+    keeps the unit that is the document when it is the only one the
+    extraction minted, and refuses it when at least one other unit was
+    minted — the document is never listed BESIDE the arguments it holds.
+    """
+    # The rule reads text only. A document that is not a string cannot be
+    # compared, so nothing is refused on a reading that could not be made.
+    if not isinstance(unit_text, str) or not isinstance(document, str):
+        return False
+    unit = _normalized_shape(unit_text)
+    doc = _normalized_shape(document)
+    if not unit or not doc:
+        return False
+    return doc in unit
+
+
 def _write_fact_extraction_to_state(
     output: Any, state: Any, ctx: dict[str, Any]
 ) -> None:
@@ -2403,7 +2503,17 @@ def _write_fact_extraction_to_state(
         # #3590 — les zones que le document déclare lui-même non établies,
         # lues UNE fois par document (fonction pure, jamais de réseau).
         declared_spans = declared_indeterminate_spans(raw_text) if raw_text else []
-        for arg in arguments:
+        # #4425 (review of #4453) — a unit that is the document does not
+        # decide alone, so it does not decide when it is read. It waits here
+        # until every other unit has been offered: the decision is taken on
+        # the whole extraction, never on the place of the unit in the list.
+        minted = 0
+        parked: List[Any] = []
+
+        def _offer(arg: Any, document_rule_off: bool = False) -> None:
+            """Offer one unit of the extraction to the state (both shapes)."""
+            nonlocal minted, nonverbal_kept
+
             if isinstance(arg, dict):
                 text = arg.get("text", "").strip()
                 quote = str(arg.get("source_quote", "") or "").strip()
@@ -2433,14 +2543,23 @@ def _write_fact_extraction_to_state(
                         refused["non_verbal_invalid_or_over_cap"] = (
                             refused.get("non_verbal_invalid_or_over_cap", 0) + 1
                         )
-                        continue
+                        return
                 if text:
+                    # #4425 — a unit that IS the document is not an
+                    # argument: the text does not take a position, it is the
+                    # material the positions are read from. It waits here
+                    # (review of #4453): the refusal depends on the whole
+                    # extraction, so it is taken once every other unit is
+                    # known — a text of one sentence keeps its only argument.
+                    if not document_rule_off and _unit_is_the_document(text, raw_text):
+                        parked.append(arg)
+                        return
                     # #3584 — the form gate, on the extractor's own text
                     # (before the quote annotation is appended).
                     form = non_propositional_form(text)
                     if form:
                         refused[form] = refused.get(form, 0) + 1
-                        continue
+                        return
                     arg_text = text
                     if is_nonverbal:
                         arg_text = f"Geste non verbal ({arg['move_author']}) : {text}"
@@ -2486,6 +2605,7 @@ def _write_fact_extraction_to_state(
                             else {}
                         ),
                     )
+                    minted += 1
                     if is_nonverbal:
                         provenance = state.argument_provenance.get(arg_id)
                         if isinstance(provenance, dict):
@@ -2497,18 +2617,65 @@ def _write_fact_extraction_to_state(
                     if declared_spans:
                         _mark_declared_indeterminate(state, arg_id, declared_spans)
             elif isinstance(arg, str) and arg.strip():
-                # #3584 — same form gate on the bare-string shape.
+                # #4425 — same rule on the bare-string shape: a unit that is
+                # the document is not a position the text takes — and, like
+                # the other shape, it waits until every other unit is known.
                 _bare = arg.strip()
+                if not document_rule_off and _unit_is_the_document(_bare, raw_text):
+                    parked.append(arg)
+                    return
+                # #3584 — same form gate on the bare-string shape.
                 _form = non_propositional_form(_bare)
                 if _form:
                     refused[_form] = refused.get(_form, 0) + 1
-                    continue
+                    return
                 # No quote carried: the description itself is the find key —
                 # usually a named absence, never a guess.
                 arg_id = state.add_argument(_bare, producer="llm_extract")
+                minted += 1
                 _record_assert_move(state, arg_id, "", raw_text)
                 if declared_spans:
                     _mark_declared_indeterminate(state, arg_id, declared_spans)
+
+        def _offered_text(arg: Any) -> str:
+            """The text the extractor offered, on either shape."""
+            if isinstance(arg, dict):
+                return str(arg.get("text", "") or "").strip()
+            return arg.strip() if isinstance(arg, str) else ""
+
+        for arg in arguments:
+            _offer(arg)
+        # #4425 (review of #4453) — the units that are the document are
+        # decided now that the whole extraction is known. The defect of the
+        # visit was a document listed BESIDE the arguments it holds. A text
+        # of one sentence is the other case: it is at once the document and
+        # its argument, and refusing it there left the text with no argument
+        # at all. So the unit that is the document is refused when at least
+        # one other unit was minted, and kept when it is the only one. The
+        # log says which of the two happened; a second copy of the document
+        # is refused like a unit beside it (the text is not listed twice).
+        if parked:
+            rest = parked
+            if minted == 0:
+                rest = parked[1:]
+                _offer(parked[0], document_rule_off=True)
+                if minted == 1:
+                    state.add_task(
+                        "[extraction_kept] the only unit of the extraction is "
+                        "the document itself — kept: a text of one sentence is "
+                        "at once the document and its argument "
+                        f"(unit {len(_offered_text(parked[0]))} chars, "
+                        f"document {len(raw_text)} chars)"
+                    )
+            for arg in rest:
+                refused["the_document_itself"] = (
+                    refused.get("the_document_itself", 0) + 1
+                )
+                state.add_task(
+                    "[extraction_refused] unit is the document itself "
+                    f"— unit {len(_offered_text(arg))} chars, "
+                    f"document {len(raw_text)} chars"
+                )
         if refused:
             # #3584 — the refusal is data, not silence: counts by class, no
             # corpus text. Same channel as [extraction_status] above.
@@ -2950,6 +3117,7 @@ def _write_dung_arbitration_to_state(
                 "id": str(p.get("id") or ""),
                 "family": str(p.get("family") or ""),
                 "fallacy_type": str(p.get("fallacy_type") or ""),
+                "taxonomy_path": str(p.get("taxonomy_path") or ""),
                 "target_argument": str(p.get("target_argument") or ""),
             }
             for p in provenance_raw

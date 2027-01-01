@@ -215,12 +215,15 @@ class TestKnownGenreGeneralSpectrum:
         assert "genre renseigné" in prompt
         assert "parliamentary debate" in prompt
         assert "aucun contexte de la taxonomie ne lui correspond" in prompt
+        assert "Ne présente pas cette liste" not in prompt
+        assert "Ne prétends pas une dérivation" not in prompt
         assert "genre non renseigné" not in prompt
         assert "on ne sait pas quel genre" not in prompt
 
     def test_missing_genre_still_reports_absence(self):
         prompt = build_act1_prompt(build_act1_evidence(_state()))
         assert "genre non renseigné" in prompt
+        assert "battement" not in prompt.lower()
 
 
 class TestGenreDerivation:
@@ -565,7 +568,10 @@ class TestVirtuousMode:
         ev = build_act1_evidence(_virtuous_state())
         prompt = build_act1_prompt(ev)
         assert "MODE VIRTUEUX" in prompt
-        assert "dérape pas" in prompt  # "ce qui aurait pu déraper et ne dérape pas"
+        assert "dérape pas" in prompt
+        assert "l'anticipation ne s'est pas concrétisée" in prompt
+        assert "Cadre donc le" not in prompt
+        assert "dis ce qui aurait pu déraper" not in prompt
         # non-virtuous: no virtuous shift
         ev2 = build_act1_evidence(_political_state())
         assert "MODE VIRTUEUX" not in build_act1_prompt(ev2)

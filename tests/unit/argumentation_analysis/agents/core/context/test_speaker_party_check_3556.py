@@ -41,16 +41,17 @@ def test_normalized_quote_is_reconstructed_from_document():
     assert verified_entries(document, payload, "parties", 1) == []
 
 
-def test_setup_arm_defaults_off_and_context_wins(monkeypatch):
+def test_setup_arm_defaults_on_and_context_wins(monkeypatch):
     from argumentation_analysis.orchestration.unified_pipeline import (
         _resolve_speaker_party_check,
     )
 
     monkeypatch.delenv("ARGUMENTATION_SPEAKER_PARTY_CHECK", raising=False)
-    assert _resolve_speaker_party_check(None) == ""
-    monkeypatch.setenv("ARGUMENTATION_SPEAKER_PARTY_CHECK", "on")
     assert _resolve_speaker_party_check(None) == "on"
     assert _resolve_speaker_party_check({"speaker_party_check": "off"}) == ""
+    monkeypatch.setenv("ARGUMENTATION_SPEAKER_PARTY_CHECK", " OFF ")
+    assert _resolve_speaker_party_check(None) == ""
+    assert _resolve_speaker_party_check({"speaker_party_check": "on"}) == "on"
     with pytest.raises(ValueError):
         _resolve_speaker_party_check({"speaker_party_check": "invalid"})
 

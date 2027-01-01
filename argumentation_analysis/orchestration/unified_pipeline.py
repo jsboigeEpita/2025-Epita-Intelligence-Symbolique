@@ -234,7 +234,11 @@ def _resolve_opening_check(context: Optional[Dict[str, Any]]) -> str:
 
 
 def _resolve_speaker_party_check(context: Optional[Dict[str, Any]]) -> str:
-    """Resolve the experimental speaker/party check once before the DAG."""
+    """Whether this run asks the document who speaks and whom it names (#3556).
+
+    Same convention: ``context["speaker_party_check"]`` wins, otherwise the
+    environment is read, and an unknown value raises at setup.
+    """
     from argumentation_analysis.agents.core.context.speaker_party_check import (
         check_from_env,
         parse_check_value,
@@ -640,7 +644,10 @@ async def run_unified_analysis(
             - phases: Dict[str, PhaseResult] — per-phase results
             - summary: Dict with completed/failed/skipped counts
             - capabilities_used: List of capabilities that were successfully resolved
-            - capabilities_missing: List of capabilities with no provider
+            - capabilities_missing: List of capabilities with no provider, or
+              whose phase did nothing (#4419): it failed, it declared in its
+              output that it had nothing to do, or it waited on a phase that
+              did not complete
             - auto_routing_error: present only when ``workflow_name="auto"``
               fell back to the standard workflow; the error that caused it
             - unified_state: UnifiedAnalysisState (if state tracking enabled)
@@ -869,7 +876,7 @@ async def run_unified_analysis(
                 "Could not record the blind-spot-check arm on the state: %s", e
             )
 
-    # #3556 — experimental, off unless explicitly armed at setup.
+    # #3556 — the check of speaker, parties and place, resolved once here.
     speaker_party_check = _resolve_speaker_party_check(context)
     if state is not None:
         state.speaker_party_check_armed = speaker_party_check

@@ -1,0 +1,30 @@
+{
+  "key": "13893edd2351c2f189d7bd25e85eaebe28c1c72be4cb9c314027a563758cbc99",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_017AX8w1cQuMJPnwLijdfgGi",
+          "name": "Exploration-explore_branch",
+          "arguments": "{\"node_pk\": \"322\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiaswLiPrLKRbN8yhCRcg",
+        "created": 1798769184,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5636,
+          "prompt_tokens_details": null,
+          "completion_tokens": 351,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

@@ -180,12 +180,19 @@ class TestTheVoteNamesItsMethods:
                 }
             ]
         )
-        assert f"(9 des 10 scrutins : {_NINE_FR})" in build_act2_prompt(
-            build_act2_evidence(state)
+        from argumentation_analysis.reporting.restitution.appendix import (
+            render_appendix,
         )
-        assert f"(9 des 10 scrutins : {_NINE_FR})" in build_act3_prompt(
-            build_act3_evidence(state)
+        from argumentation_analysis.reporting.restitution.state_adapter import (
+            state_to_appendix_mapping,
         )
+
+        act2 = build_act2_prompt(build_act2_evidence(state))
+        act3 = build_act3_prompt(build_act3_evidence(state))
+        assert f"(9 des 10 scrutins : {_NINE_FR})" not in act2
+        assert f"(9 des 10 scrutins : {_NINE_FR})" not in act3
+        appendix = render_appendix(state_to_appendix_mapping(state))
+        assert f"(9 des 10 scrutins : {_NINE_FR})" in appendix
 
 
 # ---------------------------------------------------------------------------

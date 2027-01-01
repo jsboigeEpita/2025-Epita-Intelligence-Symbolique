@@ -327,6 +327,39 @@ def _taxonomy_name_definitions(csv_path: str) -> Dict[str, str]:
     return index
 
 
+@lru_cache(maxsize=4)
+def _taxonomy_name_definition_choices(csv_path: str) -> Dict[str, tuple[str, ...]]:
+    """All distinct definitions for an exact name, without choosing a node."""
+    choices: Dict[str, List[str]] = {}
+    try:
+        with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                definition = _register_fixed_desc_fr(row)
+                if not definition:
+                    continue
+                for column in ("text_fr", "nom_vulgarisé"):
+                    name = (row.get(column) or "").strip().casefold()
+                    if name:
+                        definitions = choices.setdefault(name, [])
+                        if definition not in definitions:
+                            definitions.append(definition)
+    except OSError as exc:
+        logger.debug("taxonomy definitions unreadable at %s: %s", csv_path, exc)
+    return {name: tuple(definitions) for name, definitions in choices.items()}
+
+
+def taxonomy_definition_choices(fallacy_type: str) -> tuple[str, ...]:
+    """Exact-name meanings, only when several distinct rows remain possible."""
+    try:
+        choices = _taxonomy_name_definition_choices(str(get_taxonomy_path())).get(
+            fallacy_type.strip().casefold(), ()
+        )
+        return tuple(_capped(choice) for choice in choices) if len(choices) > 1 else ()
+    except Exception:
+        logger.warning("taxonomy unavailable; the label stays without definition")
+        return ()
+
+
 def taxonomy_definition(fallacy_type: str, taxonomy_path: Optional[str]) -> str:
     """The one-line definition of a detected fallacy's node (#3394).
 

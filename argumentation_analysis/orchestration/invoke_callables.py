@@ -1245,6 +1245,9 @@ async def _invoke_quality_evaluator(
         # sequential LLM detector calls, so units in flight = LLM streams in
         # flight. The bound is a wiring parameter, not a benchmark default.
         _unit_sem = asyncio.Semaphore(_AGENTIC_QUALITY_MAX_WORKERS)
+        # #4426 — the passage each unit was marked on: the appreciation reads
+        # the same object as the marks.
+        passages_by_id: Dict[str, str] = {}
 
         async def _eval_unit(
             i: int, arg: Any
@@ -1272,6 +1275,8 @@ async def _invoke_quality_evaluator(
             else:
                 judged = arg_text
                 declared_level = None
+            if span is not None and passage:
+                passages_by_id[arg_id] = passage
             async with _unit_sem:
                 result, reason = await _evaluate_unit(judged, declared_level)
             if isinstance(result, dict):
@@ -1320,7 +1325,7 @@ async def _invoke_quality_evaluator(
 
             # LLM enrichment pass (#290): deeper qualitative analysis with fallacy context
             llm_enrichment = await _llm_enrich_quality(
-                results, raw_args, detected_fallacies
+                results, raw_args, detected_fallacies, passages=passages_by_id
             )
 
             # (#290) Merge per-argument LLM assessments back into results
@@ -1468,16 +1473,15 @@ def _quality_trace_summary(n_evaluated: int, output: Any) -> str:
                 f" {n_deg} unité(s) dégradée(s) en lexical après échec de "
                 "chaîne agentic (#2331)."
             )
-    # #2850 lot 5 — the LLM enrichment pass reads each unit through a
-    # 200-char excerpt and shows the first 6 fallacies; the trace says what
-    # the model was shown (counts only, #2908).
+    # #2850 lot 5 — the trace says what the enrichment model was shown:
+    # whole units (#4426), and the first 6 fallacies (counts only, #2908).
     enrichment = output.get("llm_enrichment") if isinstance(output, dict) else None
     if isinstance(enrichment, dict) and isinstance(enrichment.get("basis"), dict):
         eb = enrichment["basis"]
         shown = eb.get("fallacies_in_prompt", 0)
         clause = (
-            f" Enrichissement LLM : extraits de "
-            f"{eb.get('unit_excerpt_chars')} caractères par unité"
+            f" Enrichissement LLM : {eb.get('units_in_prompt', 0)} unité(s) "
+            f"lues en entier, {eb.get('units_with_passage', 0)} avec leur passage"
         )
         if eb.get("fallacies_available"):
             clause += f", {shown} de {eb.get('fallacies_available')} sophismes montrés"
@@ -1502,10 +1506,23 @@ def _aggregate_virtue_scores(per_arg_results: Dict[str, Any]) -> Dict[str, float
     }
 
 
+#: #4426 — the appreciation is printed beside the mark, on a French page. It is
+#: asked for that reader, in the form of #4271 and #4284: the language is
+#: decided when the finding is recorded, never translated at print.
+ASSESSMENT_ASK_FR = (
+    "Rédige llm_assessment en français, en deux phrases au plus, pour un "
+    "lecteur qui n'a que le texte sous les yeux : ce que l'argument établit "
+    "et ce qu'il laisse sans appui, sans un mot de la note, du nom d'une "
+    "vertu ni d'une pénalité. Chaque texte est tiré d'un document plus long : "
+    "ne lui reproche pas d'être un extrait."
+)
+
+
 async def _llm_enrich_quality(
     heuristic_results: Dict[str, Any],
     raw_args: List[Any],
     detected_fallacies: Optional[List[Any]] = None,
+    passages: Optional[Dict[str, str]] = None,
 ) -> Optional[Dict[str, Any]]:
     """LLM enrichment pass for quality evaluation (#290).
 
@@ -1513,6 +1530,11 @@ async def _llm_enrich_quality(
     deeper qualitative analysis: implicit assumptions, reasoning strength,
     evidence quality, bias indicators.
     The LLM enriches — it does NOT replace heuristic scores.
+
+    ``passages`` maps a unit id to the passage its marks were given on (#4426):
+    the appreciation reads the same object as the marks, whole. Cut at 200
+    characters, 50 of the 67 units of a cycle reached the model amputated, and
+    14 of their appreciations reproached the speaker for our cut.
 
     Returns None if LLM is unavailable or fails.
     """
@@ -1542,6 +1564,7 @@ async def _llm_enrich_quality(
         # cap predates the budget-bounded selection and left half of it —
         # unrecorded — without a narrative.
         score_summary = []
+        units_with_passage = 0
         for arg_id, scores in heuristic_results.items():
             if not isinstance(scores, dict):
                 continue
@@ -1560,9 +1583,16 @@ async def _llm_enrich_quality(
                     f"\n  FALLACY PENALTY: {fallacy_penalty.get('fallacies', [])}, "
                     f"penalty={fallacy_penalty.get('penalty_factor', 0):.0%}"
                 )
+            passage = (passages or {}).get(arg_id, "")
+            units_with_passage += bool(passage)
+            shown = f"  Text: {arg_text}"
+            if passage and str(arg_text).strip() in passage:
+                shown = f"  Text: {passage}"
+            elif passage:
+                shown += f"\n  Passage of the document: {passage}"
             score_summary.append(
                 f"[{arg_id}] score={note:.1f}/9, weakest={weakest}\n"
-                f"  Text: {arg_text[:200]}{penalty_info}"
+                f"{shown}{penalty_info}"
             )
 
         if not score_summary:
@@ -1602,15 +1632,19 @@ async def _llm_enrich_quality(
                         "3. Evaluate evidence quality\n"
                         "4. Note any bias indicators\n"
                         "5. Suggest how the weakest virtue could be improved\n"
-                        "6. Write a brief qualitative assessment (2-3 sentences)\n\n"
-                        "Respond with ONLY a JSON object:\n"
+                        "6. Write a brief qualitative assessment\n\n"
+                        "When an argument carries a passage of the document, "
+                        "assess what the passage says: the text above it is the "
+                        "analyst's own summary.\n"
+                        + ASSESSMENT_ASK_FR
+                        + "\n\nRespond with ONLY a JSON object:\n"
                         '{"enrichments": [{"arg_id": "arg_1", '
                         '"implicit_assumptions": ["..."], '
                         '"reasoning_assessment": "strong/moderate/weak", '
                         '"evidence_quality": "strong/moderate/weak/none", '
                         '"bias_indicators": ["..."], '
                         '"improvement_suggestion": "...", '
-                        '"llm_assessment": "Brief qualitative narrative..."}]}'
+                        '"llm_assessment": "..."}]}'
                     ),
                 },
                 {
@@ -1630,16 +1664,15 @@ async def _llm_enrich_quality(
         end = text_content.rfind("}") + 1
         if start >= 0 and end > start:
             parsed = json.loads(text_content[start:end])
-            # #2850 lot 5 — the enrichment prompt is built from excerpts: a
-            # 200-char head per unit (:1068) and the first 6 fallacies
-            # (:1078). The parsed dict rides the quality payload (lot 4's
-            # ``llm_enrichment`` key), so the basis rides WITH it — the
-            # reader of an llm_assessment learns what the model was shown.
-            # Counts only; the prompt itself is byte-identical.
+            # #2850 lot 5 — the prompt carries whole units (#4426) and the
+            # first 6 fallacies. The parsed dict rides the quality payload
+            # (lot 4's ``llm_enrichment`` key), so the basis rides WITH it —
+            # the reader of an llm_assessment learns what the model was shown.
+            # Counts only.
             if isinstance(parsed, dict):
                 parsed["basis"] = {
-                    "unit_excerpt_chars": 200,
                     "units_in_prompt": len(score_summary),
+                    "units_with_passage": units_with_passage,
                     "fallacies_in_prompt": (
                         len(fallacy_lines) if detected_fallacies else 0
                     ),
@@ -3003,6 +3036,10 @@ async def _invoke_debate_analysis(
     if not raw_arguments:
         base_scores["debate_degraded"] = True
         base_scores["debate_degraded_reason"] = "no_arguments_upstream"
+        # #4419 — the phase takes the status its callable declares: a debate
+        # that was not held is SKIPPED with its cause, never COMPLETED.
+        base_scores["status"] = "skipped: no_arguments_upstream"
+        base_scores["reason"] = "no_arguments_upstream"
         base_scores["debate_quality"] = None
         base_scores["debate_quality_source"] = "unscored"
         _state = context.get("_state_object")
@@ -7480,7 +7517,14 @@ async def _derive_dung_attacks(
 
 
 async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str, Any]:
-    """Invoke bipolar argumentation handler with JVM fallback.
+    """The bipolar axis, JVM-free: the support relation and its two properties.
+
+    #3544 — the solver's call left the phase. The frame, the ``supports`` the
+    translator establishes and the two structural properties of that relation
+    (support cycles, articulation points) are computed here without a JVM and
+    without a handler; what the reader takes from this lens never came from the
+    solver, whose extension the writer dropped on every run. The count that
+    decided it is in the comment at the return site below.
 
     #3014 — the frame's nodes are the merged population's unit ids (see
     :func:`_af_family_frame`): the ``supports`` edges the export and the
@@ -7518,8 +7562,8 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # phase output (additive key) whether or not an edge survived — a frame
     # where 30 of 40 passages went unexamined is a fact about the RUN, and a
     # reader that only sees ``supports == []`` cannot tell it from a text with
-    # no support. Declared before the translator block so both return sites
-    # (handler + honest-degraded) carry it below.
+    # no support. Declared before the translator block so the return site
+    # below carries it.
     supports_counts: Optional[Dict[str, Any]] = None
     if not supports:
         try:
@@ -7561,7 +7605,7 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # (circular authority: A backs B which backs A, no external anchor) — is
     # pure graph theory over the ``supports`` edges: no JVM, no Tweety reasoner.
     # Computing it here (not inside the JVM-bound handler) keeps the insight
-    # available on the honest-degraded path below, where the handler never runs.
+    # available wherever the handler does not run.
     # Measured firsthand (E pass 1): without this, a planted cycle was rendered
     # by ``_bipolar_finding`` as two innocuous "appuie" pairs — structurally
     # present in the input, invisible in the prose (anti-théâtre #1019).
@@ -7570,10 +7614,12 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # logic agents (propositional/fol/modal) which pull ``TweetyBridge`` →
     # ``import jpype`` at module level. In a jpype-less environment (#1677
     # probe, or jpype genuinely uninstalled) importing the package raises
-    # ImportError HERE — outside the JVM try below — which would crash
-    # _invoke_bipolar and defeat the #1670/#1677 honest-absent contract (the
-    # probe regressed from RETURNED to RAISED). Degrade the INSIGHT honestly
-    # (no cycles computable without the import) rather than the pipeline.
+    # ImportError HERE — which would crash _invoke_bipolar. Degrade the
+    # INSIGHT honestly (no cycle, no articulation point computable without the
+    # import) rather than the pipeline: the support relation itself — the
+    # axis's payload — is computed above and survives.
+    # #3544: since the solver's call left the phase, this guard no longer
+    # protects a JVM-absent branch but the axis's own two properties.
     try:
         from argumentation_analysis.agents.core.logic.bipolar_insight import (
             detect_support_articulation_points,
@@ -7586,116 +7632,76 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
         support_cycles = []
         articulation_points = []
 
-    # #1645: resolve the JVM state ONCE, before the try. Resolving it inside the
-    # except (the earlier ``import jpype; jpype.isJVMStarted()``) would let an
-    # ImportError from a jpype-less environment mask the original cause — in the
-    # exact environment the honest-absent path targets. Reuses the helper already
-    # used at l.4490 instead of touching jpype directly. (coordinator point 3)
+    # #3544 (row 399 of #3533): the SOLVER'S CALL LEAVES THE PHASE.
     #
-    # #1677: the resolution itself must be survivable. ``jvm_setup`` imports
-    # ``jpype`` at module level, so in a jpype-less environment the line
-    # ``from ...jvm_setup import is_jvm_started`` raises ImportError HERE —
-    # outside the try below — and the honest-absent branch (the exact env it
-    # targets) becomes unreachable (the whole promise of #1670's honest-absent
-    # contract). Treat a missing jpype/jvm_setup as "JVM not available":
-    # ``jvm_up = False``, so the try's ``bipolar_handler`` import raises the
-    # same ImportError, is caught by the except, and the honest-absent dict
-    # fires. Mirrors the solver-absence boundary at _invoke_sat.
-    try:
-        from argumentation_analysis.core.jvm_setup import is_jvm_started
-
-        jvm_up = is_jvm_started()
-    except ImportError:
-        jvm_up = False
-
-    try:
-        from argumentation_analysis.agents.core.logic.bipolar_handler import (
-            BipolarHandler,
-        )
-
-        handler = BipolarHandler()
-        result = await asyncio.to_thread(
-            handler.analyze_bipolar_framework, args, attacks, supports, fw_type
-        )
-        result["support_cycles"] = support_cycles
-        result["articulation_points"] = articulation_points
-        result.update(identity_payload)
-        return result
-    except Exception as e:
-        # #1645: three states, never two (coordinator review). Pre-fix this block
-        # had TWO defects of the #1634 family:
-        #   (1) diagnostic FABRICATED — every failure (ImportError, TypeError, a
-        #       real Tweety reasoning error, OR the JVM simply being absent) was
-        #       relabeled "JVM/Tweety required, install JVM". The cause was
-        #       rewritten toward the most reassuring reading ("environment"), so
-        #       three genuinely different situations (no JVM / handler broken /
-        #       analysis failed) were indistinguishable downstream.
-        #   (2) the message CONTRADICTED the flow — it announced "Reporting
-        #       unverified status" (i.e. "I continue and signal") and the very
-        #       next line raised. The message documented an intent it abandoned.
-        # Fix: distinguish JVM-absent (honest-absent, the phase continues
-        # degraded — mirrors _invoke_sat's solver-absence boundary at l.4045)
-        # from handler/analysis failure WITH the JVM up (fail loud with the REAL
-        # cause, preserved via `from e`, never relabeled as an environment gap).
-        # Anti-pendule: do NOT swap the raise for a silent `return {}` — that
-        # would trade this defect for its mirror (#1019).
-        if not jvm_up:
-            logger.warning(
-                "Bipolar analysis unavailable: JVM not started (honest-absent, "
-                "the phase continues degraded). Underlying signal: %s",
-                e,
-            )
-            output = {
-                "framework_type": fw_type,
-                "arguments": list(args),
-                # Echo the supports the translator established BEFORE this try
-                # (translation needs no JVM). supports is the ONLY non-empty
-                # payload of the two mode-3 axes on the 8 real artefacts; zeroing
-                # it would erase the relation the translator produced — which is
-                # exactly what _write_bipolar_to_state (l.823) and the #1667
-                # presence channel read from this dict. Mirrors the handler's own
-                # echo at bipolar_handler.py:105. extensions: None = not computed.
-                "supports": [[s, t] for s, t in supports],
-                # #1645: structural insight (support cycles) computed JVM-free
-                # above — survives the honest-degraded path so the reader can
-                # name "autorité circulaire" even when the handler never ran.
-                "support_cycles": [list(c) for c in support_cycles],
-                # #1645 PR2: articulation points (sole-supporter) — same JVM-free
-                # structural insight, survives the degraded path.
-                "articulation_points": [dict(ap) for ap in articulation_points],
-                "attacks": list(attacks),
-                # tri-state None = not computed (JVM absent), never a fabricated
-                # empty extension set that would read as "consistent sur vide".
-                "extensions": None,
-                "statistics": {
-                    "handler": "BipolarHandler",
-                    "backend": "jvm-unavailable",
-                },
-                "degraded": True,
-                "absent_reason": "jvm_not_started",
-                "message": (
-                    "bipolar analysis unavailable: JVM not started (honest-absent)"
-                ),
-                "error": f"{type(e).__name__}: {e}",
-            }
-            # #3014: the degraded payload carries the node identity fields too
-            # — every return site, degraded or not, is joinable (#3009 parity).
-            output.update(identity_payload)
-            return output
-        # JVM is up — the failure is in OUR handler or analysis, not the
-        # environment. Fail loud with the real cause; do not relabel it
-        # "JVM/Tweety required" (that fabrication was the #1634 defect).
-        logger.warning(
-            "Bipolar analysis FAILED with JVM running (real cause, not an "
-            "environment gap): %s",
-            e,
-        )
-        raise RuntimeError(
-            f"Bipolar analysis ({fw_type}) failed with JVM running: "
-            f"{type(e).__name__}: {e}. "
-            "This is a handler/analysis failure, not a missing-JVM gap — "
-            "see the original exception above."
-        ) from e
+    # Measured on the recorded states of cycle c30 — the instrument of #4345,
+    # ``scripts/panel/bipolar_attacks_census_3544.py``: the phase builds 204
+    # attacks between the frame's arguments and 0 of them reach the solver;
+    # 0 document of 10 receives one, at or below the bar of 3 the issue set
+    # (c29a, measured the same way: 186 built, 0 reaching, 0 of 9). The solver
+    # had nothing to decide on any document.
+    #
+    # The extension it returned was never kept: the payload reached
+    # ``_write_bipolar_to_state``, which writes no ``extensions`` field — no
+    # field received it, on any run (measured 29/12). What the reader takes
+    # from this lens — the support between two passages, and the two
+    # structural properties of that relation — never came from the solver: it
+    # is computed here, JVM-free, over the recorded ``supports`` edges.
+    #
+    # So the phase needs no JVM and no handler: the frame, the supports (the
+    # translator's own work), the support cycles and the articulation points
+    # are all computed without one. The two branches the call needed are gone
+    # with it — the JVM-absent honest-absent dict (#1670/#1677) and the
+    # fail-loud dict (#1645). There is nothing left to be absent and nothing
+    # left to fail; a real error now propagates instead of being caught by a
+    # broad ``except`` (the fail-loud half of #1645 is now the default, not a
+    # branch).
+    output = {
+        "framework_type": fw_type,
+        "arguments": list(args),
+        # The attacks are still built and joined: the state's
+        # ``dropped_unresolved`` counts the endpoints the join could not
+        # resolve, attacks and supports alike, and the census instrument
+        # (#4345) reads that figure as its fidelity control. No solver
+        # consumes them any more.
+        "attacks": list(attacks),
+        # The support relation the translator established (translation needs
+        # no JVM). It is the ONLY payload of this axis on the real artefacts,
+        # and it is what _write_bipolar_to_state and the #1667 presence
+        # channel read from this dict.
+        "supports": [[s, t] for s, t in supports],
+        # The two structural properties of that relation, computed JVM-free
+        # above (#1645 section A and PR2).
+        "support_cycles": [list(c) for c in support_cycles],
+        "articulation_points": [dict(ap) for ap in articulation_points],
+        "statistics": {
+            "arguments_count": len(args),
+            "attacks_count": len(attacks),
+            "supports_count": len(supports),
+            # The solver's verdict is not computed — the phase says so rather
+            # than leaving a reader to guess what the missing key means.
+            "backend": "not-called",
+            "solver": "not_called",
+            "solver_reason": (
+                "no attack reaches the bipolar solver (204 built, 0 reaching, "
+                "0 document of 10 on the recorded states of c30); the "
+                "extension it returned was dropped by the writer on every "
+                "run, and the support relation the reader uses never came "
+                "from it (#3544)"
+            ),
+        },
+    }
+    # NO ``extensions`` key — deliberately. The honest-absence ledger counts
+    # the members of ``extensions`` and falls back to ``supports`` only when
+    # the key is ABSENT; an empty list reads as "the framework ran and
+    # arbitrated nothing", which files the axis degraded and drops the very
+    # sentence the supports earn (#1671, #2844). No list at all is the right
+    # record: the solver's verdict was never computed and never kept.
+    #
+    # #3014: the node identity fields ride every return site, joinable
+    # (#3009 parity).
+    output.update(identity_payload)
+    return output
 
 
 def _aba_derived_contraries(
@@ -9409,9 +9415,7 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         }
         dropped -= sum(len(lst) for lst in translated.values())
         beliefs = {
-            agent: lst
-            for agent, lst in translated.items()
-            if lst or not beliefs[agent]
+            agent: lst for agent, lst in translated.items() if lst or not beliefs[agent]
         } or None
     identity_payload["dropped_unresolved"] = dropped
     semantics = context.get("semantics", "grounded")
@@ -9796,7 +9800,9 @@ def _asp_cross_check_from_dung(
     attacks = attacks if isinstance(attacks, list) else []
     if not arguments:
         return {
-            "status": "skipped",
+            # #4419 — the cause is declared in the status: the executor keeps
+            # that code, never ``reason``.
+            "status": "skipped: no_argumentation_framework",
             "reason": "no_argumentation_framework",
             "note": (
                 "asp_reasoning cross-checks the run's Dung AF; the upstream "
@@ -9807,7 +9813,7 @@ def _asp_cross_check_from_dung(
     tweety_stable = _tweety_stable_extensions(dung_output)
     if tweety_stable is None:
         return {
-            "status": "skipped",
+            "status": "skipped: no_tweety_stable_extensions",
             "reason": "no_tweety_stable_extensions",
             "note": (
                 "the Dung phase computed no stable semantics (degraded or "
@@ -10482,7 +10488,25 @@ def _merge_fallacy_results(
     the already-merged hierarchical result) and keeps its own provenance.
     Re-tagging it from the caller's list would credit a path that did not
     produce it — the #3105 defect one merge higher.
+
+    #4284 — between two records of one leaf, the one that names its argument
+    is kept, whichever is the surer: the document pass names none, and on c30
+    it evicted the per-argument finding five times out of seven — the reader
+    was left with a fault the run had placed and could no longer say where.
+    Confidence decides between two records that both name one, or both none.
     """
+
+    def _names_its_argument(entry: Dict[str, Any]) -> bool:
+        source = str(entry.get("source_arg_id") or "")
+        return bool(entry.get("target_argument_id")) or (
+            bool(source) and source != "whole_text"
+        )
+
+    def _outranks(new: Dict[str, Any], kept: Dict[str, Any]) -> bool:
+        placed, was_placed = _names_its_argument(new), _names_its_argument(kept)
+        if placed != was_placed:
+            return placed
+        return confidence_outranks(new.get("confidence"), kept.get("confidence"))
 
     def _settle(entry: Dict[str, Any], path: Optional[str]) -> None:
         """Tag an entry this merge is meeting for the first time."""
@@ -10509,9 +10533,7 @@ def _merge_fallacy_results(
         _settle(f, document_site)
         if key not in seen:
             seen[key] = f
-        elif confidence_outranks(
-            f.get("confidence"), seen.get(key, {}).get("confidence")
-        ):
+        elif _outranks(f, seen[key]):
             # The winner replaces the entry; the loser's tags move with it.
             _absorb(f, seen[key].get("detection_paths"))
             seen[key] = f
@@ -10536,7 +10558,7 @@ def _merge_fallacy_results(
             continue
         prev = seen[key]
         if occurrence or not key[1]:
-            outranks = confidence_outranks(f.get("confidence"), prev.get("confidence"))
+            outranks = _outranks(f, prev)
         else:
             # A passage-keyed entry is a document occurrence: one that names
             # no passage never replaces it — it adds its path and nothing more.
@@ -17220,6 +17242,7 @@ async def _invoke_dung_arbitration(
                 "id": cand.candidate_id,
                 "family": str(cand.family),
                 "fallacy_type": str(per_arg[i].get("fallacy_type") or "").strip(),
+                "taxonomy_path": str(per_arg[i].get("taxonomy_path") or "").strip(),
                 "target_argument": str(per_arg[i].get("target_argument") or "").strip(),
             }
             for i, cand in enumerate(candidates)

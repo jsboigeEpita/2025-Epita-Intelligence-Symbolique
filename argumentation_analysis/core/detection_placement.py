@@ -16,6 +16,14 @@ both are recoverable WITHOUT a model call:
    passage no identified argument holds, or passages spread over several
    arguments.
 
+A third source came with the c30 cycle: the **examined passage**. The
+taxonomy descent is opened on a passage the first sweep quoted, and its
+verdict is given on the text around it. That passage was kept on the run's
+private plan and lost at the confirmation: ten findings of ten reached the
+reader with nothing to look at, and the run knew where each had been read.
+It is kept with its own origin, because it says where the detector was
+LOOKING, not which words commit the fault.
+
 The rules live HERE, once. The pipeline writer, the conversational writer
 and the Acte II evidence builder all read this module, so no two lanes can
 read the same finding differently (#1633 site 3, #3011 — one rule, both
@@ -29,8 +37,12 @@ passage falls in the SAME argument: two candidates mean no target (#1019).
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+from .reading_window import locate_quote, locate_quote_offsets
 
 #: #4284 — the shortest fragment that can be a passage. The rule of #2968:
 #: below this length a needle resolves to the first description that
@@ -42,10 +54,15 @@ QUOTED_PASSAGE_MIN_CHARS = 20
 #: given by the detector — an absent field keeps the historical meaning
 #: « the detector quoted this ».
 PASSAGE_ORIGIN_JUSTIFICATION = "justification"
+#: #4284 — the passage the descent was opened on. Read by eye on the ten
+#: findings of c30 that had nothing else: eight carry the fault, two stand
+#: just beside it. So it is where the detector was looking, never « the
+#: words that commit it », and it never sets a target.
+PASSAGE_ORIGIN_EXAMINED = "examined"
 #: The closed vocabulary, exported — the gate that stores the field and
 #: the readers that read it share this tuple, never a literal copy
 #: (#1019: an unknown value is an absence, not a measurement).
-PASSAGE_ORIGINS = (PASSAGE_ORIGIN_JUSTIFICATION,)
+PASSAGE_ORIGINS = (PASSAGE_ORIGIN_JUSTIFICATION, PASSAGE_ORIGIN_EXAMINED)
 
 #: #4284 — why a detection keeps no target.
 #: ``no_passage``: neither the detector nor the justification quotes
@@ -92,6 +109,9 @@ _WORD_RE = re.compile(r"\w+")
 _ABBREVIATION_DOT_RE = re.compile(r"\b[A-Za-z]{1,2}\.$")
 #: #4284 — the sentence ends a passage may be cut at.
 _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
+#: #4424 — a passage that already closes its sentence (the mark may be
+#: followed by a closing quote or bracket).
+_SENTENCE_COMPLETE_RE = re.compile(r"[.!?…][\"'»\)\]]*\s*$")
 
 
 def justification_without_tags(justification: Any) -> str:
@@ -278,31 +298,178 @@ def quoted_fragments(
     return fragments
 
 
+def _written(text: str) -> str:
+    """The characters of a text that are not blank."""
+    return "".join(text.split())
+
+
+@lru_cache(maxsize=4)
+def _written_positions(document: str) -> Tuple[int, ...]:
+    """Where the document's non-blank characters stand."""
+    return tuple(i for i, char in enumerate(document) if not char.isspace())
+
+
+def _end_of_words(document: str, start: int, words: str) -> int:
+    """Where ``words``, read in the document from ``start``, end there.
+
+    #4284 — a quotation forgives the line breaks and the double spaces of the
+    document, so its length is not the length of the passage: four arguments
+    of the c30 play ended one or two characters before their own last word,
+    and a detection quoting that very sentence belonged to nobody.
+    """
+    positions = _written_positions(document)
+    last = bisect_left(positions, start) + len(_written(words)) - 1
+    if not positions or not words.strip():
+        return start + len(words)
+    return positions[min(last, len(positions) - 1)] + 1
+
+
 def argument_owners(state: Any, start: int, end: int) -> Tuple[str, ...]:
     """The identified arguments whose recorded span holds ``[start, end)``.
 
     A span is the argument's provenance: its offset in the document and
-    the quotation it was read from (#3518). An argument with no offset or
-    no quotation covers nothing — a named absence, never a guess.
+    the quotation it was read from (#3518). An argument cut from the text
+    itself records no quotation, because its text IS the passage (#4284): it
+    covers that passage when the document carries the text at that offset. It
+    answers only where no quoted argument does, since the two kinds overlap.
+    Any other argument without an offset or a quotation covers nothing — a
+    named absence, never a guess.
     """
+    document = document_text(state)
     arguments = _state_value(state, "identified_arguments")
     provenance = _state_value(state, "argument_provenance")
     if not isinstance(arguments, Mapping):
         return ()
     if not isinstance(provenance, Mapping):
         provenance = {}
-    owners: List[str] = []
-    for arg_id in arguments:
+    quoted: List[str] = []
+    cut: List[str] = []
+    for arg_id, text in arguments.items():
         entry = provenance.get(arg_id)
         if not isinstance(entry, Mapping):
             continue
         offset = entry.get("offset")
-        quote = entry.get("source_quote")
-        if not isinstance(offset, int) or not isinstance(quote, str) or not quote:
+        if not isinstance(offset, int) or offset > start:
             continue
-        if offset <= start and end <= offset + len(quote):
-            owners.append(str(arg_id))
-    return tuple(owners)
+        quote = entry.get("source_quote")
+        words = quote if isinstance(quote, str) and quote else text
+        if not isinstance(words, str) or not words:
+            continue
+        last = _end_of_words(document, offset, words)
+        if end > last:
+            continue
+        if words is quote:
+            quoted.append(str(arg_id))
+        elif _written(document[offset:last]) == _written(words):
+            cut.append(str(arg_id))
+    return tuple(quoted or cut)
+
+
+def quotation_of_document(state: Any, words: Any) -> str:
+    """The words a detection says it quotes, when the document carries them.
+
+    #4284 — the per-argument pass fills an empty quotation with the opening of
+    the unit it read, so that the writer can find the argument again. Where the
+    unit is our own sentence about the passage, that opening is ours too: 64 of
+    the 162 quotations those walks recorded on c30 are not in the document, and
+    the conclusion received them as « passage cité ». A state that carries no
+    document checks nothing and keeps the words as they came.
+    """
+    quote = words.strip() if isinstance(words, str) else ""
+    document = document_text(state)
+    return (
+        quote if quote and (not document or locate_quote(document, quote) >= 0) else ""
+    )
+
+
+def passage_in_document(state: Any, words: Any) -> Optional[QuotedPassage]:
+    """The passage of the document these words name, or None (#4284).
+
+    The rule is the one the justification's fragments follow (#2968): twenty
+    characters or more, found exactly once. The words are located by the
+    citation rule (``locate_quote_offsets``), which forgives the line breaks
+    and the typographic marks a model does not copy; the text handed back is
+    the document's own wherever only the line breaks differ.
+    """
+    document = document_text(state)
+    needle = words.strip() if isinstance(words, str) else ""
+    if not document or len(needle) < QUOTED_PASSAGE_MIN_CHARS:
+        return None
+    offsets = locate_quote_offsets(document, needle)
+    if len(offsets) != 1:
+        return None
+    start = offsets[0]
+    end = _end_of_words(document, start, needle)
+    found = document[start:end]
+    return QuotedPassage(
+        text=found if _written(found) == _written(needle) else needle,
+        start=start,
+        end=end,
+        owners=argument_owners(state, start, end),
+    )
+
+
+def passage_ends_a_sentence(text: Any) -> bool:
+    """Does this passage end a sentence? (#4424)
+
+    The mark may be followed by a closing quote or a bracket: a French
+    quotation ends with « … » and still ends a sentence.
+    """
+    return bool(_SENTENCE_COMPLETE_RE.search(str(text or "")))
+
+
+def _sentence_end_after(document: str, end: int) -> int:
+    """The end of the sentence that carries on after ``end``.
+
+    The sentence mark is kept: a passage that ends a sentence says so. A
+    dot that belongs to an abbreviation ("Mr.") is not a sentence end.
+    """
+    for match in _SENTENCE_END_RE.finditer(document, end):
+        if match.group(0) == "." and _ABBREVIATION_DOT_RE.search(
+            document[max(0, match.start() - 3) : match.end()]
+        ):
+            continue
+        return match.end()
+    return end
+
+
+def passage_to_sentence_end(state: Any, words: Any) -> Optional[QuotedPassage]:
+    """The passage these words open, carried to the end of its sentence.
+
+    #4424 — the state keeps a unit's quote cut (the writer stores 100
+    characters), so the passage a reader draws from it stops mid-word and
+    reads as the end of the document's own sentence. This resolver takes
+    the located passage to the end of the sentence it belongs to, in the
+    DOCUMENT's own words — the text never leaves the process, only the
+    passage the unit quotes.
+
+    ``None`` when the document does not carry the words, or carries them
+    more than once: an ambiguous passage is not guessed (#1019).
+    """
+    document = document_text(state)
+    needle = words.strip() if isinstance(words, str) else ""
+    if not document or len(needle) < QUOTED_PASSAGE_MIN_CHARS:
+        return None
+    offsets = locate_quote_offsets(document, needle)
+    if len(offsets) != 1:
+        return None
+    start = offsets[0]
+    end = _end_of_words(document, start, needle)
+    found = document[start:end]
+    passage = found if _written(found) == _written(needle) else needle
+    if _SENTENCE_COMPLETE_RE.search(passage):
+        # the passage already ends a sentence: nothing to carry.
+        stop = end
+    else:
+        stop = _sentence_end_after(document, end)
+        if stop <= end:
+            return None
+    return QuotedPassage(
+        text=document[start:stop],
+        start=start,
+        end=stop,
+        owners=argument_owners(state, start, stop),
+    )
 
 
 def place_from_justification(

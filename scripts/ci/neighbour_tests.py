@@ -20,11 +20,14 @@ From the files a change touches it builds three groups of test files:
 ``population``
     the test files that walk the tree instead of importing one module (they
     call ``git ls-files``, ``rglob``, ``os.walk``, ``glob``, ``iterdir`` or
-    ``ast.parse``). Their verdict depends on files they never name, so they
-    are neighbours of every change. This is a reading of the test's source,
-    not a proof: a guard that walks the tree through a helper defined
-    elsewhere is not seen. ``KNOWN_POPULATION_GUARDS`` in the test file pins
-    the ones a red has already been paid for.
+    ``ast.parse``, or the two walkers of the shared helper
+    ``tests.support.tree_walk`` — ``iter_files(`` and ``iter_tracked_files(``
+    — the helper the lane's rule for the tree walks prescribes, #2607).
+    Their verdict depends on files they never name, so they are neighbours
+    of every change. This is a reading of the test's source, not a proof: a
+    guard that walks the tree through any other helper defined elsewhere is
+    not seen. ``KNOWN_POPULATION_GUARDS`` in the test file pins the ones a
+    red has already been paid for.
 
 Only the files under the paths the gate runs are kept (the positional paths
 of the one pytest call of ``.github/workflows/ci.yml`` that carries the
@@ -83,9 +86,13 @@ GATE_FILTER = "not slow and not requires_api"
 # it is vocabulary (`utils`, `README.md`): it is narrowed to qualified forms.
 GENERIC_THRESHOLD = 150
 
-# What a test that walks the tree calls. Read in the test's source.
+# What a test that walks the tree calls. Read in the test's source. The two
+# walkers of ``tests.support.tree_walk`` are named beside the raw calls: a
+# guard that walks the tree through the helper the rule prescribes (#2607)
+# showed none of them, and five of them were never run by the sweep (#4371).
 POPULATION = re.compile(
     r"ls-files|\.rglob\(|os\.walk\(|\.glob\(|\.iterdir\(|ast\.parse\("
+    r"|iter_files\(|iter_tracked_files\("
 )
 
 # Windows refuses a command line near 32 767 characters; pytest reads the

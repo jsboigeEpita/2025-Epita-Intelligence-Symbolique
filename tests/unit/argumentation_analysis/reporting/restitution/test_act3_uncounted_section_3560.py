@@ -71,7 +71,9 @@ _ASPIC_NAME = "l'argumentation défaisable"
 #: sentence the act prints of it.
 _PASSAGE = "Le port nourrit la ville depuis trois siècles"
 _DOCUMENT = f"{_PASSAGE}. Le reste du propos en découle, dit la voix."
-_SUPPORT_READ = f"2 arguments s'appuient sur le passage qui dit « {_PASSAGE} »."
+_SUPPORT_READ = (
+    f"Le texte appuie au moins un autre argument sur le passage qui dit « {_PASSAGE} »."
+)
 _SUPPORT_WITH_IDS = "« arg_7 » appuie « arg_8 »"
 
 _TWO_LENS_COUNT_LINE = (

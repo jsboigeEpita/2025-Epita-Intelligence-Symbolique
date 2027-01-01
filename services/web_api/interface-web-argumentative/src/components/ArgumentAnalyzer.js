@@ -353,7 +353,7 @@ const ArgumentAnalyzer = () => {
                   : 'Analyse commencée…'}
               </p>
               <p className="report-run-id" data-testid="report-run-id">
-                Course {runId}
+                Analyse {runId}
               </p>
             </div>
           )}

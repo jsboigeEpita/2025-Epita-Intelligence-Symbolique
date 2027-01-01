@@ -342,6 +342,10 @@ LENSES: Tuple[Lens, ...] = (
             "décision dialectique",
             "requêtes défaisables",
             "dialectique défaisable",
+            # What the act prints since #4377: the label, then the closing.
+            "dans les deux sens",
+            "est plus précise",
+            "est la plus précise",
         ),
         _delp,
     ),
@@ -362,8 +366,15 @@ LENSES: Tuple[Lens, ...] = (
             "perdre tout soutien",
             "s'appuient sur ce passage",
             "s'appuie sur ce passage",
+            "appuie au moins un autre argument sur le passage qui dit",
             # The support cycle's named figure (#4010).
             "autorité circulaire",
+            # A cycle the record shows held by an outside support is stated
+            # WITHOUT that figure (#4408, review of #4416): the three forms of
+            # ``_cycle_phrase``, which would otherwise read no lens.
+            "se soutient lui-même",
+            "se soutiennent mutuellement",
+            "forment un cycle de soutien",
         ),
         _bipolar,
     ),

@@ -236,6 +236,14 @@ class TestTheThreeAsksCarryTheStatedAuthor:
         assert "Rédige justification en français, en deux phrases au plus" in prompt
         assert "conserve les noms de la taxonomie" in prompt
 
+    @pytest.mark.parametrize("ask", [_leaf_prompt, _navigation_prompt])
+    async def test_descent_asks_a_reason_for_a_reader_who_sees_no_taxonomy(self, ask):
+        """#4284 — the reason is printed in the report: it speaks of the passage."""
+        prompt = await ask(None)
+        assert prompt.count("Rédige justification") == 1
+        assert "pour un lecteur qui n'a que le texte sous les yeux" in prompt
+        assert "sans un mot des nœuds que tu écartes" in prompt
+
     async def test_one_shot_requests_short_french_explanation(self):
         prompt = await _one_shot_prompt(None)
         assert "Rédige explanation en français, en deux phrases au plus" in prompt
