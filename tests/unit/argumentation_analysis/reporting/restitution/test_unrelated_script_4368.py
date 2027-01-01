@@ -4,6 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+    build_act1_framing,
+)
+from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    build_act3_conclusion,
+)
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_narrative,
 )
@@ -38,9 +44,17 @@ def test_no_document_does_not_assert_script_absence():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    "builder,code",
+    [
+        (build_act1_framing, "act1_unrelated_script_withdrawal"),
+        (build_act2_narrative, "act2_unrelated_script_withdrawal"),
+        (build_act3_conclusion, "act3_unrelated_script_withdrawal"),
+    ],
+)
+@pytest.mark.parametrize(
     "rewrite", ["Une lecture prudente.", "Une lecture 稀prudente."]
 )
-async def test_act2_retries_then_withdraws_only_if_still_bad(rewrite):
+async def test_acts_retry_then_withdraw_only_if_still_bad(builder, code, rewrite):
     state = SimpleNamespace(
         raw_text="Un document français sur une lecture prudente.",
         identified_arguments={"arg_1": "Une lecture prudente."},
@@ -61,8 +75,8 @@ async def test_act2_retries_then_withdraws_only_if_still_bad(rewrite):
         prompts.append(prompt)
         return "Une lecture 稀prudente." if len(prompts) == 1 else rewrite
 
-    result = await build_act2_narrative(state, writer)
+    result = await builder(state, writer)
     assert len(prompts) == 2
     assert "Une lecture 稀prudente." in prompts[1]
     assert "稀" not in result.narrative
-    assert ("act2_unrelated_script_withdrawal" in result.degraded) == ("稀" in rewrite)
+    assert (code in result.degraded) == ("稀" in rewrite)

@@ -5643,6 +5643,7 @@ def _assemble_act3_retry_prompt(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The bounded ONE writer retry (#3343) — the writer rewrites its own prose.
 
@@ -5736,6 +5737,10 @@ def _assemble_act3_retry_prompt(
             "pas les phrases repérées : rends la conclusion complète, prête à "
             "lire.\n"
         )
+    if script_flagged:
+        from .unrelated_script import script_retry_instruction
+
+        prompt += script_retry_instruction(script_flagged)
     return prompt
 
 
@@ -5745,11 +5750,17 @@ def build_act3_retry_prompt(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The retry prompt as the writer receives it: assembled, then relabelled."""
     return label_writer_prompt(
         _assemble_act3_retry_prompt(
-            evidence, flagged, virtue_flagged, virtue_table, letter_flagged
+            evidence,
+            flagged,
+            virtue_flagged,
+            virtue_table,
+            letter_flagged,
+            script_flagged,
         ),
         evidence.unit_texts,
     )
@@ -5762,6 +5773,7 @@ async def weave_act3_conclusion_retry(
     virtue_flagged: Optional[List[str]] = None,
     virtue_table: str = "",
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> WeaveOutcome:
     """The bounded ONE retry (#3343), under the same fail-loud contract."""
     return await weave(
@@ -5771,6 +5783,7 @@ async def weave_act3_conclusion_retry(
             virtue_flagged=virtue_flagged,
             virtue_table=virtue_table,
             letter_flagged=letter_flagged,
+            script_flagged=script_flagged,
         ),
         llm_callable,
         "Acte III (relance)",
@@ -6101,9 +6114,20 @@ async def build_act3_conclusion(
     # existing motives: one call, three correction blocks, and the summed
     # cost comparison already sees a printed letter (a designation leak,
     # #2980/#3317) through ``designation_leak_count``.
+    from argumentation_analysis.core.detection_placement import document_text
+    from .unrelated_script import (
+        unrelated_script_sentences,
+        withdraw_unrelated_script_sentences,
+    )
+
+    _document = document_text(state)
     _first_letters = _dressed.letter_sentences
+    _first_scripts = unrelated_script_sentences(_dressed.text, _document)
     if not refusal_retry_used and (
-        _dressed.superlative_note or _dressed.virtue_note or _first_letters
+        _dressed.superlative_note
+        or _dressed.virtue_note
+        or _first_letters
+        or _first_scripts
     ):
         from .readability_gate import designation_leak_count
         from .virtue_attribution_check import (
@@ -6127,6 +6151,7 @@ async def build_act3_conclusion(
             virtue_flagged=_first_virtue,
             virtue_table=_virtue_table,
             letter_flagged=_first_letters,
+            **({"script_flagged": _first_scripts} if _first_scripts else {}),
         )
         if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act3_prose(_retry.narrative, state, evidence)
@@ -6134,12 +6159,14 @@ async def build_act3_conclusion(
                 len(_first_superlative)
                 + len(_first_virtue)
                 + len(_first_letters)
+                + len(_first_scripts)
                 + designation_leak_count(_dressed.text)
             )
             _after_total = (
                 len(_second.superlative_sentences)
                 + len(_second.virtue_sentences)
                 + len(_second.letter_sentences)
+                + len(unrelated_script_sentences(_second.text, _document))
                 + designation_leak_count(_second.text)
             )
             if _after_total < _before_total:
@@ -6188,7 +6215,9 @@ async def build_act3_conclusion(
             ),
         )
 
-    narrative = _dressed.text
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        _dressed.text, _document
+    )
     # #3389 — the retained draft's « … » spans are compared with the document
     # while it is still in memory, on the WRITER'S prose: the absent-axis
     # paragraph and the record's bounds are grafted below, and their wording is
@@ -6232,6 +6261,10 @@ async def build_act3_conclusion(
     degraded: Dict[str, str] = (
         {cut_code("act3_conclusion"): _cut_motif} if _cut_motif else {}
     )  # #3658 46a — the truncation of the draft the reader receives
+    if _script_withdrawn:
+        degraded["act3_unrelated_script_withdrawal"] = (
+            f"Acte III : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+        )
     # #3310 — the prose was CHANGED here, and an auditor must be able to find
     # it: act, motive, count, never the sentence (#3249). Filed under the
     # #2046 fabrication-note keys, so it is archived in the appendix and never
