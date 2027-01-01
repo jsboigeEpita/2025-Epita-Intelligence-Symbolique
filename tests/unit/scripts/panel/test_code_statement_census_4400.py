@@ -823,6 +823,20 @@ def test_modal_count_excludes_unasked_propositional_bases():
     assert formal_count_verdict(state, "modal", "a vérifié 2 théories") == "false"
 
 
+def test_empty_arbitration_graph_only_checks_recorded_attacks():
+    check = census.arbitration_empty_graph_verdict
+    frame = {"name": "dung_arbitration", "attacks": []}
+    state = {"dung_frameworks": {"frame": frame}}
+    assert check(state) == "true"
+    frame["attacks"] = [["a", "b"]]
+    assert check(state) == "false"
+    frame["attacks"] = [["a"]]
+    assert check(state) == "unknown"
+    del frame["attacks"]
+    assert check(state) == "unknown"
+    assert check({}) == "unknown"
+
+
 def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
     signals = [SimpleNamespace(lens="bipolar", roles=(census.ROLE_PORTEUR,))]
     candidates = [SimpleNamespace(unit_id="a", signals=signals)]

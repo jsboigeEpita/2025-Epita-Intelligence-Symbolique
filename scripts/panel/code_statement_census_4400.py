@@ -1460,6 +1460,28 @@ def anchor_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def arbitration_empty_graph_verdict(state: Mapping[str, Any]) -> str:
+    """Check only whether the recorded arbitration graph has no attacks."""
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, Mapping):
+        return "unknown"
+    matches = [
+        row
+        for row in frameworks.values()
+        if isinstance(row, Mapping) and row.get("name") == "dung_arbitration"
+    ]
+    if len(matches) != 1:
+        return "unknown"
+    attacks = matches[0].get("attacks")
+    if not isinstance(attacks, list):
+        return "unknown"
+    if not attacks:
+        return "true"
+    if all(isinstance(edge, (list, tuple)) and len(edge) >= 2 for edge in attacks):
+        return "false"
+    return "unknown"
+
+
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
@@ -1476,6 +1498,9 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         note = arbitration_note(view, decided_only=decided)
         if note:
             counts[f"arbitration_{kind}_bundles_unknown"] += 1
+        if not decided and "aucune famille rivale ne conteste" in note:
+            verdict = arbitration_empty_graph_verdict(state)
+            counts[f"arbitration_empty_graph_{verdict}"] += 1
     for role in classify_specialist_roles(view):
         if role.role == "decisif":
             counts["dung_opposition_unknown"] += 1
@@ -2320,6 +2345,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         f"unverified.arbitration full_bundles={totals['arbitration_full_bundles_unknown']} "
         f"decided_bundles={totals['arbitration_decided_bundles_unknown']}"
+    )
+    print(
+        "arbitration.no_contest_recorded_graph "
+        f"said={sum(totals[f'arbitration_empty_graph_{v}'] for v in ('true', 'false', 'unknown'))} "
+        f"true={totals['arbitration_empty_graph_true']} "
+        f"false={totals['arbitration_empty_graph_false']} "
+        f"unknown={totals['arbitration_empty_graph_unknown']}"
     )
     print(
         f"coverage.recorded_spans said={totals['coverage_span_said']} "
