@@ -113,13 +113,21 @@ def test_frozen_measured_map_and_two_assembled_forms():
         .read_bytes()
         .replace(b"<SPACE>\n", b" \n")
     )
-    # One sentence departs from the reference, on purpose: a finding the code
-    # does not place may have been found word for word (before the first
-    # movement), so the reason it gives is the attribution, not the passage.
-    old_reason = "Leur passage n'a pas été retrouvé mot pour mot".encode()
-    new_reason = "Leur attribution à un mouvement n'a pas pu être établie".encode()
-    assert expected_map.count(old_reason) == 1
-    expected_map = expected_map.replace(old_reason, new_reason)
+    # One block departs from the reference, on purpose (#4284): a finding the
+    # code does not place is told — its type and what is known of it — where the
+    # reference printed a number and a reason that could be false.
+    old_block = (
+        "**Constats que le code n'a pas su situer dans le texte.** 1 sophisme. "
+        "Leur passage n'a pas été retrouvé mot pour mot : ils ne sont rangés sous "
+        "aucun mouvement."
+    ).encode()
+    new_block = (
+        "**Ce que nous relevons sans savoir dire à quel endroit du texte.**\n\n"
+        "- Sophisme relevé — introuvable (confiance du détecteur : 0,9 — lecture "
+        "ferme) :"
+    ).encode()
+    assert expected_map.count(old_block) == 1
+    expected_map = expected_map.replace(old_block, new_block)
     forms = render_forms(report, state, sp)
     assert (
         forms["short"].encode("utf-8")
