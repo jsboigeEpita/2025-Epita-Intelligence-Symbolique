@@ -1395,9 +1395,32 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def map_movement_count_screen(state: Mapping[str, Any], report: str) -> Counter[str]:
+    """Compare a printed map count with the separately recorded reading."""
+    result: Counter[str] = Counter()
+    numbers = re.findall(
+        r"\*\*Ce que cette carte ne dit pas\.\*\* Le texte compte (\d+) mouvements\.",
+        report,
+    )
+    reading = state.get("argument_map_reading")
+    movements = reading.get("mouvements") if isinstance(reading, Mapping) else None
+    for number in numbers:
+        result["said"] += 1
+        verdict = (
+            "unknown"
+            if not isinstance(movements, list)
+            else "true" if int(number) == len(movements) else "false"
+        )
+        result[verdict] += 1
+    return result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", type=Path, help="directory of recorded states")
+    parser.add_argument(
+        "--reports", type=Path, help="directory of recorded judged texts"
+    )
     args = parser.parse_args(argv)
     files = sorted(args.states.glob("state_full_*.json"))
     if not files:
@@ -1411,6 +1434,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise ValueError("state is not an object")
         inner = raw.get("state")
         state = inner if isinstance(inner, dict) else raw
+        if args.reports is not None:
+            report = args.reports / f"{path.stem.removeprefix('state_full_')}.txt"
+            if report.is_file():
+                totals["map_reports_read"] += 1
+                totals.update(
+                    {
+                        f"map_movement_{key}": value
+                        for key, value in map_movement_count_screen(
+                            state, report.read_text(encoding="utf-8")
+                        ).items()
+                    }
+                )
+            else:
+                totals["map_reports_missing"] += 1
         counts = measure(state)
         totals.update(counts)
         totals.update(
@@ -1434,6 +1471,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    if args.reports is not None:
+        print(
+            f"map.recorded_movement_count reports={totals['map_reports_read']} "
+            f"missing_reports={totals['map_reports_missing']} "
+            f"said={totals['map_movement_said']} true={totals['map_movement_true']} "
+            f"false={totals['map_movement_false']} unknown={totals['map_movement_unknown']}"
+        )
     print(
         f"arbitration.recorded_pair_targets pairs={totals['arbitration_targets_pairs']} "
         f"same={totals['arbitration_targets_same']} "

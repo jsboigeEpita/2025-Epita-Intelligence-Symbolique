@@ -171,6 +171,18 @@ def test_arbitration_pair_targets_use_raw_provenance():
     assert census.arbitration_target_screen(state) == {}
 
 
+def test_map_movement_count_checks_recorded_reading_only():
+    report = "**Ce que cette carte ne dit pas.** Le texte compte 2 mouvements."
+    state = {"argument_map_reading": {"mouvements": [{}, {}]}}
+    assert census.map_movement_count_screen(state, report) == {"said": 1, "true": 1}
+    state["argument_map_reading"]["mouvements"].pop()
+    assert census.map_movement_count_screen(state, report) == {"said": 1, "false": 1}
+    assert census.map_movement_count_screen({}, report) == {"said": 1, "unknown": 1}
+    assert (
+        census.map_movement_count_screen(state, "Le texte compte 2 mouvements.") == {}
+    )
+
+
 def test_coverage_count_checks_recorded_ids_not_phase_execution():
     entry = {"k": 2, "N": 5, "unit_ids": ["a", "b"]}
     state = {"analysis_coverage": {"quality": entry}}
