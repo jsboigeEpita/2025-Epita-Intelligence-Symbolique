@@ -260,8 +260,47 @@ NO_WEAKNESS_4125 = Reworded(
 )
 
 
+def restore_4309_wording(prompt: str, act: str) -> str:
+    """Restore the changed fragments for historical fingerprint fixtures."""
+    fragments = {
+        "act1": [
+            ("Quatre passages en prose", "Quatre battements en prose"),
+            ("(un par passage)", "(un par battement)"),
+            ("premier passage (« Le texte »)", "premier battement (« Le texte »)"),
+        ],
+        "act2": [
+            ("sur le passage qui mobilise", "sur le battement qui mobilise"),
+            ("dans le passage du mouvement", "dans le battement du mouvement"),
+            ("UN SEUL passage de clôture", "UN SEUL battement de clôture"),
+            ("PREUVE d'un passage", "PREUVE d'un battement"),
+            ("appuie le passage. Le MOT", "appuie le battement. Le MOT"),
+            ("appuyer un passage, jamais", "appuyer un battement, jamais"),
+            ("CONFIANCE d'un passage", "CONFIANCE d'un battement"),
+            ("tisse en UN passage :", "tisse en UN battement :"),
+            ("a droit à un passage", "a droit à un battement"),
+        ],
+        "act3": [
+            ("remplir un passage (anti-pendule", "remplir un battement (anti-pendule"),
+            ("Si un passage\nmanque de matière", "Si un battement\nmanque de matière"),
+            ("sur le passage qui mobilise", "sur le battement qui mobilise"),
+            ("sur le passage concerné", "sur le battement concerné"),
+            ("deuxième passage", "deuxième battement"),
+            ("DEUXIÈME passage", "DEUXIÈME battement"),
+            ("troisième passage", "troisième battement"),
+            ("Trois passages en prose", "Trois battements en prose"),
+            ("(un par passage)", "(un par battement)"),
+        ],
+    }
+    pairs = fragments[act]
+    assert any(now in prompt for now, _ in pairs), "#4309: no changed fragment"
+    for now, former in pairs:
+        prompt = prompt.replace(now, former)
+    return prompt
+
+
 def restore_former_wording(prompt: str, act: str, *extra: Reworded) -> str:
     """The prompt as it read before every declared change of wording."""
+    prompt = restore_4309_wording(prompt, act)
     for change in (*extra, *REWORDED):
         if act not in change.acts:
             continue
