@@ -365,6 +365,26 @@ def test_synthesis_span_uses_fallacy_ids_and_target_positions():
     assert census.coverage_span_screen(state)["unknown_unresolved"] == 1
 
 
+def test_arbitration_partition_checks_recorded_candidate_bookkeeping():
+    frame = {
+        "name": "dung_arbitration",
+        "extensions": {
+            "enabled": True,
+            "candidates_provenance": [{"id": "a"}, {"id": "b"}],
+            "surviving_ids": ["a"],
+            "eliminated_ids": {"b": "reason"},
+        },
+    }
+    state = {"dung_frameworks": {"frame": frame}}
+    assert census.arbitration_partition_screen(state) == {"frames": 1, "matches": 1}
+    frame["extensions"]["eliminated_ids"] = {"a": "reason"}
+    assert census.arbitration_partition_screen(state) == {"frames": 1, "different": 1}
+    frame["extensions"]["candidates_provenance"].append({"id": "a"})
+    assert census.arbitration_partition_screen(state) == {"frames": 1, "unknown": 1}
+    frame["extensions"]["enabled"] = False
+    assert census.arbitration_partition_screen(state) == {}
+
+
 def test_arbitration_grounded_check_uses_graph_not_recorded_survivors():
     frame = {
         "name": "dung_arbitration",

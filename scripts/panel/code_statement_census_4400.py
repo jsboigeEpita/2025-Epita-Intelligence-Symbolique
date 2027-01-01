@@ -1146,6 +1146,55 @@ def arbitration_target_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def arbitration_partition_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Check whether recorded candidate outcomes form a complete partition.
+
+    This checks the recorded bookkeeping, not the soundness of the arbitration.
+    """
+    result: Counter[str] = Counter()
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, Mapping):
+        return result
+    for frame in frameworks.values():
+        if not isinstance(frame, Mapping) or frame.get("name") != "dung_arbitration":
+            continue
+        ext = frame.get("extensions")
+        if not isinstance(ext, Mapping) or not ext.get("enabled"):
+            continue
+        result["frames"] += 1
+        provenance = ext.get("candidates_provenance")
+        surviving = ext.get("surviving_ids")
+        eliminated = ext.get("eliminated_ids")
+        if (
+            not isinstance(provenance, list)
+            or not all(
+                isinstance(item, dict)
+                and isinstance(item.get("id"), str)
+                and bool(item["id"])
+                for item in provenance
+            )
+            or not isinstance(surviving, list)
+            or not all(isinstance(item, str) and item for item in surviving)
+            or not isinstance(eliminated, dict)
+            or not all(isinstance(item, str) and item for item in eliminated)
+        ):
+            result["unknown"] += 1
+            continue
+        ids = [item["id"] for item in provenance]
+        if len(set(ids)) != len(ids) or len(set(surviving)) != len(surviving):
+            result["unknown"] += 1
+            continue
+        kept, dropped = set(surviving), set(eliminated)
+        result[
+            (
+                "matches"
+                if not kept & dropped and kept | dropped == set(ids)
+                else "different"
+            )
+        ] += 1
+    return result
+
+
 def arbitration_grounded_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Compare recorded survivors to the grounded extension of the stored graph."""
     result: Counter[str] = Counter()
@@ -2392,6 +2441,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             }
         )
         totals.update(
+            {
+                f"arbitration_partition_{k}": v
+                for k, v in arbitration_partition_screen(state).items()
+            }
+        )
+        totals.update(
             {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
         )
         totals.update(
@@ -2475,6 +2530,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"matches={totals['arbitration_grounded_matches']} "
         f"different={totals['arbitration_grounded_different']} "
         f"unknown={totals['arbitration_grounded_unknown']}"
+    )
+    print(
+        f"arbitration.recorded_partition frames={totals['arbitration_partition_frames']} "
+        f"matches={totals['arbitration_partition_matches']} "
+        f"different={totals['arbitration_partition_different']} "
+        f"unknown={totals['arbitration_partition_unknown']}"
     )
     print(
         f"unverified.arbitration full_bundles={totals['arbitration_full_bundles_unknown']} "
