@@ -1758,8 +1758,8 @@ def _axis_label(capability: str) -> str:
     return _ABSENT_DIMENSION_LABELS.get(capability, capability.replace("_", " "))
 
 
-def _cycle_phrase(nodes: List[str]) -> str:
-    """French prose naming a support-cycle group as circular authority (#1645).
+def _cycle_phrase(nodes: List[str], held: bool = False) -> str:
+    """French prose stating a support-cycle group, and naming its figure (#1645).
 
     ``nodes`` is a sorted list of opaque argument identifiers locked in a
     mutual-support cycle (a non-trivial SCC of the support digraph). The
@@ -1776,16 +1776,23 @@ def _cycle_phrase(nodes: List[str]) -> str:
     not proof that no anchor exists. The recorded external support, when the
     record holds one, is named by the caller — a recorded fact, read from the
     edges.
+
+    ``held`` is True when the record holds such a support. The figure is then
+    left out (review of #4416): « A et B se soutiennent mutuellement (autorité
+    circulaire), C soutient A » named a circular authority and, in the same
+    breath, what holds it. A cycle the record shows held by something else is
+    a support cycle; the words stay only when no outside support is recorded,
+    and they are never a claim that there is none.
     """
+    figure = "" if held else " (autorité circulaire)"
     if len(nodes) == 1:
-        return f"« {nodes[0]} » se soutient lui-même (autorité circulaire)"
+        return f"« {nodes[0]} » se soutient lui-même{figure}"
     if len(nodes) == 2:
         return (
-            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement "
-            f"(autorité circulaire)"
+            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement" f"{figure}"
         )
     joined = ", ".join(f"« {n} »" for n in nodes)
-    return f"{joined} forment un cycle de soutien (autorité circulaire)"
+    return f"{joined} forment un cycle de soutien{figure}"
 
 
 def _cycle_external_supporters(
@@ -2028,7 +2035,6 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
                 for node_id in cycle_ids
             ]
             if nodes:
-                phrase = _cycle_phrase(nodes)
                 # #4408 — the recorded edges, read once: a support coming
                 # from outside the cycle is named (a recorded fact), and the
                 # phrase never claims the cycle has no external anchor.
@@ -2040,6 +2046,10 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
                     if _resolve_unit_label(labels, source)
                     and _resolve_unit_label(labels, target)
                 ]
+                # A cycle an outside support holds is not named a circular
+                # authority (review of #4416): the figure would contradict
+                # the clause that follows it.
+                phrase = _cycle_phrase(nodes, held=bool(clauses))
                 if clauses:
                     phrase = f"{phrase} — {', '.join(clauses)}"
                 cycle_parts.append(phrase)
