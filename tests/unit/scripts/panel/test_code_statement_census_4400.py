@@ -189,6 +189,14 @@ def test_delp_text_coverage_checks_join_and_fraction():
     assert check(state, statement) == "true"
     assert check(state, statement.replace("1/2", "2/2")) == "false"
     assert check(state, statement.replace("some", "all")) == "false"
+    strict_statement = (
+        statement
+        + " ; jointure stricte « partial_join » (une source rejoint plusieurs unités, ou aucune)"
+    )
+    assert check(state, strict_statement, strict=True) == "true"
+    state["argument_provenance"] = {"u1": {"source_quote": "phrase"}}
+    assert check(state, strict_statement, strict=True) == "false"
+    assert check(state, statement.replace("some", "all"), strict=True) == "true"
     assert check({}, statement) == "unknown"
 
 

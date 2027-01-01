@@ -147,8 +147,10 @@ def delp_sources_verdict(state: Mapping[str, Any], statement: str) -> str:
     return "true"
 
 
-def delp_coverage_verdict(state: Mapping[str, Any], statement: str) -> str:
-    """Recompute the recorded text join and FOL unit counts independently."""
+def delp_coverage_verdict(
+    state: Mapping[str, Any], statement: str, *, strict: bool = False
+) -> str:
+    """Recompute the text join or strict provenance join against recorded FOL units."""
     claims = re.findall(
         r"ligne (\d+) \(règle (?:stricte|défaisable)\) — « (all|some|none|unjoined|unsourced) »[^;]*?(?: : (\d+)/(\d+))?(?= ;| \(sur |$)",
         statement,
@@ -201,24 +203,42 @@ def delp_coverage_verdict(state: Mapping[str, Any], statement: str) -> str:
             for unit in cited if isinstance(cited, list) else [cited]:
                 if isinstance(unit, str) and unit:
                     covered.add(unit)
-    for number, coverage, numerator, denominator in claims:
+    provenance = state.get("argument_provenance")
+    provenance = provenance if isinstance(provenance, dict) else {}
+    segments = re.split(r"(?=ligne \d+ \(règle )", statement)[1:]
+    if len(segments) != len(claims):
+        return "unknown"
+    for (number, coverage, numerator, denominator), segment in zip(claims, segments):
         index = int(number) - 1
         if index < 0 or index >= len(sources) or not isinstance(sources[index], list):
             return "unknown"
         source_ids = [s for s in sources[index] if isinstance(s, str)]
         joined: set[str] = set()
+        exact_joined: set[str] = set()
+        exact_unique = True
         for source in source_ids:
             match = re.fullmatch(r"arg([1-9]\d*)", source)
             if not match or int(match.group(1)) > len(inventory):
+                exact_unique = False
                 continue
             arg = inventory[int(match.group(1)) - 1]
             quote = normalized(arg.get("source_quote")) if isinstance(arg, dict) else ""
+            exact = set()
             if quote:
                 joined.update(
                     str(key)
                     for key, text in identified.items()
                     if quote in normalized(text)
                 )
+                for key in identified:
+                    prov = provenance.get(key)
+                    unit_quote = (
+                        prov.get("source_quote", "") if isinstance(prov, dict) else ""
+                    )
+                    if normalized(unit_quote) == quote:
+                        exact.add(str(key))
+            exact_unique = exact_unique and len(exact) == 1
+            exact_joined.update(exact)
         found = len(joined & covered)
         actual = (
             "unsourced"
@@ -229,6 +249,32 @@ def delp_coverage_verdict(state: Mapping[str, Any], statement: str) -> str:
                 else "all" if found == len(joined) else "some" if found else "none"
             )
         )
+        if strict:
+            exact_found = len(exact_joined & covered)
+            exact_coverage = (
+                "unsourced"
+                if not source_ids
+                else (
+                    "partial_join"
+                    if not exact_unique
+                    else (
+                        "unjoined"
+                        if not exact_joined
+                        else (
+                            "all"
+                            if exact_found == len(exact_joined)
+                            else "some" if exact_found else "none"
+                        )
+                    )
+                )
+            )
+            strict_mentions = re.findall(r"jointure stricte « (\w+) »", segment)
+            if len(strict_mentions) > 1:
+                return "unknown"
+            stated = strict_mentions[0] if strict_mentions else coverage
+            if stated != exact_coverage or (strict_mentions and stated == coverage):
+                return "false"
+            continue
         if actual != coverage:
             return "false"
         if actual in ("all", "some", "none") and (
@@ -833,6 +879,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts[f"delp_sources_{verdict}"] += 1
             verdict = delp_coverage_verdict(state, finding.statement)
             counts[f"delp_coverage_{verdict}"] += 1
+            verdict = delp_coverage_verdict(state, finding.statement, strict=True)
+            counts[f"delp_strict_coverage_{verdict}"] += 1
         if capability == "delp_reasoning":
             counts["delp_answers_said"] += 1
             verdict = delp_recorded_answers_verdict(state, finding.statement)
@@ -977,6 +1025,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"delp.recorded_text_coverage said={totals['delp_lines_said']} "
         f"true={totals['delp_coverage_true']} false={totals['delp_coverage_false']} "
         f"unknown={totals['delp_coverage_unknown']}"
+    )
+    print(
+        f"delp.recorded_strict_coverage said={totals['delp_lines_said']} "
+        f"true={totals['delp_strict_coverage_true']} false={totals['delp_strict_coverage_false']} "
+        f"unknown={totals['delp_strict_coverage_unknown']}"
     )
     print(
         f"delp.recorded_named_answers said={totals['delp_answers_said']} "
