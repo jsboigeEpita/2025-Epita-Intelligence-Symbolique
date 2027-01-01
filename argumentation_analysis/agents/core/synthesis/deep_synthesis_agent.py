@@ -2828,7 +2828,41 @@ class DeepSynthesisAgent(BaseAgent):
                 prompt=prompt,
                 settings=settings,
             )
-            return str(result).strip() if result else ""
+            from argumentation_analysis.core.detection_placement import document_text
+            from argumentation_analysis.reporting.restitution.unrelated_script import (
+                script_retry_instruction,
+                unrelated_script_sentences,
+                withdraw_unrelated_script_sentences,
+            )
+
+            narrative = str(result).strip() if result else ""
+            document = document_text(state)
+            flagged = unrelated_script_sentences(narrative, document)
+            if flagged:
+                try:
+                    retry = await self.kernel.invoke_prompt(
+                        function_name="deep_synthesis_grounded_transversal",
+                        plugin_name="deep_synthesis",
+                        prompt=prompt + script_retry_instruction(flagged),
+                        settings=settings,
+                    )
+                    rewritten = str(retry).strip() if retry else ""
+                    if rewritten and len(
+                        unrelated_script_sentences(rewritten, document)
+                    ) < len(flagged):
+                        narrative = rewritten
+                except Exception as exc:
+                    logger.warning(
+                        "Grounded synthesis script retry failed: %s", type(exc).__name__
+                    )
+            narrative, withdrawn = withdraw_unrelated_script_sentences(
+                narrative, document
+            )
+            if withdrawn:
+                workflow = getattr(state, "workflow_results", None)
+                if isinstance(workflow, dict):
+                    workflow["synthesis_unrelated_script_withdrawal"] = withdrawn
+            return narrative
         except Exception as e:
             logger.warning(f"Grounded transversal synthesis failed: {e}")
             return ""

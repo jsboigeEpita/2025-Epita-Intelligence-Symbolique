@@ -3645,6 +3645,7 @@ def build_act2_retry_prompt(
     evidence: Act2Evidence,
     flagged: List[str],
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> str:
     """The bounded ONE writer retry (#3343) — the writer rewrites its own prose.
 
@@ -3701,6 +3702,10 @@ def build_act2_retry_prompt(
             "un identifiant interne. Ne commente pas cette consigne et ne cite "
             "pas les phrases repérées : rends le récit complet, prêt à lire.\n"
         )
+    if script_flagged:
+        from .unrelated_script import script_retry_instruction
+
+        blocks.append(script_retry_instruction(script_flagged))
     return build_act2_prompt(evidence) + "".join(blocks)
 
 
@@ -3709,10 +3714,11 @@ async def weave_act2_narrative_retry(
     llm_callable: LlmCallable,
     flagged: List[str],
     letter_flagged: Optional[List[str]] = None,
+    script_flagged: Optional[List[str]] = None,
 ) -> WeaveOutcome:
     """The bounded ONE retry (#3343/#3367), under the same fail-loud contract."""
     return await weave(
-        build_act2_retry_prompt(evidence, flagged, letter_flagged),
+        build_act2_retry_prompt(evidence, flagged, letter_flagged, script_flagged),
         llm_callable,
         "Acte II (relance)",
     )
@@ -3883,20 +3889,38 @@ async def build_act2_narrative(
     # motive joins the same single retry, it does not open a second one.
     _retry_motif = ""
     _letter_retry_motif = ""
+    from argumentation_analysis.core.detection_placement import document_text
+    from .unrelated_script import (
+        unrelated_script_sentences,
+        withdraw_unrelated_script_sentences,
+    )
+
+    _document = document_text(state)
     _first_flagged = _dressed.superlative_sentences
     _first_letters = _dressed.letter_sentences
-    if not refusal_retry_used and (_dressed.superlative_note or _first_letters):
+    _first_scripts = unrelated_script_sentences(_dressed.text, _document)
+    if not refusal_retry_used and (
+        _dressed.superlative_note or _first_letters or _first_scripts
+    ):
         from .readability_gate import designation_letter_retry_motif
         from .whole_scope_superlative_check import superlative_retry_motif
 
         _retry = await weave_act2_narrative_retry(
-            evidence, llm_callable, _first_flagged, _first_letters
+            evidence,
+            llm_callable,
+            _first_flagged,
+            _first_letters,
+            **({"script_flagged": _first_scripts} if _first_scripts else {}),
         )
         if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act2_prose(_retry.narrative, state, evidence)
-            _before_total = len(_first_flagged) + len(_first_letters)
-            _after_total = len(_second.superlative_sentences) + len(
-                _second.letter_sentences
+            _before_total = (
+                len(_first_flagged) + len(_first_letters) + len(_first_scripts)
+            )
+            _after_total = (
+                len(_second.superlative_sentences)
+                + len(_second.letter_sentences)
+                + len(unrelated_script_sentences(_second.text, _document))
             )
             if _after_total < _before_total:
                 _dressed = _second
@@ -3948,6 +3972,21 @@ async def build_act2_narrative(
     narrative, _letter_named_motif = name_printed_letters(
         narrative, _assemble_act2_prompt(evidence), state, "Acte II"
     )
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        narrative, _document
+    )
+    if _script_withdrawn and not narrative.strip():
+        return Act2Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act2_narrative": "Récit indisponible après retrait du texte illisible.",
+                "act2_unrelated_script_withdrawal": (
+                    f"Acte II : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **({cut_code("act2_narrative"): _cut_motif} if _cut_motif else {}),
+            },
+        )
     # #3349 — the Dung annex ref must ride the sentence it proves (#1914
     # citation contract). The prompt carries the rule; this is the guarantee:
     # a ref on a sentence that names another formal axis and no graph
@@ -4045,6 +4084,10 @@ async def build_act2_narrative(
     degraded: Dict[str, str] = (
         {cut_code("act2_narrative"): _cut_motif} if _cut_motif else {}
     )  # #3658 46a — the truncation of the draft the reader receives
+    if _script_withdrawn:
+        degraded["act2_unrelated_script_withdrawal"] = (
+            f"Acte II : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+        )
     if verdict.band != "PASS":
         degraded["act2_narrative_gate"] = (
             f"Autocontrôle de lisibilité = {verdict.band}: "

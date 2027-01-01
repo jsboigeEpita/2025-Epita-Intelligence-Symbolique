@@ -1757,7 +1757,8 @@ async def build_act1_framing(
         )
 
     outcome = await weave_act1_framing(evidence, llm_callable)
-    if is_act_refusal(outcome.narrative):
+    refusal_retry_used = is_act_refusal(outcome.narrative)
+    if refusal_retry_used:
         outcome = await weave_act1_framing(evidence, llm_callable)
         if not outcome.narrative or is_act_refusal(outcome.narrative):
             detail = (
@@ -1786,7 +1787,42 @@ async def build_act1_framing(
                 **_cut,
             },
         )
-    narrative = outcome.narrative
+    from argumentation_analysis.core.detection_placement import document_text
+    from .unrelated_script import (
+        script_retry_instruction,
+        unrelated_script_sentences,
+        withdraw_unrelated_script_sentences,
+    )
+
+    _document = document_text(state)
+    _scripts = unrelated_script_sentences(outcome.narrative, _document)
+    if _scripts and not refusal_retry_used:
+        retry = await weave(
+            build_act1_prompt(evidence) + script_retry_instruction(_scripts),
+            llm_callable,
+            "Acte I (relance)",
+        )
+        if retry.narrative and not is_act_refusal(retry.narrative):
+            if len(unrelated_script_sentences(retry.narrative, _document)) < len(
+                _scripts
+            ):
+                outcome = retry
+                _cut = {cut_code("act1_framing"): outcome.cut} if outcome.cut else {}
+    narrative, _script_withdrawn = withdraw_unrelated_script_sentences(
+        outcome.narrative, _document
+    )
+    if _script_withdrawn and not narrative.strip():
+        return Act1Result(
+            narrative="",
+            status="unavailable",
+            degraded={
+                "act1_framing": "Cadrage indisponible après retrait du texte illisible.",
+                "act1_unrelated_script_withdrawal": (
+                    f"Acte I : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+                ),
+                **_cut,
+            },
+        )
 
     # #3389 — every « … » span is compared with the document while the text is
     # still in memory. The check runs on the WRITER'S prose, before the
@@ -1826,6 +1862,10 @@ async def build_act1_framing(
     gate = ReadabilityGate()
     verdict = gate.check_body(narrative)
     degraded: Dict[str, str] = dict(_cut)  # #3658 46a — the truncation, if any
+    if _script_withdrawn:
+        degraded["act1_unrelated_script_withdrawal"] = (
+            f"Acte I : {_script_withdrawn} phrase(s) retirée(s), écriture absente du document."
+        )
     # #3310 — the prose was CHANGED here, and an auditor must be able to find
     # it: act, motive, count, never the sentence (#3249). Filed under the
     # #2046 fabrication-note keys, so it is archived in the appendix and never
