@@ -143,6 +143,13 @@ def test_setaf_emitted_member_count_checks_distinct_raw_members():
     attacks[0]["attackers"] = ["a", "c"]
     true_statement = "une coalition de 2 arguments (« a », « c ») renverse « b » qu'aucun ne renverse seul"
     assert setaf_member_verdict(state, true_statement) == "true"
+    assert census.setaf_component_verdict(state, true_statement, "singletons") == "true"
+    attacks.append({"attackers": ["a"], "target": "b"})
+    assert (
+        census.setaf_component_verdict(state, true_statement, "singletons") == "false"
+    )
+    attacks[-1]["target"] = "elsewhere"
+    assert census.setaf_component_verdict(state, true_statement, "singletons") == "true"
     assert setaf_member_verdict(state, false_statement) == "unknown"
     assert (
         setaf_member_verdict(state, true_statement + "; une coalition de ?")

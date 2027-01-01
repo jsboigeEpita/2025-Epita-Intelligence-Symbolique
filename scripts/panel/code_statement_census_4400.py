@@ -76,8 +76,12 @@ def setaf_attacker_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
-def setaf_member_verdict(state: Mapping[str, Any], statement: str) -> str:
-    """Check coalition member counts against raw attacks, not irreducibility."""
+def setaf_component_verdict(
+    state: Mapping[str, Any], statement: str, component: str
+) -> str:
+    """Check distinct member counts or singleton attacks in the recorded frame."""
+    if component not in ("members", "singletons"):
+        raise ValueError("unknown SETAF component")
     claims = re.findall(
         r"une coalition de (\d+) arguments \((.*?)\) renverse « (.*?) »", statement
     )
@@ -113,7 +117,34 @@ def setaf_member_verdict(state: Mapping[str, Any], statement: str) -> str:
                 ]
                 rendered = ", ".join(f"« {displayed(x)} »" for x in members)
                 if rendered == listed and displayed(attack.get("target")) == target:
-                    candidates.append(len(set(members)) == int(number))
+                    if component == "members":
+                        candidates.append(len(set(members)) == int(number))
+                    else:
+                        raw_target = str(attack.get("target")).strip()
+                        singleton_found = any(
+                            isinstance(other, dict)
+                            and str(other.get("target")).strip() == raw_target
+                            and isinstance(other.get("attackers"), list)
+                            and bool(other["attackers"])
+                            and len(
+                                {
+                                    str(x).strip()
+                                    for x in other["attackers"]
+                                    if str(x).strip()
+                                }
+                            )
+                            == 1
+                            and bool(
+                                {
+                                    str(x).strip()
+                                    for x in other["attackers"]
+                                    if str(x).strip()
+                                }
+                                & set(members)
+                            )
+                            for other in attacks
+                        )
+                        candidates.append(not singleton_found)
         if not candidates or len(set(candidates)) != 1:
             verdicts.append("unknown")
         else:
@@ -121,6 +152,10 @@ def setaf_member_verdict(state: Mapping[str, Any], statement: str) -> str:
     if "false" in verdicts:
         return "false"
     return "unknown" if "unknown" in verdicts else "true"
+
+
+def setaf_member_verdict(state: Mapping[str, Any], statement: str) -> str:
+    return setaf_component_verdict(state, statement, "members")
 
 
 def penalty_verdict(state: Mapping[str, Any], argument: str) -> str:
@@ -329,6 +364,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts["setaf_members_said"] += 1
             verdict = setaf_member_verdict(state, finding.statement)
             counts[f"setaf_members_{verdict}"] += 1
+            verdict = setaf_component_verdict(state, finding.statement, "singletons")
+            counts[f"setaf_singletons_{verdict}"] += 1
     return counts
 
 
@@ -379,6 +416,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"structured.setaf.member_count said={totals['setaf_members_said']} "
         f"true={totals['setaf_members_true']} false={totals['setaf_members_false']} "
         f"unknown={totals['setaf_members_unknown']}"
+    )
+    print(
+        f"structured.setaf.recorded_singletons said={totals['setaf_members_said']} "
+        f"true={totals['setaf_singletons_true']} false={totals['setaf_singletons_false']} "
+        f"unknown={totals['setaf_singletons_unknown']}"
     )
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]
