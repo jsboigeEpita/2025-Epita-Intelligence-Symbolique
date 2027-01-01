@@ -2424,6 +2424,12 @@ def _unit_is_the_document(unit_text: str, document: str) -> bool:
     whole document is the document. It is not a list of lengths, and a unit
     that quotes a long passage of the document without being the document
     stays.
+
+    This reads one unit; it does not decide alone (review of #4453). A text
+    of one sentence is at once the document and its argument, so the writer
+    keeps the unit that is the document when it is the only one the
+    extraction minted, and refuses it when at least one other unit was
+    minted — the document is never listed BESIDE the arguments it holds.
     """
     # The rule reads text only. A document that is not a string cannot be
     # compared, so nothing is refused on a reading that could not be made.
@@ -2497,7 +2503,17 @@ def _write_fact_extraction_to_state(
         # #3590 — les zones que le document déclare lui-même non établies,
         # lues UNE fois par document (fonction pure, jamais de réseau).
         declared_spans = declared_indeterminate_spans(raw_text) if raw_text else []
-        for arg in arguments:
+        # #4425 (review of #4453) — a unit that is the document does not
+        # decide alone, so it does not decide when it is read. It waits here
+        # until every other unit has been offered: the decision is taken on
+        # the whole extraction, never on the place of the unit in the list.
+        minted = 0
+        parked: List[Any] = []
+
+        def _offer(arg: Any, document_rule_off: bool = False) -> None:
+            """Offer one unit of the extraction to the state (both shapes)."""
+            nonlocal minted, nonverbal_kept
+
             if isinstance(arg, dict):
                 text = arg.get("text", "").strip()
                 quote = str(arg.get("source_quote", "") or "").strip()
@@ -2527,29 +2543,23 @@ def _write_fact_extraction_to_state(
                         refused["non_verbal_invalid_or_over_cap"] = (
                             refused.get("non_verbal_invalid_or_over_cap", 0) + 1
                         )
-                        continue
+                        return
                 if text:
                     # #4425 — a unit that IS the document is not an
                     # argument: the text does not take a position, it is the
-                    # material the positions are read from. The refusal is
-                    # named and counted like the others, and it says both
-                    # lengths so the reader sees what was refused.
-                    if _unit_is_the_document(text, raw_text):
-                        refused["the_document_itself"] = (
-                            refused.get("the_document_itself", 0) + 1
-                        )
-                        state.add_task(
-                            "[extraction_refused] unit is the document itself "
-                            f"— unit {len(text)} chars, "
-                            f"document {len(raw_text)} chars"
-                        )
-                        continue
+                    # material the positions are read from. It waits here
+                    # (review of #4453): the refusal depends on the whole
+                    # extraction, so it is taken once every other unit is
+                    # known — a text of one sentence keeps its only argument.
+                    if not document_rule_off and _unit_is_the_document(text, raw_text):
+                        parked.append(arg)
+                        return
                     # #3584 — the form gate, on the extractor's own text
                     # (before the quote annotation is appended).
                     form = non_propositional_form(text)
                     if form:
                         refused[form] = refused.get(form, 0) + 1
-                        continue
+                        return
                     arg_text = text
                     if is_nonverbal:
                         arg_text = f"Geste non verbal ({arg['move_author']}) : {text}"
@@ -2595,6 +2605,7 @@ def _write_fact_extraction_to_state(
                             else {}
                         ),
                     )
+                    minted += 1
                     if is_nonverbal:
                         provenance = state.argument_provenance.get(arg_id)
                         if isinstance(provenance, dict):
@@ -2607,29 +2618,64 @@ def _write_fact_extraction_to_state(
                         _mark_declared_indeterminate(state, arg_id, declared_spans)
             elif isinstance(arg, str) and arg.strip():
                 # #4425 — same rule on the bare-string shape: a unit that is
-                # the document is not a position the text takes.
+                # the document is not a position the text takes — and, like
+                # the other shape, it waits until every other unit is known.
                 _bare = arg.strip()
-                if _unit_is_the_document(_bare, raw_text):
-                    refused["the_document_itself"] = (
-                        refused.get("the_document_itself", 0) + 1
-                    )
-                    state.add_task(
-                        "[extraction_refused] unit is the document itself "
-                        f"— unit {len(_bare)} chars, "
-                        f"document {len(raw_text)} chars"
-                    )
-                    continue
+                if not document_rule_off and _unit_is_the_document(_bare, raw_text):
+                    parked.append(arg)
+                    return
                 # #3584 — same form gate on the bare-string shape.
                 _form = non_propositional_form(_bare)
                 if _form:
                     refused[_form] = refused.get(_form, 0) + 1
-                    continue
+                    return
                 # No quote carried: the description itself is the find key —
                 # usually a named absence, never a guess.
                 arg_id = state.add_argument(_bare, producer="llm_extract")
+                minted += 1
                 _record_assert_move(state, arg_id, "", raw_text)
                 if declared_spans:
                     _mark_declared_indeterminate(state, arg_id, declared_spans)
+
+        def _offered_text(arg: Any) -> str:
+            """The text the extractor offered, on either shape."""
+            if isinstance(arg, dict):
+                return str(arg.get("text", "") or "").strip()
+            return arg.strip() if isinstance(arg, str) else ""
+
+        for arg in arguments:
+            _offer(arg)
+        # #4425 (review of #4453) — the units that are the document are
+        # decided now that the whole extraction is known. The defect of the
+        # visit was a document listed BESIDE the arguments it holds. A text
+        # of one sentence is the other case: it is at once the document and
+        # its argument, and refusing it there left the text with no argument
+        # at all. So the unit that is the document is refused when at least
+        # one other unit was minted, and kept when it is the only one. The
+        # log says which of the two happened; a second copy of the document
+        # is refused like a unit beside it (the text is not listed twice).
+        if parked:
+            rest = parked
+            if minted == 0:
+                rest = parked[1:]
+                _offer(parked[0], document_rule_off=True)
+                if minted == 1:
+                    state.add_task(
+                        "[extraction_kept] the only unit of the extraction is "
+                        "the document itself — kept: a text of one sentence is "
+                        "at once the document and its argument "
+                        f"(unit {len(_offered_text(parked[0]))} chars, "
+                        f"document {len(raw_text)} chars)"
+                    )
+            for arg in rest:
+                refused["the_document_itself"] = (
+                    refused.get("the_document_itself", 0) + 1
+                )
+                state.add_task(
+                    "[extraction_refused] unit is the document itself "
+                    f"— unit {len(_offered_text(arg))} chars, "
+                    f"document {len(raw_text)} chars"
+                )
         if refused:
             # #3584 — the refusal is data, not silence: counts by class, no
             # corpus text. Same channel as [extraction_status] above.
