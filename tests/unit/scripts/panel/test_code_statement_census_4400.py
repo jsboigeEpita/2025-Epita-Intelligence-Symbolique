@@ -128,6 +128,18 @@ def test_bipolar_templates_are_classified_without_a_truth_verdict():
     assert census.bipolar_template("unrecognised") == "other"
 
 
+def test_bipolar_pairs_are_checked_against_recorded_edges():
+    entry = {"argument_labels": {"a": "first", "b": "second"}, "supports": [["a", "b"]]}
+    state = {"bipolar_results": [entry]}
+    check = census.bipolar_pairs_verdict
+    assert check(state, "« first » appuie « second »") == "true"
+    assert check(state, "« second » appuie « first »") == "false"
+    assert check({}, "« first » appuie « second »") == "unknown"
+    assert check(state, "unrecognised") == "unknown"
+    entry["argument_labels"]["a"] = "first\ncontinued"
+    assert check(state, "« first\ncontinued » appuie « second »") == "true"
+
+
 def test_bipolar_cycle_screen_counts_incoming_edges_not_anchors():
     entry = {
         "support_cycles": [["a", "b"]],

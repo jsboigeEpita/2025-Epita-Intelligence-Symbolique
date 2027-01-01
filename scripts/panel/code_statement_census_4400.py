@@ -65,6 +65,42 @@ def bipolar_template(statement: str) -> str:
     return "other"
 
 
+def bipolar_pairs_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check only whether each printed support pair exists in recorded edges."""
+    claims = re.findall(r"« (.*?) » appuie « (.*?) »", statement, flags=re.DOTALL)
+    if not claims or len(claims) != statement.count("» appuie «"):
+        return "unknown"
+    entries = state.get("bipolar_results")
+    if not isinstance(entries, list):
+        return "unknown"
+    rendered_edges = set()
+    readable = False
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("supports"), list):
+            continue
+        readable = True
+        labels = entry.get("argument_labels")
+        if not isinstance(labels, dict):
+            labels = {}
+
+        def display(raw: Any) -> str:
+            key = str(raw).strip()
+            if key in labels:
+                value = str(labels[key]).strip()
+            elif key.startswith("¬") and key[1:] in labels:
+                value = "¬" + str(labels[key[1:]]).strip()
+            else:
+                value = key
+            return value if len(value) <= 140 else value[:140].rstrip() + " […]"
+
+        for pair in entry["supports"]:
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                rendered_edges.add((display(pair[0]), display(pair[1])))
+    if not readable:
+        return "unknown"
+    return "true" if all(claim in rendered_edges for claim in claims) else "false"
+
+
 def bipolar_cycle_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Count recorded cycles and incoming support, not emitted statements or anchors."""
     result: Counter[str] = Counter()
@@ -517,7 +553,11 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         counts[f"structured_{name}_unknown"] += 1
         if capability == "bipolar_argumentation":
-            counts[f"bipolar_template_{bipolar_template(finding.statement)}"] += 1
+            template = bipolar_template(finding.statement)
+            counts[f"bipolar_template_{template}"] += 1
+            if template == "pairs":
+                verdict = bipolar_pairs_verdict(state, finding.statement)
+                counts[f"bipolar_pairs_{verdict}"] += 1
         if capability == "setaf_reasoning":
             counts["setaf_members_said"] += 1
             verdict = setaf_member_verdict(state, finding.statement)
@@ -611,6 +651,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     for template in ("cycle", "multi_dependent", "pairs", "other"):
         count = totals[f"bipolar_template_{template}"]
         print(f"unverified.bipolar.{template} said={count} unknown={count}")
+    print(
+        f"bipolar.recorded_pairs said={totals['bipolar_template_pairs']} "
+        f"true={totals['bipolar_pairs_true']} false={totals['bipolar_pairs_false']} "
+        f"unknown={totals['bipolar_pairs_unknown']}"
+    )
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]
         print(f"unverified.structured.{capability} said={count} unknown={count}")
