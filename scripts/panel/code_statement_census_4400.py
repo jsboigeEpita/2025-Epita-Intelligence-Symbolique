@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Partial #4400 census: specialist corroboration and applied penalties.
 
-This partial slice checks specialist-role corroboration and the recorded
-PL/FOL/modal count components; other templates and the formal interpretation are
-not checked. It replays the producer, then reads raw records independently.
+This partial slice checks specialist-role corroboration, quality percentages,
+and PL/FOL/modal count components; other templates and the interpretation of
+formal results and quality disagreements are not checked. It replays the producer, then reads raw records independently.
 An applied penalty contradicts the project's reader-visible independence
 contract (#3394); absence of one is not proof of method independence. For
 formal statements, true applies to the count and recorded verdicts only.
@@ -84,6 +84,30 @@ def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) ->
     return "true"
 
 
+def quality_percentage_verdict(
+    state: Mapping[str, Any], argument: str, statement: str
+) -> str:
+    """Check the displayed quality percentage, not the claimed disagreement."""
+    match = re.search(r"\((\d+)% du maximum applicable\)", statement)
+    quality = state.get("argument_quality_scores")
+    entry = quality.get(argument) if isinstance(quality, dict) else None
+    if match is None or not isinstance(entry, dict):
+        return "unknown"
+    scores = entry.get("scores")
+    if not isinstance(scores, dict) or not scores:
+        return "unknown"
+    score = entry.get("overall")
+    penalty = entry.get("fallacy_penalty")
+    if isinstance(penalty, dict) and penalty.get("applied"):
+        original = penalty.get("original_score")
+        if isinstance(original, (int, float)):
+            score = original
+    if not isinstance(score, (int, float)):
+        return "unknown"
+    displayed = f"{score / len(scores):.0%}"
+    return "true" if displayed == f"{match.group(1)}%" else "false"
+
+
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
@@ -91,6 +115,11 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         if role.role == ROLE_CORROBORANT:
             counts["said"] += 1
             counts[penalty_verdict(state, role.cites[0])] += 1
+        if role.role in (ROLE_CORROBORANT, "contradictoire"):
+            kind = role.role
+            counts[f"{kind}_percentage_said"] += 1
+            verdict = quality_percentage_verdict(state, role.cites[0], role.statement)
+            counts[f"{kind}_percentage_{verdict}"] += 1
         elif role.role == "non_discriminant" and role.cites[0] in (
             "PL",
             "FOL",
@@ -128,6 +157,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"said={totals['said']} false={totals['false']} "
         f"unknown={totals['unknown']} affected_states={affected}"
     )
+    for kind in ("corroborant", "contradictoire"):
+        prefix = f"{kind}_percentage"
+        print(
+            f"specialist_roles.{prefix} "
+            f"said={totals[f'{prefix}_said']} true={totals[f'{prefix}_true']} "
+            f"false={totals[f'{prefix}_false']} unknown={totals[f'{prefix}_unknown']}"
+        )
     for axis in ("PL", "FOL", "modal"):
         print(
             f"specialist_roles.{axis}.recorded_count "

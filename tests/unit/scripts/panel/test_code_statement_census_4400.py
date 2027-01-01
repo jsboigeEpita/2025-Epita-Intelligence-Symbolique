@@ -6,6 +6,7 @@ from scripts.panel.code_statement_census_4400 import (
     formal_count_verdict,
     measure,
     penalty_verdict,
+    quality_percentage_verdict,
 )
 
 
@@ -69,6 +70,20 @@ def test_formal_count_does_not_promote_missing_records_to_zero():
     assert formal_count_verdict({}, "FOL", "a vérifié 1 théorie") == "unknown"
     state = {"fol_analysis_results": [{"consistent": True}]}
     assert formal_count_verdict(state, "FOL", "a vérifié 1 théorie") == "true"
+
+
+def test_quality_percentage_is_checked_against_original_score():
+    state = _state(True)
+    assert (
+        quality_percentage_verdict(state, "a", "(20% du maximum applicable)") == "true"
+    )
+    assert (
+        quality_percentage_verdict(state, "a", "(10% du maximum applicable)") == "false"
+    )
+    assert quality_percentage_verdict(state, "a", "no percentage") == "unknown"
+    assert (
+        quality_percentage_verdict({}, "a", "(20% du maximum applicable)") == "unknown"
+    )
 
 
 def test_modal_count_excludes_unasked_propositional_bases():
