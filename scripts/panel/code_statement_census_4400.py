@@ -1269,6 +1269,7 @@ def coverage_span_screen(state: Mapping[str, Any]) -> Counter[str]:
             spans.append((offset, min(offset + len(key), len(text))))
         if unresolved or not spans:
             result["unknown"] += 1
+            result["unknown_unresolved" if unresolved else "unknown_unpositioned"] += 1
             continue
         expected = (
             f"{min(start for start, _ in spans) / len(text):.2f}",
@@ -2137,7 +2138,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"coverage.recorded_spans said={totals['coverage_span_said']} "
         f"matches={totals['coverage_span_matches']} "
         f"different={totals['coverage_span_different']} "
-        f"unknown={totals['coverage_span_unknown']}"
+        f"unknown={totals['coverage_span_unknown']} "
+        f"unknown_unresolved={totals['coverage_span_unknown_unresolved']} "
+        f"unknown_unpositioned={totals['coverage_span_unknown_unpositioned']}"
     )
     print(
         f"coverage.recorded_anchor_count said={totals['anchor_said']} "

@@ -208,7 +208,17 @@ def test_coverage_span_checks_printed_extent_against_recorded_positions():
     state["analysis_coverage"]["quality"]["span_end"] = 0.6
     assert census.coverage_span_screen(state) == {"said": 1, "different": 1}
     state["argument_provenance"] = {}
-    assert census.coverage_span_screen(state) == {"said": 1, "unknown": 1}
+    assert census.coverage_span_screen(state) == {
+        "said": 1,
+        "unknown": 1,
+        "unknown_unresolved": 1,
+    }
+    state["argument_provenance"] = {"a": {}}
+    assert census.coverage_span_screen(state) == {
+        "said": 1,
+        "unknown": 1,
+        "unknown_unpositioned": 1,
+    }
 
 
 def test_arbitration_grounded_check_uses_graph_not_recorded_survivors():
