@@ -1141,6 +1141,22 @@ def render_appendix(
             ]
         )
 
+    # #4309: contests live in the fold, not in the act writers' evidence.
+    from types import SimpleNamespace
+
+    from .native_dung import arbitration_note
+
+    contests = arbitration_note(SimpleNamespace(**state), appendix=True)
+    if contests:
+        lines.extend(
+            [
+                "### Lectures en concurrence",
+                "",
+                "<pre>" + html.escape(contests) + "</pre>",
+                "",
+            ]
+        )
+
     # #3054 (#1914 criterion 6): confidence provenance — same folded block,
     # right after the table it completes. Absent when nothing to report.
     lines.extend(_confidence_provenance_section(state))

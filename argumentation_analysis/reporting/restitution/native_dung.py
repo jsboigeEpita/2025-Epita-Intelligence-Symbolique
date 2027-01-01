@@ -477,7 +477,9 @@ def dung_reading(
 _ARBITRATION_UNIT_CAP = 8
 
 
-def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
+def arbitration_note(
+    state: Any, *, decided_only: bool = False, appendix: bool = False
+) -> str:
     """#2928 — the Dung-arbitration statement, rendered by its one reader.
 
     Reads the ``dung_arbitration`` framework the state writer files
@@ -633,7 +635,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
                 slot["kept"].append(name)
 
     if not attacks:
-        if decided_only:
+        if decided_only or appendix:
             return ""
         return (
             "ARBITRAGE DUNG ENTRE FAMILLES RIVALES — l'étage a tourné : aucune "
@@ -680,7 +682,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             if slot["aside"] and slot["kept"]
         }
         ordered_units = [u for u in ordered_units if any(k[0] == u for k in won)]
-    for unit in ordered_units[:_ARBITRATION_UNIT_CAP]:
+    for unit in ordered_units if appendix else ordered_units[:_ARBITRATION_UNIT_CAP]:
         argument = arguments.get(unit, {}) if isinstance(arguments, dict) else {}
         raw_text = (
             str(argument.get("text") or "")
@@ -718,6 +720,8 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             if key[0] != unit:
                 continue
             slot = contests[key]
+            if appendix:
+                defined_names.clear()
             fams = _fr_list(
                 [
                     _defined_name(name, path)
@@ -732,10 +736,17 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
                     # Another candidate of this unit may nevertheless survive.
                     benefit = "sans maintenir l'autre lecture de ce concours"
                 outcome = f"écarte {aside} {benefit}"
+            elif appendix and len(slot["kept"]) == 2:
+                outcome = "les deux lectures sont maintenues"
             else:
                 outcome = "concours INDÉCIDÉ"
-            details.append(f"{fams} se contestent sur la même unité : {outcome}")
-        lines.append(f"  • {where} : {' ; '.join(details)}.")
+            detail = f"{fams} se contestent sur la même unité : {outcome}"
+            if appendix:
+                lines.append(f"  • {where} : {detail}.")
+            else:
+                details.append(detail)
+        if not appendix:
+            lines.append(f"  • {where} : {' ; '.join(details)}.")
     if decided_only:
         if not lines:
             return ""
@@ -744,7 +755,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             "passage, l'un résiste à l'autre ; aucun n'est retiré) :\n"
             + "\n".join(lines)
         )
-    overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
+    overflow = 0 if appendix else max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
     overflow_parts = []
     if overflow:
         noun = "unité" if overflow == 1 else "unités"

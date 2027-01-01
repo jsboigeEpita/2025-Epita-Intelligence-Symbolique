@@ -123,7 +123,8 @@ def act2_document_record(evidence: "Act2Evidence") -> "Act2Evidence":
             if LOCATED_CONTRADICTION_LEAD in evidence.cross_passage
             else ""
         ),
-        dung_arbitration=evidence.rival_readings,
+        dung_arbitration="",
+        rival_readings="",
     )
 
 

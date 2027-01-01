@@ -189,9 +189,6 @@ from argumentation_analysis.agents.core.governance.coalition_play import (
 )
 from argumentation_analysis.agents.core.reading import first_reading_note  # #3395
 from argumentation_analysis.agents.core.reading import cross_passage_note  # #3432
-from argumentation_analysis.reporting.restitution.native_dung import (  # #2928
-    arbitration_note,
-)
 from argumentation_analysis.agents.core.reading import (  # #3492
     coverage_family_by_unit,  # #3505 part 3
     coverage_item_line,  # #3505
@@ -1951,8 +1948,9 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         # never re-words the moves in its own vocabulary.
         first_reading=first_reading_note(state),
         cross_passage=cross_passage_note(state),
-        dung_arbitration=arbitration_note(state),
-        rival_readings=arbitration_note(state, decided_only=True),
+        # #4309: contests are presented in the folded appendix, not to writers.
+        dung_arbitration="",
+        rival_readings="",
         # #3492 — same single-producer rule: the act never re-words the review.
         # #3505 — the findings bound to a movement are excluded from the
         # block: one home per finding (the movement's beat), the block keeps
@@ -2944,15 +2942,6 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # Empty under off, without a first reading and without a speaker's fallacy.
     carrying_block = carrying_fallacies_block(carrying)
 
-    # --- #2928: the Dung-arbitration statement (éclairage, jamais un filtre) ---
-    # Right after the fallacy-statement family of blocks: it speaks ABOUT the
-    # detections above, it adds none and removes none. Empty on a state whose
-    # stage never ran (or ran OFF): the prompt is byte-identical to the
-    # stage-free one — the issue's control.
-    arbitration_block = (
-        f"{evidence.dung_arbitration}\n\n" if evidence.dung_arbitration else ""
-    )
-
     # --- formal anchors (verified-in-state) ---
     # #1914 (constat 1) : an anchor without its tested content reads as a
     # badge — the reader cannot tell WHAT was tested. Each line now carries
@@ -3514,7 +3503,6 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         f"{reported_block}"
         f"{other_voice_block}"
         f"{carrying_block}"
-        f"{arbitration_block}"
         f"{formal_section}"
         f"{annex_ref_rule}"
         f"{deliberation_section}"
