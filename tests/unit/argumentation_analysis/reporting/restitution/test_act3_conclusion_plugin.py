@@ -51,6 +51,7 @@ from argumentation_analysis.reporting.restitution.readability_gate import (
     ReadabilityGate,
 )
 
+
 def test_missing_axes_are_facts_not_a_directive_to_the_writer():
     assert "non triviaux de cette bande" in _FAIL_LOUD_INSTRUCTION
     assert "n'ont pas fourni de résultat concluant" not in _FAIL_LOUD_INSTRUCTION
