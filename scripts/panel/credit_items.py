@@ -369,6 +369,12 @@ LENSES: Tuple[Lens, ...] = (
             "appuie au moins un autre argument sur le passage qui dit",
             # The support cycle's named figure (#4010).
             "autorité circulaire",
+            # A cycle the record shows held by an outside support is stated
+            # WITHOUT that figure (#4408, review of #4416): the three forms of
+            # ``_cycle_phrase``, which would otherwise read no lens.
+            "se soutient lui-même",
+            "se soutiennent mutuellement",
+            "forment un cycle de soutien",
         ),
         _bipolar,
     ),
