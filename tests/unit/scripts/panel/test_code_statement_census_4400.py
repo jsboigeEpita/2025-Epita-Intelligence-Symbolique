@@ -54,6 +54,9 @@ def test_tension_target_component_does_not_certify_interpretation(monkeypatch):
     for fallacies, verdict in [
         ({"f": {"target_argument_id": "a"}}, "true"),
         ({"f": {"target_argument_id": "b"}}, "false"),
+        ({"f": {}}, "unknown"),
+        ({"f": "malformed"}, "unknown"),
+        ({"f": {}, "g": {"target_argument_id": "a"}}, "true"),
         (None, "unknown"),
     ]:
         state = _state(False)

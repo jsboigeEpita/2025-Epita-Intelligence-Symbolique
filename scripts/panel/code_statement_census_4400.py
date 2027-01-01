@@ -776,14 +776,17 @@ def global_fallacy_verdict(state: Mapping[str, Any], argument: str) -> str:
     fallacies = state.get("identified_fallacies")
     if not isinstance(fallacies, dict):
         return "unknown"
-    return (
-        "true"
-        if any(
-            isinstance(record, dict) and record.get("target_argument_id") == argument
-            for record in fallacies.values()
-        )
-        else "false"
-    )
+    if any(
+        isinstance(record, dict) and record.get("target_argument_id") == argument
+        for record in fallacies.values()
+    ):
+        return "true"
+    if any(
+        not isinstance(record, dict) or "target_argument_id" not in record
+        for record in fallacies.values()
+    ):
+        return "unknown"
+    return "false"
 
 
 def global_counter_presence_verdict(state: Mapping[str, Any], argument: str) -> str:
