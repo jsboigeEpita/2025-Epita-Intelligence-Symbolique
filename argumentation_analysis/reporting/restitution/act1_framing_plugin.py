@@ -1560,8 +1560,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     corpus_block = _format_corpus_echo_block(evidence.semantic_index_refs)
     corpus_section = (
         f"[ÉCHO DU CORPUS — similarité CALCULÉE par recherche sémantique sur "
-        f"le corpus chiffré (#3548) ; ni une lecture du texte, ni un savoir "
-        f"du modèle]\n{corpus_block}\n\n"
+        f"le corpus chiffré (#3548) ; ni une lecture du texte, ni une "
+        f"connaissance générale]\n{corpus_block}\n\n"
         if corpus_block
         else ""
     )
