@@ -89,6 +89,37 @@ async def test_acts_retry_then_withdraw_only_if_still_bad(builder, code, rewrite
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    "builder",
+    [build_act1_framing, build_act2_narrative, build_act3_conclusion],
+)
+async def test_acts_keep_script_present_in_source(builder):
+    state = SimpleNamespace(
+        raw_text="Le document cite 稀 dans une lecture prudente.",
+        identified_arguments={"arg_1": "Une lecture prudente."},
+        identified_fallacies={},
+        argument_quality_scores={},
+        counter_arguments=[],
+        dung_frameworks={},
+        fol_analysis_results=[],
+        propositional_analysis_results=[],
+        modal_analysis_results=[],
+        narrative_synthesis="",
+        governance_decisions=[],
+        debate_transcripts=[],
+    )
+    prompts = []
+
+    async def writer(prompt):
+        prompts.append(prompt)
+        return "Une lecture 漢 prudente."
+
+    result = await builder(state, writer)
+    assert len(prompts) == 1
+    assert "漢" in result.narrative
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     "rewrite", ["Une lecture prudente.", "Une lecture 稀prudente."]
 )
 async def test_grounded_synthesis_retry_and_withdrawal(monkeypatch, rewrite):
