@@ -69,6 +69,24 @@ different populations and are not counts of severe defects. The bipolar
 reader-facing gap remains in the table above. The five lens verdicts do not
 by themselves establish v1 exhaustion.
 
+## The next debate: a scoped limit
+
+The report does not yet produce the proposed page saying what each side still
+has to establish (#4273, closed as not planned). In a manual invented-debate
+exercise, swapping the sides' names preserved the page, but three of its six
+sentences lacked an established recorded basis. In two draws of the recorded
+maps, the same strongest reason was identified on only one of nine documents.
+A separate objection reading found 14 correct items out of 37 and no objection
+reported as left unanswered; five of ten documents yielded no objection. These
+are different populations, not a combined accuracy score.
+
+**Out of reach on this panel under the tested approach:** do not infer an
+unanswered objection from a missing link, or print an unverified shared
+assumption as a fact. The coordinator's reopening conditions are documents in
+which two sides actually answer each other, or an objection reading correct on
+at least eight of nine documents. The project's aim remains; this is not a
+claim that the architecture can never support it.
+
 ## Governance play: a recorded result, not a reader finding
 
 On 247 countable document-states through c29a, no player coalition changed the
