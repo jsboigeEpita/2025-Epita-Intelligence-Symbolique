@@ -186,6 +186,26 @@ def test_arbitration_pair_targets_use_raw_provenance():
     assert census.arbitration_target_screen(state) == {}
 
 
+def test_map_blockquotes_are_checked_against_recorded_document():
+    report = (
+        "### Le document, mouvement par mouvement\n\n"
+        "> « alpha beta »\n\n> « absent »\n\n"
+        "### Another section\n\n> « unrelated »\n"
+    )
+    assert census.map_quote_screen({"raw_text": "alpha\n beta"}, report) == {
+        "sections": 1,
+        "said": 2,
+        "true": 1,
+        "false": 1,
+    }
+    assert census.map_quote_screen({}, report) == {
+        "sections": 1,
+        "said": 2,
+        "unknown": 2,
+    }
+    assert census.map_quote_screen({"raw_text": "alpha"}, "other") == {"sections": 0}
+
+
 def test_map_movement_count_checks_recorded_reading_only():
     report = "**Ce que cette carte ne dit pas.** Le texte compte 2 mouvements."
     state = {"argument_map_reading": {"mouvements": [{}, {}]}}

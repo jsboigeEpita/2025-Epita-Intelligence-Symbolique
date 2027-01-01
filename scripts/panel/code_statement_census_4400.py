@@ -1459,6 +1459,28 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def map_quote_screen(state: Mapping[str, Any], report: str) -> Counter[str]:
+    """Check map blockquotes against the recorded text, ignoring whitespace."""
+    result: Counter[str] = Counter()
+    document = state.get("raw_text")
+    normalized = " ".join(document.split()) if isinstance(document, str) else None
+    sections = re.findall(
+        r"(?ms)^### Le document, mouvement par mouvement\s*\n(.*?)(?=^### |\Z)",
+        report,
+    )
+    result["sections"] = len(sections)
+    for section in sections:
+        for quote in re.findall(r"(?m)^> « (.+?) »\s*$", section):
+            result["said"] += 1
+            verdict = (
+                "unknown"
+                if normalized is None
+                else "true" if " ".join(quote.split()) in normalized else "false"
+            )
+            result[verdict] += 1
+    return result
+
+
 def map_movement_count_screen(state: Mapping[str, Any], report: str) -> Counter[str]:
     """Compare a printed map count with the separately recorded reading."""
     result: Counter[str] = Counter()
@@ -1580,6 +1602,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 text = report.read_text(encoding="utf-8")
                 totals.update(
                     {
+                        f"map_quote_{key}": value
+                        for key, value in map_quote_screen(state, text).items()
+                    }
+                )
+                totals.update(
+                    {
                         f"map_movement_{key}": value
                         for key, value in map_movement_count_screen(state, text).items()
                     }
@@ -1616,6 +1644,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         affected += bool(counts["false"])
     print(f"states={len(files)}")
     if args.reports is not None:
+        print(
+            f"map.recorded_quotes sections={totals['map_quote_sections']} "
+            f"said={totals['map_quote_said']} true={totals['map_quote_true']} "
+            f"false={totals['map_quote_false']} unknown={totals['map_quote_unknown']}"
+        )
         print(
             f"map.recorded_movement_count reports={totals['map_reports_read']} "
             f"missing_reports={totals['map_reports_missing']} "
