@@ -26,6 +26,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 )
 from argumentation_analysis.reporting.restitution.named_passages import (
     extracted_arguments,
+    reason_in_short,
     with_named_passages,
 )
 from argumentation_analysis.reporting.restitution.readability_gate import (
@@ -117,6 +118,27 @@ class TestActTwoTellsThem:
         assert WARNED in prompt and NAMED in prompt
         assert not BARE_ID.search(prompt)
 
+    def test_the_fallacies_of_one_named_passage_are_one_line(self):
+        state = _state("warned_0", "warned_0", "warned_0", "arg_1", "arg_1")
+        for number, name in enumerate(("Amalgame", "Préjugé", "Essentialisme"), 1):
+            finding = state.identified_fallacies[f"fallacy_{number}"]
+            finding["type"] = name
+            finding["justification"] += " Aucun autre nœud ne convient mieux."
+        prompt = build_act2_prompt(build_act2_evidence(state))
+
+        together = [line for line in prompt.splitlines() if "Motif numéro 1" in line]
+        assert len(together) == 1
+        for number, name in enumerate(("Amalgame", "Préjugé", "Essentialisme"), 1):
+            name_at = together[0].index(f"{number}. « {name} »")
+            assert name_at < together[0].index(f"Motif numéro {number} ")
+        assert "Aucun autre nœud" not in prompt
+        # An argument the extraction cut keeps one line for each.
+        for number in (4, 5):
+            (alone,) = [
+                line for line in prompt.splitlines() if f"Motif numéro {number}" in line
+            ]
+            assert alone.strip().startswith("Procédé :")
+
     def test_a_state_read_back_from_its_record_tells_the_same(self):
         state = _state("warned_0", "reading_0")
         assert build_act2_prompt(build_act2_evidence(_as_dict(state))) == (
@@ -180,6 +202,22 @@ class TestTheView:
     def test_the_state_itself_when_nothing_is_missing(self, targets):
         state = _state(*targets)
         assert with_named_passages(state) is state
+
+
+@pytest.mark.parametrize(
+    "reason, short",
+    [
+        ("Il vise un groupe. C'est un amalgame.", "Il vise un groupe."),
+        (
+            "Il fait de « si cela ... continue » une loi. Rien ne l'établit.",
+            "Il fait de « si cela ... continue » une loi.",
+        ),
+        ("Il cite « un mot. Et s'arrête.", "Il cite « un mot. Et s'arrête."),
+        ("", ""),
+    ],
+)
+def test_the_short_reason_is_a_whole_sentence(reason, short):
+    assert reason_in_short(reason) == short
 
 
 def test_a_machine_id_of_a_passage_on_the_page_is_reported():

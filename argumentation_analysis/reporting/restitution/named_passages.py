@@ -126,6 +126,21 @@ def _with_its_passage(
     return {**counter, "target_arg_id": target} if target in added else counter
 
 
+def reason_in_short(reason: str) -> str:
+    """The first sentence of a detection's reason: what the passage does.
+
+    The second one attaches the finding to our classification. A quotation is
+    never cut on its own dots.
+    """
+    from argumentation_analysis.utils.sentences import split_sentences
+
+    for _, end in split_sentences(reason):
+        said = reason[:end]
+        if said.count("«") <= said.count("»"):
+            return said.strip()
+    return reason.strip()
+
+
 def is_extracted(unit_id: Any) -> bool:
     """Whether the extraction cut this unit; what a sentence counts as the
     extracted arguments is the same number in every section of the report."""

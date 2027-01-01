@@ -161,6 +161,8 @@ from .global_projection import GlobalFinding, project_global_findings
 from .named_passages import (  # #4441
     extracted_arguments,
     extracted_passage_groups,
+    is_extracted,
+    reason_in_short,
     with_named_passages,
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
@@ -2698,7 +2700,10 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 if carrying is not None
                 else ""
             )
-            for fl in a.fallacies:
+            together = len(a.fallacies) > 1 and not is_extracted(a.arg_id)
+            if together:
+                lines.append(_procedes_of_one_passage(a.fallacies) + claim_note)
+            for fl in [] if together else a.fallacies:
                 # #2031: the dotted taxonomy address never enters the evidence
                 # — the reader gets the NAMES (type, root, branch since #3224);
                 # an internal address fed to the conducted LLM leaks into prose.
@@ -3585,6 +3590,23 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # leaves the writer's view here, relabelled by the per-act table with its
     # legend. The consignes carry no id (PR #3303), so nothing else changes.
     return prompt
+
+
+def _procedes_of_one_passage(fallacies: List[FallacyEvidence]) -> str:
+    """Several fallacies of one named passage, on one line (#4441).
+
+    Such a passage is a sentence or two that the run read several times over:
+    five lines of its own made five moments of one. Each name keeps its own
+    reason beside it, in the sentence that says what the passage does.
+    """
+    told = " ".join(
+        f"{number}. "
+        f"{fallacy_taxonomy_label(fl.type, fl.family, fl.taxonomy_path, quoted=True)} "
+        f"— {detector_confidence_note(fl.confidence)} : "
+        f"{reason_in_short(fl.justification)}{fl.detail_link}"
+        for number, fl in enumerate(fallacies, 1)
+    )
+    return f"      Procédés de ce même passage, à dire ensemble : {told}"
 
 
 def build_act2_prompt(evidence: Act2Evidence) -> str:
