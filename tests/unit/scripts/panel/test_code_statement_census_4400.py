@@ -143,6 +143,19 @@ def test_coverage_count_checks_recorded_ids_not_phase_execution():
     assert census.coverage_count_screen({}) == {}
 
 
+def test_anchor_count_checks_provenance_without_assuming_missing_data():
+    state = {
+        "analysis_coverage": {"anchor_census": {"k": 1, "N": 2}},
+        "argument_provenance": {"a": {"offset": 0}, "b": {"offset": None}},
+    }
+    assert census.anchor_count_screen(state) == {"said": 1, "true": 1}
+    state["analysis_coverage"]["anchor_census"]["k"] = 2
+    assert census.anchor_count_screen(state) == {"said": 1, "false": 1}
+    del state["argument_provenance"]
+    assert census.anchor_count_screen(state) == {"said": 1, "unknown": 1}
+    assert census.anchor_count_screen({}) == {}
+
+
 def test_extension_decodability_is_not_graph_decodability():
     frame = {"name": "verification_grounded", "extensions": {"all_members": ["a"]}}
     state = {"dung_frameworks": {"one": frame}}

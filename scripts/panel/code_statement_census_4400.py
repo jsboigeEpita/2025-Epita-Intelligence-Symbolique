@@ -972,6 +972,34 @@ def coverage_count_screen(state: Mapping[str, Any]) -> Counter[str]:
     return result
 
 
+def anchor_count_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Check the printed anchor count against current provenance, not its validity."""
+    lines = format_coverage_ledger(SimpleNamespace(**state))
+    line = next(
+        (s for s in lines if s.startswith("Unités situées dans le texte : ")), ""
+    )
+    if not line:
+        return Counter()
+    result: Counter[str] = Counter(said=1)
+    match = re.fullmatch(r"Unités situées dans le texte : (\d+) sur (\d+)", line)
+    provenance = state.get("argument_provenance")
+    if (
+        match is None
+        or not isinstance(provenance, dict)
+        or not all(isinstance(item, dict) for item in provenance.values())
+    ):
+        result["unknown"] = 1
+    else:
+        located = sum(item.get("offset") is not None for item in provenance.values())
+        verdict = (
+            "true"
+            if (int(match.group(1)), int(match.group(2))) == (located, len(provenance))
+            else "false"
+        )
+        result[verdict] = 1
+    return result
+
+
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
@@ -1304,6 +1332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         totals.update(
             {f"coverage_ids_{k}": v for k, v in coverage_count_screen(state).items()}
         )
+        totals.update({f"anchor_{k}": v for k, v in anchor_count_screen(state).items()})
         totals.update(
             {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
         )
@@ -1315,6 +1344,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    print(
+        f"coverage.recorded_anchor_count said={totals['anchor_said']} "
+        f"true={totals['anchor_true']} false={totals['anchor_false']} "
+        f"unknown={totals['anchor_unknown']}"
+    )
     print(
         f"coverage.recorded_selection_count said={totals['coverage_ids_said']} "
         f"true={totals['coverage_ids_true']} false={totals['coverage_ids_false']} "
