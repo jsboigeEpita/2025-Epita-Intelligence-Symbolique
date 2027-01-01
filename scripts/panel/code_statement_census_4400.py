@@ -2769,17 +2769,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['setaf_subsets_true']} false={totals['setaf_subsets_false']} "
         f"unknown={totals['setaf_subsets_unknown']}"
     )
-    for template in ("attack_scopes", "contested_sets", "other"):
+    aspic_falsifiers = {
+        "attack_scopes": "scope_count_or_qualification_incorrect",
+        "contested_sets": "listed_derivations_not_mutually_exclusive",
+        "other": "not_classified_no_falsifier_established",
+    }
+    for template, falsifier in aspic_falsifiers.items():
         count = totals[f"aspic_template_{template}"]
-        print(f"unverified.aspic.{template} said={count} unknown={count}")
+        print(
+            f"unverified.aspic.{template} source=act3_conclusion_plugin.py::_aspic_finding "
+            f"false_if={falsifier} said={count} true=0 false=0 unknown={count}"
+        )
     print(
         f"aspic.recorded_scopes said={totals['aspic_template_attack_scopes']} "
         f"true={totals['aspic_scope_true']} false={totals['aspic_scope_false']} "
         f"unknown={totals['aspic_scope_unknown']}"
     )
-    for template in ("cycle", "multi_dependent", "pairs", "other"):
+    bipolar_falsifiers = {
+        "cycle": "named_support_cycle_or_named_external_support_incorrect",
+        "multi_dependent": "none_of_listed_arguments_relies_on_named_passage_or_player_incorrect",
+        "pairs": "named_support_relation_incorrect",
+        "other": "not_classified_no_falsifier_established",
+    }
+    for template, falsifier in bipolar_falsifiers.items():
         count = totals[f"bipolar_template_{template}"]
-        print(f"unverified.bipolar.{template} said={count} unknown={count}")
+        print(
+            f"unverified.bipolar.{template} source=act3_conclusion_plugin.py::_bipolar_finding "
+            f"false_if={falsifier} said={count} true=0 false=0 unknown={count}"
+        )
     print(
         f"bipolar.recorded_pairs said={totals['bipolar_template_pairs']} "
         f"true={totals['bipolar_pairs_true']} false={totals['bipolar_pairs_false']} "
