@@ -1,5 +1,7 @@
 """Independent penalty check for the #4400 partial statement census."""
 
+from types import SimpleNamespace
+
 from argumentation_analysis.reporting.restitution.specialist_roles import RoleAssignment
 from scripts.panel import code_statement_census_4400 as census
 from scripts.panel.code_statement_census_4400 import (
@@ -109,6 +111,22 @@ def test_extension_decodability_is_not_graph_decodability():
     assert dung_extension_verdict(state, "Dung grounded") == "true"
     state["dung_frameworks"]["two"] = frame.copy()
     assert dung_extension_verdict(state, "Dung grounded") == "unknown"
+
+
+def test_structured_findings_are_counted_but_not_certified(monkeypatch):
+    monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [])
+    monkeypatch.setattr(census, "project_global_findings", lambda state: [])
+    monkeypatch.setattr(
+        census,
+        "_collect_structured_arg_findings",
+        lambda state: [
+            SimpleNamespace(capability="delp_fol_coverage"),
+            SimpleNamespace(capability="unexpected"),
+        ],
+    )
+    counts = measure({})
+    assert counts["structured_delp_fol_coverage_unknown"] == 1
+    assert counts["structured_other_unknown"] == 1
 
 
 def test_modal_count_excludes_unasked_propositional_bases():

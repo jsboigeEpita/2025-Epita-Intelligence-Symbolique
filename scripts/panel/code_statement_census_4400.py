@@ -25,12 +25,29 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (  # noqa: E402
+    _collect_structured_arg_findings,
+)
 from argumentation_analysis.reporting.restitution.global_projection import (  # noqa: E402
     project_global_findings,
 )
 from argumentation_analysis.reporting.restitution.specialist_roles import (  # noqa: E402
     ROLE_CORROBORANT,
     classify_specialist_roles,
+)
+
+STRUCTURED_CAPABILITIES = (
+    "aspic_plus_reasoning",
+    "bipolar_argumentation",
+    "belief_revision",
+    "aba_reasoning",
+    "setaf_reasoning",
+    "weighted_argumentation",
+    "delp_reasoning",
+    "delp_fol_coverage",
+    "eaf_reasoning",
+    "adf_reasoning",
+    "fol_reasoning",
 )
 
 
@@ -228,6 +245,10 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             verdict = formal_count_verdict(state, axis, role.statement)
             counts[f"{axis}_{verdict}"] += 1
     counts["global_convergence_unknown"] = len(project_global_findings(view))
+    for finding in _collect_structured_arg_findings(view):
+        capability = finding.capability
+        name = capability if capability in STRUCTURED_CAPABILITIES else "other"
+        counts[f"structured_{name}_unknown"] += 1
     return counts
 
 
@@ -269,6 +290,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
         )
+    for capability in (*STRUCTURED_CAPABILITIES, "other"):
+        count = totals[f"structured_{capability}_unknown"]
+        print(f"unverified.structured.{capability} said={count} unknown={count}")
     print(
         f"specialist_roles.quality_population said={totals['quality_population_said']} "
         f"true={totals['quality_population_true']} false={totals['quality_population_false']} "
