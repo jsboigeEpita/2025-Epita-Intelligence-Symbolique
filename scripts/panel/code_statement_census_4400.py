@@ -187,6 +187,39 @@ def global_fallacy_verdict(state: Mapping[str, Any], argument: str) -> str:
     )
 
 
+def global_quality_fraction_verdict(state: Mapping[str, Any], argument: str) -> str:
+    """Check weak-score threshold and a population above it, not independence."""
+    quality = state.get("argument_quality_scores")
+    if not isinstance(quality, dict):
+        return "unknown"
+
+    def fraction(entry: Any) -> float | None:
+        if not isinstance(entry, dict):
+            return None
+        scores = entry.get("scores")
+        if not isinstance(scores, dict) or not scores:
+            return None
+        score = entry.get("overall")
+        penalty = entry.get("fallacy_penalty")
+        if isinstance(penalty, dict) and penalty.get("applied"):
+            original = penalty.get("original_score")
+            if isinstance(original, (int, float)):
+                score = original
+        return float(score) / len(scores) if isinstance(score, (int, float)) else None
+
+    target = fraction(quality.get(argument))
+    if target is None:
+        return "unknown"
+    population = [
+        value for entry in quality.values() if (value := fraction(entry)) is not None
+    ]
+    return (
+        "true"
+        if target < 0.5 and any(value >= 0.5 for value in population)
+        else "false"
+    )
+
+
 def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) -> str:
     """Check only the formal count and recorded boolean verdicts, not interpretation."""
     match = re.search(r"a vérifié (\d+) ", statement)
@@ -384,6 +417,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts["global_quality_said"] += 1
             verdict = penalty_verdict(state, global_finding.cites[0])
             counts[f"global_quality_{verdict}"] += 1
+            verdict = global_quality_fraction_verdict(state, global_finding.cites[0])
+            counts[f"global_quality_fraction_{verdict}"] += 1
     for finding in _collect_structured_arg_findings(view):
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
@@ -443,6 +478,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"true={totals[f'{component}_true']} false={totals[f'{component}_false']} "
             f"unknown={totals[f'{component}_unknown']}"
         )
+    print(
+        f"global_convergence.quality_fraction said={totals['global_quality_said']} "
+        f"true={totals['global_quality_fraction_true']} false={totals['global_quality_fraction_false']} "
+        f"unknown={totals['global_quality_fraction_unknown']}"
+    )
     print(
         f"screen.setaf_attacks total={totals['setaf_attacks']} "
         f"repeated={totals['setaf_repeated']} "

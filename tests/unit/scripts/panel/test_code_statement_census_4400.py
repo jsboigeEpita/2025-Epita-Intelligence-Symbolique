@@ -183,12 +183,16 @@ def test_global_components_check_target_and_penalty_independently(monkeypatch):
     counts = measure(_state(True))
     assert counts["global_fallacy_true"] == 1
     assert counts["global_quality_false"] == 1
+    assert counts["global_quality_fraction_true"] == 1
     state = _state(False)
     state["identified_fallacies"] = {}
     counts = measure(state)
     assert counts["global_fallacy_false"] == 1
     assert counts["global_quality_unknown"] == 1
     assert census.global_fallacy_verdict({}, "a") == "unknown"
+    assert census.global_quality_fraction_verdict({}, "a") == "unknown"
+    state["argument_quality_scores"].pop("b")
+    assert census.global_quality_fraction_verdict(state, "a") == "false"
 
 
 def test_structured_findings_are_counted_but_not_certified(monkeypatch):
