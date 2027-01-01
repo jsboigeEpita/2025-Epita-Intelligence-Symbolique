@@ -51,6 +51,29 @@ def test_render_uses_only_a_verified_document_passage():
     assert DeepSynthesisAgent._build_fallacy_diagnoses(state)[0].textual_span == ""
 
 
+def test_multiline_source_span_stays_on_one_quoted_line():
+    quote = "A sufficiently long passage\n\ncontinued on a separate paragraph"
+    state = SimpleNamespace(
+        raw_text=f"Before. {quote}. After.",
+        identified_fallacies={
+            "f": {
+                "type": "example",
+                "problematic_quote": quote,
+                "justification": "Analysis.",
+            }
+        },
+    )
+    diagnoses = DeepSynthesisAgent._build_fallacy_diagnoses(state)
+    assert diagnoses[0].textual_span == quote
+    rendered = DeepSynthesisAgent.render_markdown(
+        DeepSynthesisReport(fallacy_diagnoses=diagnoses)
+    )
+    assert (
+        '> **Textual span**: "A sufficiently long passage continued on a separate paragraph"'
+        in rendered.splitlines()
+    )
+
+
 def test_replay_counts_source_membership_and_refuses_empty_input(tmp_path, capsys):
     with pytest.raises(SystemExit):
         replay.main([str(tmp_path)])
