@@ -1,0 +1,23 @@
+{
+  "key": "d1f39daf44d05e68c687877cf634e4d6a4a75b4c396fc87ff0cf4687b37c143c",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "{\"fallacy_name\": \"Preuve par assertion\", \"taxonomy_pk\": \"1297\", \"explanation\": \"Le texte présente la réussite de la politique comme un fait « incontestable » sans aucun argument ni donnée à l'appui. Il s'agit donc d'une affirmation substituée à la démonstration, sans examen de la contestation possible.\", \"confidence\": 0.6, \"move_author\": \"reported\", \"move_author_label\": \"Le président\", \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"}",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011Ciasy4KTsSNJamK8Hsyx9",
+        "created": 1798769209,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29854,
+          "prompt_tokens_details": null,
+          "completion_tokens": 620,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}
