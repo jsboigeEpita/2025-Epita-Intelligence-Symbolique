@@ -105,6 +105,21 @@ def test_quality_population_checks_both_counts_and_threshold():
     assert quality_population_verdict({}, statement) == "unknown"
 
 
+def test_global_dung_rejection_uses_independent_grounded_fixed_point():
+    frame = {
+        "name": "verification_grounded",
+        "arguments": ["a", "b"],
+        "attacks": [["a", "b"]],
+    }
+    state = {"dung_frameworks": {"frame": frame}}
+    assert census.global_dung_graph_verdict(state, "b") == "true"
+    frame["attacks"].append(["b", "a"])
+    assert census.global_dung_graph_verdict(state, "b") == "false"
+    frame.pop("attacks")
+    assert census.global_dung_graph_verdict(state, "b") == "unknown"
+    assert census.global_dung_graph_verdict({}, "b") == "unknown"
+
+
 def test_dung_opposition_checks_recorded_edge_and_quotes():
     state = {
         "raw_text": "first passage. second passage.",

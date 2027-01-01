@@ -680,6 +680,66 @@ def penalty_verdict(state: Mapping[str, Any], argument: str) -> str:
     return "unknown"
 
 
+def global_dung_graph_verdict(state: Mapping[str, Any], argument: str) -> str:
+    """Independently derive grounded rejection from raw native attack graphs.
+
+    This checks the graph component only, not independence from other methods.
+    """
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, Mapping):
+        return "unknown"
+    verdicts: list[str] = []
+    for frame in frameworks.values():
+        if not isinstance(frame, Mapping) or not str(
+            frame.get("name") or ""
+        ).startswith("verification_"):
+            continue
+        args, attacks = frame.get("arguments"), frame.get("attacks")
+        if (
+            not isinstance(args, list)
+            or not all(isinstance(a, str) for a in args)
+            or not isinstance(attacks, list)
+        ):
+            verdicts.append("unknown")
+            continue
+        if not all(
+            isinstance(e, (list, tuple))
+            and len(e) == 2
+            and all(isinstance(x, str) for x in e)
+            for e in attacks
+        ):
+            verdicts.append("unknown")
+            continue
+        if argument not in args:
+            verdicts.append("unknown")
+            continue
+        edges = {(edge[0], edge[1]) for edge in attacks}
+        nodes = set(args) | {node for edge in edges for node in edge}
+        accepted: set[str] = set()
+        while True:
+            attacked = {target for source, target in edges if source in accepted}
+            defended = {
+                node
+                for node in nodes
+                if all(source in attacked for source, target in edges if target == node)
+            }
+            if defended == accepted:
+                break
+            accepted = defended
+        verdicts.append(
+            "true"
+            if any(
+                source in accepted and target == argument for source, target in edges
+            )
+            else "false"
+        )
+    return (
+        "true"
+        if "true" in verdicts
+        else "unknown" if not verdicts or "unknown" in verdicts else "false"
+    )
+
+
 def global_fallacy_verdict(state: Mapping[str, Any], argument: str) -> str:
     """Check only whether a recorded fallacy targets the cited argument."""
     fallacies = state.get("identified_fallacies")
@@ -1142,6 +1202,10 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
     global_findings = project_global_findings(view)
     counts["global_convergence_unknown"] = len(global_findings)
     for global_finding in global_findings:
+        if len(global_finding.cites) > 1 and "rejet Dung" in global_finding.cites[1:]:
+            counts["global_dung_said"] += 1
+            verdict = global_dung_graph_verdict(state, global_finding.cites[0])
+            counts[f"global_dung_{verdict}"] += 1
         if (
             len(global_finding.cites) > 1
             and "contre-argument" in global_finding.cites[1:]
@@ -1647,7 +1711,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"unknown={totals['dung_opposition_edge_unknown']} "
         f"unbalanced_quotes={totals['dung_unbalanced_quotes']}"
     )
-    for component in ("global_fallacy", "global_quality", "global_counter"):
+    for component in (
+        "global_fallacy",
+        "global_quality",
+        "global_counter",
+        "global_dung",
+    ):
         print(
             f"global_convergence.{component} said={totals[f'{component}_said']} "
             f"true={totals[f'{component}_true']} false={totals[f'{component}_false']} "
