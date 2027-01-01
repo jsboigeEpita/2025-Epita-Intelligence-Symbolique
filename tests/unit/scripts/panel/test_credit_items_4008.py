@@ -175,7 +175,7 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
     PrintedFinding(
         "bipolar_argumentation",
         "_multi_dependent_phrase",
-        "s'appuient sur ce passage",
+        "s'appuie sur ce passage",
     ),
     # — the lens's statement stems read the finding (#4010) —
     PrintedFinding(

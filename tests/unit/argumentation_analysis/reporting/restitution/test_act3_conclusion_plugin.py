@@ -2084,14 +2084,14 @@ class TestBipolarSupportCycleInsight:
 class TestBipolarMultiDependentInsight:
     """#1645 PR2, #4060 — the second distinctive insight: the passage several
     others rest on. A passage that at least two distinct others directly
-    support is NAMED with its number and its dependents' text, never recopied
+    support is NAMED with its dependents' text but without a count, never recopied
     as innocuous pairs. The sole-support claim is no longer told: the recorded
     ``articulation_points`` stay readable for old cycles but the reader
     computes the multi-dependent unit from ``supports``.
     """
 
     def test_multi_dependent_passage_is_named_not_recopied(self) -> None:
-        """A passage two others rest on is NAMED with its number, never
+        """A passage two others rest on is NAMED without a count, never
         rendered as an 'appuie' pair.
         """
         (finding,) = build_act3_evidence(
@@ -2101,7 +2101,8 @@ class TestBipolarMultiDependentInsight:
         assert "shared_backer" in finding.statement
         assert "dep_a" in finding.statement
         assert "dep_b" in finding.statement
-        assert "2 arguments s'appuient sur ce passage" in finding.statement
+        assert "au moins un argument parmi" in finding.statement
+        assert "2 arguments s'appuient" not in finding.statement
         # Named, not recopied.
         assert " appuie " not in finding.statement
         for exclusive in ("seul appui", "perdre tout soutien", "s'effondrer"):
@@ -2136,7 +2137,8 @@ class TestBipolarMultiDependentInsight:
             ["prop_gamma", "prop_concl"],
         ]
         (finding,) = build_act3_evidence(_bipolar_state(supports)).structured_findings
-        assert "2 arguments s'appuient sur ce passage" in finding.statement
+        assert "au moins un argument parmi" in finding.statement
+        assert "2 arguments s'appuient" not in finding.statement
         # The ordinary acyclic pair is dropped when the figure is named.
         assert "prop_concl" not in finding.statement
 
@@ -2180,16 +2182,15 @@ class TestBipolarMultiDependentInsight:
         assert "s'appuient sur ce passage" not in finding.statement
         assert " appuie " in finding.statement
 
-    def test_multi_dependent_passage_names_the_count(self) -> None:
-        """A passage several arguments rest on names the dependent count, so
-        the structural weight ('how much rests on it') reaches the reader.
-        """
+    def test_multi_dependent_passage_does_not_name_the_count(self) -> None:
+        """The finding says at least one listed argument rests on the passage."""
         (finding,) = build_act3_evidence(
             _bipolar_state(
                 [["shared_backer", "dep_a"], ["shared_backer", "dep_b"]],
             )
         ).structured_findings
-        assert "2 arguments s'appuient sur ce passage" in finding.statement
+        assert "au moins un argument parmi" in finding.statement
+        assert "2 arguments s'appuient" not in finding.statement
         assert "point d'articulation" not in finding.statement
 
     def test_multi_dependent_reaches_the_act3_prompt(self) -> None:
@@ -2201,7 +2202,8 @@ class TestBipolarMultiDependentInsight:
                 _bipolar_state([["shared_backer", "dep_a"], ["shared_backer", "dep_b"]])
             )
         )
-        assert "2 arguments s'appuient sur ce passage" in prompt
+        assert "au moins un argument parmi" in prompt
+        assert "2 arguments s'appuient" not in prompt
         assert "point d'articulation" not in prompt
 
 

@@ -1840,10 +1840,8 @@ def _multi_dependent_phrase(
     """French prose naming a passage several other arguments rest on (#4060).
 
     The lens says what it DID record: a passage that at least two distinct
-    others rest on, with their number and their text. It is a positive
-    finding — one more support found elsewhere does not refute it — replacing
-    the sole-support claim that held 12 times out of 76 (#4060). No figure is
-    named: the dependent count conveys how many recorded arguments rest on it.
+    others rest on; at least one of the listed arguments does (#4389). It is
+    a positive finding, replacing the sole-support claim (#4060).
 
     #3544 — the node and its dependents arrive as TEXT (resolved through the
     entry's ``argument_labels`` by the caller), and ``player`` names whose
@@ -1852,11 +1850,8 @@ def _multi_dependent_phrase(
     node_t = _truncate(node, _SUPPORT_NODE_CAP)
     deps_t = [_truncate(d, _SUPPORT_NODE_CAP) for d in dependents if d]
     listed = ", ".join(f"« {d} »" for d in deps_t)
-    count = len(deps_t)
-    noun = "argument" if count == 1 else "arguments"
-    relation = "s'appuie sur ce passage" if count == 1 else "s'appuient sur ce passage"
     tail = f", dans le cas de {player}" if player else ""
-    return f"« {node_t} » : {count} {noun} {relation} ({listed}){tail}"
+    return f"« {node_t} » : au moins un argument parmi {listed} s'appuie sur ce passage{tail}"
 
 
 def _unit_text(state: Any, labels: Mapping[str, str], unit_id: str) -> str:
@@ -1870,7 +1865,6 @@ def _multi_dependent_reader_sentence(
     state: Any,
     labels: Mapping[str, str],
     node_id: str,
-    count: int,
     player: Optional[str],
 ) -> str:
     """What the act says of a passage several arguments rest on (#4115).
@@ -1885,7 +1879,7 @@ def _multi_dependent_reader_sentence(
 
     def sentence(anchor: str) -> str:
         return (
-            f"{count} arguments s'appuient sur le passage qui dit "
+            "Le texte appuie au moins un autre argument sur le passage qui dit "
             f"{in_guillemets(anchor)}{tail}."
         )
 
@@ -2037,9 +2031,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
                     )
                 )
                 reader_parts.append(
-                    _multi_dependent_reader_sentence(
-                        state, labels, node_id, len(deps), player
-                    )
+                    _multi_dependent_reader_sentence(state, labels, node_id, player)
                 )
                 if len(multi_dependent_parts) >= _MULTI_DEPENDENT_CAP:
                     break

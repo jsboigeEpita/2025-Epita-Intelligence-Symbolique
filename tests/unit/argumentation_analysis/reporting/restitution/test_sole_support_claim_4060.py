@@ -8,8 +8,8 @@ Witnesses:
   finding, no convergence line and no act prompt states an exclusive claim
   (« seul appui », « seule justification », « perdre tout soutien » or an
   equivalent); the recorded state fields stay readable;
-- a passage that THREE others rest on is named with its number and its
-  dependents' text;
+- a passage with three recorded links is named with the dependents' text,
+  without asserting their number (#4389);
 - census: every finding builder and act prompt literal in the restitution
   modules is scanned for exclusive wording, so a new exclusive sentence turns
   it red.
@@ -262,9 +262,8 @@ def _multi_dependent_state(count: int = 3) -> SimpleNamespace:
     )
 
 
-def test_a_passage_three_others_rest_on_is_named_with_its_number() -> None:
-    """Witness: a passage that three others rest on is named with its number
-    and its dependents' text."""
+def test_a_passage_with_three_links_names_dependents_without_count() -> None:
+    """The writer gets the listed texts, not an unsupported exact count."""
     state = _multi_dependent_state(3)
     evidence = build_act3_evidence(state)
     bipolar = next(
@@ -273,14 +272,16 @@ def test_a_passage_three_others_rest_on_is_named_with_its_number() -> None:
         if f.capability == "bipolar_argumentation"
     )
     statement = bipolar.statement
-    assert "3 arguments s'appuient sur ce passage" in statement, statement
+    assert "au moins un argument parmi" in statement
+    assert not re.search(r"\b\d+\s+arguments?\b", statement)
     assert HUB_TEXT in statement
     for text in DEP_TEXTS:
         assert text in statement, text
     assert "point d'articulation" not in statement
     assert not EXCLUSIVE_RE.search(statement.lower()), statement
     prompt = build_act3_prompt(evidence)
-    assert "3 arguments s'appuient sur ce passage" in prompt
+    assert "au moins un argument parmi" in prompt
+    assert "3 arguments s'appuient sur ce passage" not in prompt
     assert not EXCLUSIVE_RE.search(prompt.lower())
 
 
@@ -324,8 +325,8 @@ def test_most_relied_on_passage_comes_first_and_the_cap_holds() -> None:
     )
     statement = finding.statement
     assert statement.index("Passage quatre") < statement.index("Passage un")
-    assert "3 arguments s'appuient sur ce passage" in statement
-    assert "2 arguments s'appuient sur ce passage" in statement
+    assert statement.count("au moins un argument parmi") == 2
+    assert not re.search(r"\b\d+\s+arguments?\b", statement)
     assert "Passage sept" not in statement
     assert statement.count("sur ce passage") == 2
 
