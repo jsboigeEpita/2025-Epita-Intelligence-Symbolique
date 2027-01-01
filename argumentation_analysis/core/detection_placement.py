@@ -37,7 +37,9 @@ passage falls in the SAME argument: two candidates mean no target (#1019).
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .reading_window import locate_quote, locate_quote_offsets
@@ -293,31 +295,71 @@ def quoted_fragments(
     return fragments
 
 
+def _written(text: str) -> str:
+    """The characters of a text that are not blank."""
+    return "".join(text.split())
+
+
+@lru_cache(maxsize=4)
+def _written_positions(document: str) -> Tuple[int, ...]:
+    """Where the document's non-blank characters stand."""
+    return tuple(i for i, char in enumerate(document) if not char.isspace())
+
+
+def _end_of_words(document: str, start: int, words: str) -> int:
+    """Where ``words``, read in the document from ``start``, end there.
+
+    #4284 — a quotation forgives the line breaks and the double spaces of the
+    document, so its length is not the length of the passage: four arguments
+    of the c30 play ended one or two characters before their own last word,
+    and a detection quoting that very sentence belonged to nobody.
+    """
+    positions = _written_positions(document)
+    last = bisect_left(positions, start) + len(_written(words)) - 1
+    if not positions or not words.strip():
+        return start + len(words)
+    return positions[min(last, len(positions) - 1)] + 1
+
+
 def argument_owners(state: Any, start: int, end: int) -> Tuple[str, ...]:
     """The identified arguments whose recorded span holds ``[start, end)``.
 
     A span is the argument's provenance: its offset in the document and
-    the quotation it was read from (#3518). An argument with no offset or
-    no quotation covers nothing — a named absence, never a guess.
+    the quotation it was read from (#3518). An argument cut from the text
+    itself records no quotation, because its text IS the passage (#4284): it
+    covers that passage when the document carries the text at that offset. It
+    answers only where no quoted argument does, since the two kinds overlap.
+    Any other argument without an offset or a quotation covers nothing — a
+    named absence, never a guess.
     """
+    document = document_text(state)
     arguments = _state_value(state, "identified_arguments")
     provenance = _state_value(state, "argument_provenance")
     if not isinstance(arguments, Mapping):
         return ()
     if not isinstance(provenance, Mapping):
         provenance = {}
-    owners: List[str] = []
-    for arg_id in arguments:
+    quoted: List[str] = []
+    cut: List[str] = []
+    for arg_id, text in arguments.items():
         entry = provenance.get(arg_id)
         if not isinstance(entry, Mapping):
             continue
         offset = entry.get("offset")
-        quote = entry.get("source_quote")
-        if not isinstance(offset, int) or not isinstance(quote, str) or not quote:
+        if not isinstance(offset, int) or offset > start:
             continue
-        if offset <= start and end <= offset + len(quote):
-            owners.append(str(arg_id))
-    return tuple(owners)
+        quote = entry.get("source_quote")
+        words = quote if isinstance(quote, str) and quote else text
+        if not isinstance(words, str) or not words:
+            continue
+        last = _end_of_words(document, offset, words)
+        if end > last:
+            continue
+        if words is quote:
+            quoted.append(str(arg_id))
+        elif _written(document[offset:last]) == _written(words):
+            cut.append(str(arg_id))
+    return tuple(quoted or cut)
 
 
 def quotation_of_document(state: Any, words: Any) -> str:
@@ -354,11 +396,10 @@ def passage_in_document(state: Any, words: Any) -> Optional[QuotedPassage]:
     if len(offsets) != 1:
         return None
     start = offsets[0]
-    spaced = re.compile(r"\s+".join(re.escape(word) for word in needle.split()))
-    match = spaced.match(document, start)
-    end = match.end() if match else min(len(document), start + len(needle))
+    end = _end_of_words(document, start, needle)
+    found = document[start:end]
     return QuotedPassage(
-        text=match.group(0) if match else needle,
+        text=found if _written(found) == _written(needle) else needle,
         start=start,
         end=end,
         owners=argument_owners(state, start, end),

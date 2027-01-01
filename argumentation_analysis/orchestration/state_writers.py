@@ -780,13 +780,13 @@ def resolve_fallacy_placement(
        argument**. The wide-net whole-text pass stamps the sentinel
        ``"whole_text"`` here; accepting it would store a dangling reference
        that matches no argument and silently undermines nothing.
-    3. text-match fallbacks (``target_argument`` / ``problematic_quote`` /
-       ``explanation``) for wide-net fallacies with no grounded id.
-    4. #4284 — the place in the document of the passage the DETECTOR gives.
-       The argument whose recorded span holds it is the target; held by none
-       or by two, the detection keeps its passage and no target. Step 3 reads
-       our own wording of the arguments, often in another language than the
-       document's, so it cannot see this.
+    3. the argument the detector words (``target_argument``), by its text.
+    4. #4284 — the place in the document of the passage the DETECTOR gives:
+       the one argument whose recorded span holds it is the target. Our own
+       wording of the arguments is often in another language than the
+       document's, so no text match can see this. Held by none or by two,
+       the text-match fallbacks (``problematic_quote`` / ``explanation``) are
+       still read; without one, the detection keeps its passage and no target.
     5. #4284 — the fragments the JUSTIFICATION itself quotes. A passage of
        twenty characters or more that the document carries exactly once
        (the rule of #2968) is a passage the detector saw. A target is set
@@ -819,19 +819,22 @@ def resolve_fallacy_placement(
             or source_arg_id in _anchored_unit_ids(state)
         ):
             target_arg_id = source_arg_id
-    for key in ("target_argument", "problematic_quote", "explanation"):
-        if target_arg_id:
-            break
-        target_arg_id = _resolve_target_arg_id(state, fallacy.get(key, ""))
+    if not target_arg_id:
+        target_arg_id = _resolve_target_arg_id(
+            state, fallacy.get("target_argument", "")
+        )
     if target_arg_id:
         return JustifiedPlacement(target_arg_id=target_arg_id)
-    # #4284 — from here on, the steps read the DOCUMENT the arguments are
-    # spans of.
+    # #4284 — the document the arguments are spans of, before any match of text.
     given_quote = str(fallacy.get("problematic_quote") or "")
     given = passage_in_document(state, given_quote)
+    if given is not None and len(given.owners) == 1:
+        return JustifiedPlacement(target_arg_id=given.owners[0])
+    for key in ("problematic_quote", "explanation"):
+        target_arg_id = _resolve_target_arg_id(state, fallacy.get(key, ""))
+        if target_arg_id:
+            return JustifiedPlacement(target_arg_id=target_arg_id)
     if given is not None:
-        if len(given.owners) == 1:
-            return JustifiedPlacement(target_arg_id=given.owners[0])
         return JustifiedPlacement(
             reason=(
                 UNATTACHED_REASON_SPREAD if given.owners else UNATTACHED_REASON_OUTSIDE

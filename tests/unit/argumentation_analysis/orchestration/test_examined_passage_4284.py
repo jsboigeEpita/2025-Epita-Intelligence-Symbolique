@@ -26,6 +26,7 @@ from argumentation_analysis.core.detection_placement import (
     PASSAGE_ORIGIN_JUSTIFICATION,
     UNATTACHED_REASON_OUTSIDE,
     UNATTACHED_REASON_SPREAD,
+    argument_owners,
     passage_in_document,
     quotation_of_document,
 )
@@ -302,6 +303,14 @@ class TestTheWordsGivenNameTheirArgument:
         assert placement.target_arg_id is None
         assert placement.reason == UNATTACHED_REASON_OUTSIDE
 
+    def test_our_own_wording_still_names_its_argument(self):
+        """Words the document does not carry, and that are an argument's."""
+        state, arg = _state()
+        ours = state.identified_arguments[arg]
+        for key in ("problematic_quote", "explanation"):
+            placement = resolve_fallacy_placement(state, {key: ours})
+            assert placement.target_arg_id == arg
+
     def test_held_by_two_arguments_they_choose_neither(self):
         state, _ = _state()
         state.add_argument(
@@ -315,6 +324,83 @@ class TestTheWordsGivenNameTheirArgument:
         )
         assert placement.target_arg_id is None
         assert placement.reason == UNATTACHED_REASON_SPREAD
+
+
+class TestWhereAnArgumentEnds:
+    """Its own words in the document, not the length of our copy of them."""
+
+    def _spaced(self):
+        state = UnifiedAnalysisState(
+            initial_text="Avant.\nLe  pont de la\n ville basse  a tenu. Après lui, rien."
+        )
+        offset = state.raw_text.index("Le  pont")
+        quote = "Le pont de la ville basse a tenu."
+        arg = state.add_argument(
+            "Notre phrase sur l'ouvrage.",
+            producer="agent_extract",
+            source_quote=quote,
+            offset=offset,
+        )
+        return state, arg, quote
+
+    def test_the_document_s_extra_blanks_belong_to_it(self):
+        state, arg, quote = self._spaced()
+        assert quote not in state.raw_text
+        found = passage_in_document(state, quote)
+        assert found is not None and found.owners == (arg,)
+        assert found.text == "Le  pont de la\n ville basse  a tenu."
+        assert state.raw_text[found.start : found.end] == found.text
+        assert argument_owners(state, found.start, found.end) == (arg,)
+
+    def test_the_words_after_it_do_not(self):
+        state, _, quote = self._spaced()
+        found = passage_in_document(state, f"{quote} Après")
+        assert found is not None and found.owners == ()
+
+    def test_an_argument_cut_from_the_text_covers_its_own_words(self):
+        """It records no quotation: its text is the passage."""
+        state, _ = _state()
+        cut = state.add_argument(
+            f"{_MILLER} {_LAMP}",
+            producer="kb_heuristic",
+            offset=_DOCUMENT.index(_MILLER),
+        )
+        found = passage_in_document(state, _LAMP)
+        assert found is not None and found.owners == (cut,)
+
+    def test_a_sentence_of_ours_at_that_place_covers_nothing(self):
+        state, _ = _state()
+        state.add_argument(
+            "Une phrase de nous, posée à la place du meunier, sans ses mots à lui.",
+            producer="kb_heuristic",
+            offset=_DOCUMENT.index(_MILLER),
+        )
+        found = passage_in_document(state, _MILLER[:40])
+        assert found is not None and found.owners == ()
+
+    def test_the_quoted_argument_answers_before_the_cut_one(self):
+        """The two kinds overlap: two answers would leave no target."""
+        state, arg = _state()
+        state.add_argument(f"{_BRIDGE} {_TWICE}", producer="kb_heuristic", offset=0)
+        found = passage_in_document(state, _BRIDGE)
+        assert found is not None and found.owners == (arg,)
+        placement = resolve_fallacy_placement(
+            state, {"explanation": _SILENT, "problematic_quote": _BRIDGE}
+        )
+        assert placement.target_arg_id == arg
+
+    def test_the_argument_the_detector_words_comes_first(self):
+        state, _ = _state()
+        other = state.add_argument("Le phare éclaire la côte chaque nuit.")
+        placement = resolve_fallacy_placement(
+            state,
+            {
+                "explanation": _SILENT,
+                "target_argument": "Le phare éclaire la côte chaque nuit.",
+                "problematic_quote": _BRIDGE,
+            },
+        )
+        assert placement.target_arg_id == other
 
 
 class TestOnlyTheDocumentIsQuoted:
