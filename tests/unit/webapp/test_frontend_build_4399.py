@@ -49,9 +49,11 @@ def _make_project(
     source.write_text("export default () => null;", encoding="utf-8")
     if stale:
         # The build was written yesterday; the source was written since.
+        # The two built files are named — no walk of the made-up tree
+        # (the walk inventory #2607 lists every recursive walk of the tests).
         yesterday = time.time() - 86400
-        for path in build.rglob("*"):
-            os.utime(path, (yesterday, yesterday))
+        for built in (build / "index.html", build / "static.js"):
+            os.utime(built, (yesterday, yesterday))
     else:
         # The build was written after the sources it was made from.
         older = time.time() - 86400
