@@ -102,6 +102,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from scripts.dataset import act_health  # noqa: E402
 from scripts.dataset import writer_lock  # noqa: E402
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
@@ -908,11 +909,72 @@ def _finished_signature_data(signature: Any) -> bool:
 
 
 def finished_signature(path: Path) -> bool:
-    """Only a readable signature with a successful outcome is complete."""
+    """Only a readable signature with a successful outcome is complete.
+
+    The outcome alone: a document with no acts by design (``non_argumentative``)
+    and an ordinary success read the same here. #4367 — a PAIR is judged by
+    ``finished_pair``, which reads the state under the signature too.
+    """
     try:
         return _finished_signature_data(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return False
+
+
+def empty_act_reason(signature: Any, state: Any) -> Optional[Dict[str, Any]]:
+    """#4367 — the empty act and what the writer recorded, or ``None``.
+
+    Two shapes reach here. The batch writes its finding in the outcome
+    (``degraded_empty_act``, with the act and the reason). A signature
+    written before #4367 says ``ok`` over the same state: the rule is then
+    read from the state, as the judge reads it. A cut, a death and a
+    document with no acts by design name nothing.
+    """
+    if not isinstance(signature, dict):
+        return None
+    outcome = signature.get("outcome")
+    if (
+        isinstance(outcome, dict)
+        and outcome.get("status") == act_health.EMPTY_ACT_STATUS
+    ):
+        return {
+            "act": outcome.get("act"),
+            "empty_acts": list(outcome.get("empty_acts") or []),
+            "trace": outcome.get("trace"),
+            "reason": outcome.get("reason"),
+        }
+    if (
+        not _finished_signature_data(signature)
+        or signature.get("document_classification") == "non_argumentative"
+    ):
+        return None
+    return act_health.empty_act_finding(state)
+
+
+def finished_state(signature: Any, state: Any) -> bool:
+    """#4367 — finished is what the outcome says AND what the state holds.
+
+    A signature the batch called finished is not, when the analysis ended
+    with an empty act: the judge refuses that state (#3458, #3817), and the
+    rule is its own, ``scripts.dataset.act_health`` — one rule, three
+    readers. Such a document is drawn again by a resume.
+    """
+    return (
+        _finished_signature_data(signature)
+        and empty_act_reason(signature, state) is None
+    )
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def finished_pair(signature_path: Path, state_path: Path) -> bool:
+    """``finished_state`` over two files; what does not read is not finished."""
+    return finished_state(_read_json(signature_path), _read_json(state_path))
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
@@ -949,17 +1011,20 @@ def harvest_finished(
         reading = source_root / "readings" / f"{doc}.json"
         target_state = cfg.states_dir / state.name
         target_signature = cfg.signatures_dir / signature.name
-        if target_state.is_file() and finished_signature(target_signature):
+        if target_state.is_file() and finished_pair(target_signature, target_state):
             continue
         try:
             if state.stat().st_mtime < started or signature.stat().st_mtime < started:
                 continue
             signature_bytes = signature.read_bytes()
             state_bytes = state.read_bytes()
-            if not _finished_signature_data(json.loads(signature_bytes)):
+            # #4367 — the state is read with the outcome: an analysis that
+            # ended with an empty act is not a finished pair. Reading it is
+            # also what refuses a partial state.
+            state_data = json.loads(state_bytes)
+            if not finished_state(json.loads(signature_bytes), state_data):
                 continue
-            # Do not publish a partial state or bytes changed while reading.
-            json.loads(state_bytes)
+            # Do not publish bytes changed while reading.
             if (
                 signature.read_bytes() != signature_bytes
                 or state.read_bytes() != state_bytes
@@ -987,6 +1052,8 @@ def harvest(
 
     ``missing`` includes absent, unreadable and unsuccessful pairs; ``stale``
     identifies source pairs older than the start. Either stops the cycle.
+    #4367 — a pair whose analysis ended with an empty act counts as missing,
+    whether the batch wrote it ``ok`` or under its own status.
     """
     source_root = source_root if source_root is not None else cfg.kb_root
     harvest_finished(cfg, panel, started, source_root)
@@ -994,7 +1061,7 @@ def harvest(
     for doc in panel:
         state = cfg.states_dir / f"state_full_{doc}.json"
         signature = cfg.signatures_dir / f"signature_{doc}.json"
-        if state.is_file() and finished_signature(signature):
+        if state.is_file() and finished_pair(signature, state):
             report["copied"].append(doc)
             continue
         sources = (
@@ -1012,14 +1079,67 @@ def harvest(
 
 
 def kept_documents(cfg: Config, panel: Sequence[str]) -> List[str]:
-    """Panel documents the cycle holds finished: a state, and a signature whose
-    outcome is ``ok`` or ``non_argumentative``."""
+    """Panel documents the cycle holds finished: a state whose analysis did
+    not end with an empty act, and a signature whose outcome is ``ok`` or
+    ``non_argumentative`` (#4367 — the judge's rule, read on the state)."""
     return [
         doc
         for doc in panel
-        if (cfg.states_dir / f"state_full_{doc}.json").is_file()
-        and finished_signature(cfg.signatures_dir / f"signature_{doc}.json")
+        if finished_pair(
+            cfg.signatures_dir / f"signature_{doc}.json",
+            cfg.states_dir / f"state_full_{doc}.json",
+        )
     ]
+
+
+def empty_act_documents(
+    cfg: Config, panel: Sequence[str], source_root: Optional[Path] = None
+) -> List[Dict[str, Any]]:
+    """#4367 — the panel's documents whose analysis ended with an empty act,
+    each with the act and what the writer recorded.
+
+    Two places hold a document's pair: the cycle (what it keeps) and the
+    run's output (what it just drew). The cycle's pair is read first — when
+    both read, it is the one a finished pair was copied over.
+    """
+    source_root = source_root if source_root is not None else cfg.kb_root
+    found: List[Dict[str, Any]] = []
+    for doc in panel:
+        pairs = (
+            (cfg.signatures_dir, cfg.states_dir),
+            (source_root / "signatures", source_root / "state_dumps"),
+        )
+        for signature_dir, state_dir in pairs:
+            signature = _read_json(signature_dir / f"signature_{doc}.json")
+            state = _read_json(state_dir / f"state_full_{doc}.json")
+            if signature is None or state is None:
+                continue
+            finding = empty_act_reason(signature, state)
+            if finding is not None:
+                found.append({"document": doc, **finding})
+            break
+    return found
+
+
+def map_missing_documents(
+    cfg: Config, documents: Sequence[str]
+) -> List[Dict[str, Any]]:
+    """#4367 — finished documents whose card was not read. #4257 keeps them
+    finished (their acts are whole); the record says which, and why. A run
+    that asked for no card carries none, and names nothing."""
+    found: List[Dict[str, Any]] = []
+    for doc in documents:
+        signature = _read_json(cfg.signatures_dir / f"signature_{doc}.json")
+        card = signature.get("argument_map") if isinstance(signature, dict) else None
+        if isinstance(card, dict) and card.get("status") != "completed":
+            found.append(
+                {
+                    "document": doc,
+                    "status": card.get("status"),
+                    "cause": card.get("cause"),
+                }
+            )
+    return found
 
 
 def close_cut_run(
@@ -1184,7 +1304,10 @@ def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     if record.get("memory_stop") and not complete:
         return f"pipeline memory stop: {record['memory_stop']}; harvest incomplete"
     if rc != 0 and not record.get("memory_stop") and not (writer_gone and complete):
-        return f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
+        return (
+            f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
+            f"{_empty_act_note(record)}"
+        )
     before, after = str(record.get("head")), str(record.get("head_after"))
     if before != after:
         return (
@@ -1194,9 +1317,34 @@ def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     if harvested.get("missing") or harvested.get("stale"):
         return (
             f"harvest incomplete: {harvested.get('missing')} missing, "
-            f"{harvested.get('stale')} older than the run"
+            f"{harvested.get('stale')} older than the run{_empty_act_note(record)}"
         )
     return None
+
+
+def _empty_act_note(record: Mapping[str, Any]) -> str:
+    """#4367 — the end of a problem message, naming the documents whose
+    analysis ended with an empty act; empty when there are none.
+
+    "No paid judge on a failed batch" and "harvest incomplete" do not say
+    what to do next: these documents are not broken, they are unfinished,
+    and a resume draws them again.
+    """
+    empty_act = record.get("empty_act")
+    if not isinstance(empty_act, list) or not empty_act:
+        return ""
+    named = ", ".join(
+        (
+            "{} ({})".format(item.get("document"), item.get("act"))
+            if isinstance(item, dict)
+            else str(item)
+        )
+        for item in empty_act
+    )
+    return (
+        f" — {len(empty_act)} document(s) ended with an empty act: {named}; "
+        "a resume draws them again"
+    )
 
 
 def unharvested(cfg: Config, panel: Sequence[str]) -> List[str]:
@@ -2212,6 +2360,11 @@ def run_cycle(
             )
             head_after = at_start["head"]
         log = Path(runs[-1]["log"])
+        # #4367 — what the harvest count cannot say: which documents ended
+        # with an empty act (not finished — a resume draws them again), and
+        # which finished without their card (#4257 keeps them finished).
+        empty_act = empty_act_documents(cfg, panel, Path(runs[-1]["output_root"]))
+        map_missing = map_missing_documents(cfg, report["copied"])
         # #3540 ask 3 — the native-failure watch rides the pipeline record
         # beside the verdict: each family's count read from the log, or the
         # absence named. Ask 4: a count that meets a trigger is printed with
@@ -2239,6 +2392,8 @@ def run_cycle(
             "computed_spend": computed_spend,
             "seconds": seconds,
             "harvest": {key: len(value) for key, value in report.items()},
+            "empty_act": empty_act,
+            "map_missing": map_missing,
             # #3851 — the comparison that was made before the run, and the
             # declaration that let it through: a resumed cycle reads them
             # back here.
@@ -2260,6 +2415,8 @@ def run_cycle(
             **record,
             missing_documents=report["missing"],
             stale_documents=report["stale"],
+            empty_act_documents=empty_act,
+            map_missing_documents=map_missing,
             # #3658 ask 2 — a PASS with replies cut at the token cap must be
             # visible without opening the state.
             length_stop_phases=length_stop_phases(cfg.states_dir, report["copied"]),
