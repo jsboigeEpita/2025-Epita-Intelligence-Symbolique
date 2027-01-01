@@ -694,8 +694,8 @@ def _format_strategic_block(
     COMPLETED profile (#3385) is named as such, next to the winner itself.
 
     #3989 — the names and the prose travel through the check: a place the
-    document contradicts is stated as the document's own. A quote is never
-    touched: it is the document's words.
+    document contradicts is stated as the document's own. A quotation is
+    withheld when its attribution to an unlocated player is not established.
     """
     read = read or {}
 
@@ -772,8 +772,13 @@ def _format_strategic_block(
                 if name_words
                 else ""
             )
+            # A name in one sentence cannot justify quoting another one.
+            # Terminal punctuation is allowed; internal boundaries are not.
+            one_sentence = not re.search(r"[.!?\n]", offered.rstrip(".!? \t\r\n"))
             quote_names_player = bool(
-                name_pattern and re.search(name_pattern, sentence, re.IGNORECASE)
+                one_sentence
+                and name_pattern
+                and re.search(name_pattern, sentence, re.IGNORECASE)
             )
             is_speaker = bool(
                 raw_name.strip()

@@ -49,6 +49,16 @@ def test_name_in_verified_source_sentence_keeps_quote():
     assert quote not in _format_strategic_block(read, source_text=text)
 
 
+def test_name_in_first_sentence_does_not_authorize_a_second_sentence():
+    quote = "Camille Martin répond. Une autre personne intervient."
+    read = _read("Camille Martin", quote)
+    read["players"][0]["offset"] = 0
+    assert quote not in _format_strategic_block(read, source_text=quote)
+    assert quote in _format_strategic_block(
+        read, source_text=quote, speaker=SpeakerRecord(value="Camille Martin")
+    )
+
+
 def test_checked_player_keeps_the_checked_passage():
     block = _format_strategic_block(
         _read("Camille Martin", "Une autre personne parle."),
