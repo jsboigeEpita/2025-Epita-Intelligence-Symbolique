@@ -1764,8 +1764,8 @@ def _axis_label(capability: str) -> str:
     return _ABSENT_DIMENSION_LABELS.get(capability, capability.replace("_", " "))
 
 
-def _cycle_phrase(nodes: List[str]) -> str:
-    """French prose naming a support-cycle group as circular authority (#1645).
+def _cycle_phrase(nodes: List[str], held: bool = False) -> str:
+    """French prose stating a support-cycle group, and naming its figure (#1645).
 
     ``nodes`` is a sorted list of opaque argument identifiers locked in a
     mutual-support cycle (a non-trivial SCC of the support digraph). The
@@ -1774,19 +1774,64 @@ def _cycle_phrase(nodes: List[str]) -> str:
     « autorité circulaire » is appended so the structural figure is NAMED, not
     merely described — this is the projection no attack-only axis or LLM fallacy
     detector can produce.
+
+    #4408 — the phrase states the cycle and NOTHING more. The old wording
+    (« sans ancrage externe ») asserted the ABSENCE of an external anchor,
+    which the cycle alone cannot establish: a recorded support coming from
+    outside the cycle contradicts it, and the absence of a recorded support is
+    not proof that no anchor exists. The recorded external support, when the
+    record holds one, is named by the caller — a recorded fact, read from the
+    edges.
+
+    ``held`` is True when the record holds such a support. The figure is then
+    left out (review of #4416): « A et B se soutiennent mutuellement (autorité
+    circulaire), C soutient A » named a circular authority and, in the same
+    breath, what holds it. A cycle the record shows held by something else is
+    a support cycle; the words stay only when no outside support is recorded,
+    and they are never a claim that there is none.
     """
+    figure = "" if held else " (autorité circulaire)"
     if len(nodes) == 1:
-        return (
-            f"« {nodes[0]} » se soutient lui-même, sans ancrage externe "
-            f"(autorité circulaire)"
-        )
+        return f"« {nodes[0]} » se soutient lui-même{figure}"
     if len(nodes) == 2:
         return (
-            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement, "
-            f"sans ancrage externe (autorité circulaire)"
+            f"« {nodes[0]} » et « {nodes[1]} » se soutiennent mutuellement" f"{figure}"
         )
     joined = ", ".join(f"« {n} »" for n in nodes)
-    return f"{joined} forment un cycle de soutien sans ancrage externe (autorité circulaire)"
+    return f"{joined} forment un cycle de soutien{figure}"
+
+
+def _cycle_external_supporters(
+    supports: Any, cycle_ids: Sequence[str]
+) -> List[Tuple[str, str]]:
+    """The recorded supports that reach the cycle from outside it (#4408).
+
+    ``supports`` is the entry's list of ``[source, target]`` pairs — the
+    support edges the frame recorded. A pair whose TARGET is a member of the
+    cycle and whose SOURCE is not is an incoming support from outside it: the
+    record shows the cycle is held by something else, which is exactly what
+    the cycle alone cannot tell. Nothing is inferred: a pair that is not
+    recorded says nothing, and the absence of a pair never proves that no
+    anchor exists.
+    """
+    members = {str(node).strip() for node in cycle_ids if str(node).strip()}
+    found: List[Tuple[str, str]] = []
+    if not members or not isinstance(supports, (list, tuple)):
+        return found
+    for pair in supports:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            continue
+        source = str(pair[0]).strip()
+        target = str(pair[1]).strip()
+        if not source or not target:
+            continue
+        if (
+            target in members
+            and source not in members
+            and (source, target) not in found
+        ):
+            found.append((source, target))
+    return found
 
 
 def _player_for_point(
@@ -1912,9 +1957,10 @@ def _cycle_reader_sentence(
 ) -> str:
     """What the act says of passages that hold each other up (#4115).
 
-    States the recorded relation and stops there: « sans ancrage externe » is
-    a claim about everything the lens did not record, so it stays in the full
-    form. Every passage is quoted or the act prints no line.
+    States the recorded relation and stops there: the absence of an external
+    anchor is a claim about everything the lens did not record (#4408), so
+    neither the reader's sentence nor the writers' statement carries it. Every
+    passage is quoted or the act prints no line.
     """
     if len(node_ids) < 2:
         return ""
@@ -1985,23 +2031,35 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             continue
         entry_labels = entry.get("argument_labels")
         labels = entry_labels if isinstance(entry_labels, dict) else {}
+        supports = entry.get("supports") or []
         for group in entry.get("support_cycles") or []:
             if not isinstance(group, list):
                 continue
+            cycle_ids = [str(n).strip() for n in group if str(n).strip()]
             nodes = [
-                _truncate(
-                    _resolve_unit_label(labels, str(n).strip()), _SUPPORT_NODE_CAP
-                )
-                for n in group
-                if str(n).strip()
+                _truncate(_resolve_unit_label(labels, node_id), _SUPPORT_NODE_CAP)
+                for node_id in cycle_ids
             ]
             if nodes:
-                cycle_parts.append(_cycle_phrase(nodes))
-                reader_parts.append(
-                    _cycle_reader_sentence(
-                        state, labels, [str(n).strip() for n in group if str(n).strip()]
-                    )
-                )
+                # #4408 — the recorded edges, read once: a support coming
+                # from outside the cycle is named (a recorded fact), and the
+                # phrase never claims the cycle has no external anchor.
+                external = _cycle_external_supporters(supports, cycle_ids)
+                clauses = [
+                    f"« {_truncate(_resolve_unit_label(labels, source), _SUPPORT_NODE_CAP)} »"
+                    f" soutient « {_truncate(_resolve_unit_label(labels, target), _SUPPORT_NODE_CAP)} »"
+                    for source, target in external
+                    if _resolve_unit_label(labels, source)
+                    and _resolve_unit_label(labels, target)
+                ]
+                # A cycle an outside support holds is not named a circular
+                # authority (review of #4416): the figure would contradict
+                # the clause that follows it.
+                phrase = _cycle_phrase(nodes, held=bool(clauses))
+                if clauses:
+                    phrase = f"{phrase} — {', '.join(clauses)}"
+                cycle_parts.append(phrase)
+                reader_parts.append(_cycle_reader_sentence(state, labels, cycle_ids))
                 if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
                     break
         if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
@@ -2424,18 +2482,31 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
             t = _truncate(str(target).strip(), _FORMALISM_NODE_CAP)
             if not t:
                 continue
-            named = [
-                _truncate(str(a).strip(), _FORMALISM_NODE_CAP)
-                for a in attackers
-                if str(a).strip()
-            ]
+            # #4407 — a coalition is a set of DISTINCT members: the same
+            # attacker twice is one attacker. The membership read here is the
+            # recorded one (the ids), before the display truncation (120
+            # characters, privacy HARD) — and the count the statement shows
+            # is the count of that distinct membership. A coalition of ONE
+            # distinct member is not a coalition at all: it is the unary
+            # attack, nothing SETAF-specific, and it says so.
+            distinct: List[str] = []
+            for attacker in attackers:
+                member = str(attacker).strip()
+                if member and member not in distinct:
+                    distinct.append(member)
+            if len(distinct) < 2:
+                continue
+            named = [_truncate(member, _FORMALISM_NODE_CAP) for member in distinct]
             named = [n for n in named if n]
             if len(named) < 2 or not t:
                 continue
             # #3162 — reducible when a PROPER subset of the coalition already
             # attacks the same target in this frame (unary or smaller
             # coalition). The empty set is never stored, so ``<`` is enough.
-            members = frozenset(str(a).strip() for a in attackers if str(a).strip())
+            # #4407 — the subset is read on the SAME distinct membership the
+            # statement shows (a frozenset of the recorded members), so a
+            # repeated attacker cannot make a coalition look irreducible.
+            members = frozenset(distinct)
             proper_subset = any(
                 other < members for other in frame_index.get(str(target).strip(), [])
             )
@@ -2452,7 +2523,7 @@ def _setaf_finding(state: Any) -> Optional[StructuredArgFinding]:
             reader_parts.append(
                 _setaf_reader_sentence(
                     state,
-                    [str(a).strip() for a in attackers if str(a).strip()],
+                    distinct,
                     str(target).strip(),
                     side,
                 )

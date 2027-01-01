@@ -43,8 +43,11 @@ class NativeDungDecoding(NamedTuple):
     **out** of the grounded labelling — attacked by an argument **in** it
     (#3153: absence from the accepted extension is not rejection).
     ``non_concluable`` lists the semantics labels of native frameworks whose
-    extension or attack graph could not be decoded (honest unknown — no
-    verdict).
+    **extension** could not be decoded (honest unknown — no verdict).
+    ``graph_undecodable`` lists the semantics labels of native frameworks
+    whose extension IS readable but whose **attack graph** is not (#4406:
+    the two causes are different facts; a reader told « the extension is
+    undecodable » because the graph is unreadable is told a falsehood).
     ``undecided_by_arg`` maps opaque arg_id → semantics label for arguments
     the graph does **not** settle (mutual attack, or attacked only by an
     undecided argument): a finding, never a rejection.
@@ -58,6 +61,7 @@ class NativeDungDecoding(NamedTuple):
     non_concluable: List[str]
     undecided_by_arg: Dict[str, str]
     credulously_accepted: Dict[str, str]
+    graph_undecodable: Tuple[str, ...] = ()
 
 
 def is_native_dung_framework(fw: Any) -> bool:
@@ -309,9 +313,17 @@ def decode_native_dung(state: Any) -> NativeDungDecoding:
     settle (``undec`` — recorded as undecided, never as a rejection). An
     undecided argument some accepted extension contains is additionally
     recorded as credulously accepted.
+
+    #4406: the extension and the attack graph are two different objects and
+    they fail apart. ``non_concluable`` keeps the frameworks whose EXTENSION
+    cannot be read; ``graph_undecodable`` carries the frameworks whose
+    extension reads fine under a graph that cannot be read. A surface that
+    reads the first list as « the extension is undecodable » is right about
+    the first and wrong about the second.
     """
     rejected: Dict[str, str] = {}
     non_concluable: List[str] = []
+    graph_undecodable: List[str] = []
     undecided: Dict[str, str] = {}
     credulous: Dict[str, str] = {}
     frameworks = getattr(state, "dung_frameworks", {}) or {}
@@ -323,8 +335,15 @@ def decode_native_dung(state: Any) -> NativeDungDecoding:
         label = native_semantics_label(fw)
         accepted = decode_accepted_members(fw.get("extensions"))
         labelling = grounded_labelling(fw)
-        if accepted is None or labelling is None:
+        # #4406 — the two causes are told apart. An extension that cannot be
+        # read IS an undecodable extension; an extension that reads fine
+        # under a graph that cannot be read is NOT one — the graph is what
+        # fails, and a reader told otherwise is told a falsehood.
+        if accepted is None:
             non_concluable.append(label)
+            continue
+        if labelling is None:
+            graph_undecodable.append(label)
             continue
         # ONE home for the rejection rule (#3153): the aggregate reads
         # ``rejected_from_framework`` like the Act II trace does, so the two
@@ -339,7 +358,9 @@ def decode_native_dung(state: Any) -> NativeDungDecoding:
     for arg in rejected:
         undecided.pop(arg, None)
         credulous.pop(arg, None)
-    return NativeDungDecoding(rejected, non_concluable, undecided, credulous)
+    return NativeDungDecoding(
+        rejected, non_concluable, undecided, credulous, tuple(graph_undecodable)
+    )
 
 
 def select_primary_native(frameworks: Any) -> Optional[Dict[str, Any]]:
