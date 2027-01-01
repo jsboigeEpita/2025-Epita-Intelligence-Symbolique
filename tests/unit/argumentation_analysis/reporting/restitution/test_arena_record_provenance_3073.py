@@ -99,8 +99,9 @@ def test_no_inferred_field_sits_under_a_verified_heading():
     assert (
         "DONNÉES VERIFIÉES DANS LE STATE" not in p3
     ), "the Acte III heading says 'verified' while the INFÉRÉE arena line lives under it"
-    assert "DONNÉES DU STATE" in p1, "the provenance-labelled heading"
-    assert "DONNÉES DU STATE" in p3, "the provenance-labelled heading (Acte III)"
+    heading = "DONNÉES — chaque bloc dit d'où il vient"
+    assert heading in p1, "the provenance-labelled heading"
+    assert heading in p3, "the provenance-labelled heading (Acte III)"
 
 
 def test_act2_heading_names_its_blocks_it_does_not_verify_them():

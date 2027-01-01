@@ -35,10 +35,6 @@ from typing import Any, Dict, Iterable
 #: silently accepting an unlabelled claim.
 MODEL_KNOWLEDGE_BASIS = "model_knowledge"
 
-#: French label the restitution renders. The report is French; the state stays
-#: language-neutral so an English renderer can map it differently.
-MODEL_KNOWLEDGE_LABEL_FR = "savoir du modèle"
-
 #: Basis written by a producer that read the document itself. Kept distinct so
 #: a reader can tell "the text says it" from "the model knows it" without
 #: parsing prose.
@@ -113,7 +109,6 @@ __all__ = [
     "ABSENCE_IN_THE_TEXT_RULE",
     "ABSENCE_SCOPE_RULE",
     "MODEL_KNOWLEDGE_BASIS",
-    "MODEL_KNOWLEDGE_LABEL_FR",
     "TEXT_BASIS",
     "stamp_basis",
 ]

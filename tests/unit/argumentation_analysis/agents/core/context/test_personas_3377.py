@@ -478,7 +478,7 @@ class TestActeIConsumesTheRead:
         )
         prompt = build_act1_prompt(evidence)
 
-        assert "SAVOIR DU MODÈLE" in prompt
+        assert "« connue par ailleurs » = une position sans citation" in prompt
         assert "Gagnant CALCULÉ (Condorcet) : A" in prompt
         # #3524 — the witness is stated as an ORDERING of the mover's ballot,
         # never as the player's stance on the subject.
