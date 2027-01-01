@@ -184,8 +184,10 @@ class TestAppendixSurfacesHonestAbsent:
             assert cap in line
 
         rendered = render_appendix(mapping)
-        assert "arg_structuree" in rendered
+        assert "arg structuree" in rendered
         assert "absent" in rendered
+        for cap, _writer in _WRITERS:
+            assert cap.replace("_", " ") in rendered
 
     def test_appendix_indisponible_when_no_structured_arg_run(self):
         state = _new_state()

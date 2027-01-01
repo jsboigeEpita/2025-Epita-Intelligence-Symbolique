@@ -2720,10 +2720,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
     def record_semantic_index_status(self, status: str, cause: str = "") -> None:
         """Record what the semantic lens did (#4420).
 
-        ``status`` is ``ran`` or ``skipped``; ``cause`` says why it was
-        skipped, in the words of the provider's refusal, already redacted by
-        the writer that records it. A lens that was refused is not a lens that
-        was silent: the state keeps the difference, and the report's
+        ``status`` is ``ran`` or ``skipped``; ``cause`` is the CODE of the
+        closed list (``skip_causes.SKIP_CAUSE_SENTENCES``) that says why it
+        was skipped, or ``not_declared`` — never the provider's message, which
+        may carry an address or a key. A lens that was refused is not a lens
+        that was silent: the state keeps the difference, and the report's
         provenance annex reads it.
         """
         self.semantic_index_status = {"status": str(status), "cause": str(cause)}

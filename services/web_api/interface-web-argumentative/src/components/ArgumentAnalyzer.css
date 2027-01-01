@@ -1028,6 +1028,34 @@
   height: 0.5rem;
 }
 
+.report-text details {
+  margin: 0.75rem 0;
+}
+
+.report-text summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.report-text table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.report-text th,
+.report-text td {
+  border: 1px solid currentColor;
+  padding: 0.4rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.report-text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .report-map-status {
   margin-top: 1rem;
   color: var(--text-secondary);
