@@ -42,7 +42,9 @@ c30. A scoped limit is recorded separately below; it is not a universal claim ab
 ## Lens contribution: a scoped architectural limit
 
 ASPIC+ has no independent finding reaching the reader on the panel in the
-coordinator's c28 reading (#3882). Of 20 sampled passages pairing a fallacy
+coordinator's c28 reading (#3882). In a separate attack-target reading, 8 of
+21 framework attacks were right (#1649); this is not the same sample as the
+20 passages below. Of 20 sampled passages pairing a fallacy
 with another lens, at most 11 added anything and at least two were false, so
 the proposed two-finding sentence failed its predeclared bar. On passages
 without a fallacy, 16 undercuts repeated counter-arguments already available to
