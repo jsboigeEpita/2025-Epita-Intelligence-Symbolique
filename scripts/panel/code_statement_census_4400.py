@@ -147,6 +147,99 @@ def delp_sources_verdict(state: Mapping[str, Any], statement: str) -> str:
     return "true"
 
 
+def delp_coverage_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Recompute the recorded text join and FOL unit counts independently."""
+    claims = re.findall(
+        r"ligne (\d+) \(règle (?:stricte|défaisable)\) — « (all|some|none|unjoined|unsourced) »[^;]*?(?: : (\d+)/(\d+))?(?= ;| \(sur |$)",
+        statement,
+    )
+    if not claims or len(claims) != len(re.findall(r"ligne \d+", statement)):
+        return "unknown"
+    reports = state.get("formal_synthesis_reports")
+    first = reports[0] if isinstance(reports, list) and reports else None
+    phases = first.get("phase_results") if isinstance(first, dict) else None
+    delp = phases.get("delp_reasoning") if isinstance(phases, dict) else None
+    extract = phases.get("extract") if isinstance(phases, dict) else None
+    sources = delp.get("program_sources") if isinstance(delp, dict) else None
+    arguments = extract.get("arguments") if isinstance(extract, dict) else None
+    identified = state.get("identified_arguments")
+    fol = state.get("fol_analysis_results")
+    if not all(
+        (
+            isinstance(sources, list),
+            isinstance(arguments, list),
+            isinstance(identified, dict),
+            isinstance(fol, list),
+        )
+    ):
+        return "unknown"
+    assert isinstance(sources, list) and isinstance(arguments, list)
+    assert isinstance(identified, dict) and isinstance(fol, list)
+
+    def normalized(value: Any) -> str:
+        return " ".join(str(value or "").lower().split())
+
+    inventory = []
+    for arg in arguments:
+        text = arg.get("text", "") if isinstance(arg, dict) else arg
+        if isinstance(text, str) and text.strip():
+            inventory.append(arg)
+            if len(inventory) == 40:
+                break
+    covered: set[str] = set()
+    for record in fol:
+        if not isinstance(record, dict):
+            continue
+        formulas, formula_sources = record.get("formulas"), record.get(
+            "formula_sources"
+        )
+        if not isinstance(formulas, list) or not isinstance(formula_sources, list):
+            continue
+        for formula, cited in zip(formulas, formula_sources):
+            if not isinstance(formula, str) or not formula.strip():
+                continue
+            for unit in cited if isinstance(cited, list) else [cited]:
+                if isinstance(unit, str) and unit:
+                    covered.add(unit)
+    for number, coverage, numerator, denominator in claims:
+        index = int(number) - 1
+        if index < 0 or index >= len(sources) or not isinstance(sources[index], list):
+            return "unknown"
+        source_ids = [s for s in sources[index] if isinstance(s, str)]
+        joined: set[str] = set()
+        for source in source_ids:
+            match = re.fullmatch(r"arg([1-9]\d*)", source)
+            if not match or int(match.group(1)) > len(inventory):
+                continue
+            arg = inventory[int(match.group(1)) - 1]
+            quote = normalized(arg.get("source_quote")) if isinstance(arg, dict) else ""
+            if quote:
+                joined.update(
+                    str(key)
+                    for key, text in identified.items()
+                    if quote in normalized(text)
+                )
+        found = len(joined & covered)
+        actual = (
+            "unsourced"
+            if not source_ids
+            else (
+                "unjoined"
+                if not joined
+                else "all" if found == len(joined) else "some" if found else "none"
+            )
+        )
+        if actual != coverage:
+            return "false"
+        if actual in ("all", "some", "none") and (
+            not numerator
+            or not denominator
+            or (int(numerator), int(denominator)) != (found, len(joined))
+        ):
+            return "false"
+    return "true"
+
+
 def delp_recorded_answers_verdict(state: Mapping[str, Any], statement: str) -> str:
     """Check named YES/NO answers only, not strict exclusion or dialectic."""
     markers = re.findall(
@@ -738,6 +831,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts[f"delp_lines_{verdict}"] += 1
             verdict = delp_sources_verdict(state, finding.statement)
             counts[f"delp_sources_{verdict}"] += 1
+            verdict = delp_coverage_verdict(state, finding.statement)
+            counts[f"delp_coverage_{verdict}"] += 1
         if capability == "delp_reasoning":
             counts["delp_answers_said"] += 1
             verdict = delp_recorded_answers_verdict(state, finding.statement)
@@ -877,6 +972,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"delp.recorded_sources said={totals['delp_lines_said']} "
         f"true={totals['delp_sources_true']} false={totals['delp_sources_false']} "
         f"unknown={totals['delp_sources_unknown']}"
+    )
+    print(
+        f"delp.recorded_text_coverage said={totals['delp_lines_said']} "
+        f"true={totals['delp_coverage_true']} false={totals['delp_coverage_false']} "
+        f"unknown={totals['delp_coverage_unknown']}"
     )
     print(
         f"delp.recorded_named_answers said={totals['delp_answers_said']} "

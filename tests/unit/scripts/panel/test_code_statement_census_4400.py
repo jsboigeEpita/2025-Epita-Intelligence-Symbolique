@@ -174,6 +174,24 @@ def test_delp_source_presence_is_not_a_coverage_join():
     assert check(state, statement) == "unknown"
 
 
+def test_delp_text_coverage_checks_join_and_fraction():
+    phase = {
+        "delp_reasoning": {"program_sources": [["arg1"]]},
+        "extract": {"arguments": [{"text": "claim", "source_quote": "phrase"}]},
+    }
+    state = {
+        "formal_synthesis_reports": [{"phase_results": phase}],
+        "identified_arguments": {"u1": "a phrase here", "u2": "another phrase"},
+        "fol_analysis_results": [{"formulas": ["p"], "formula_sources": [["u1"]]}],
+    }
+    statement = "ligne 1 (règle stricte) — « some », certaines unités : 1/2"
+    check = census.delp_coverage_verdict
+    assert check(state, statement) == "true"
+    assert check(state, statement.replace("1/2", "2/2")) == "false"
+    assert check(state, statement.replace("some", "all")) == "false"
+    assert check({}, statement) == "unknown"
+
+
 def test_delp_named_answers_check_records_not_dialectic():
     answers = [{"query": "a", "answer": "YES"}, {"query": "b", "answer": "NO"}]
     state = {
