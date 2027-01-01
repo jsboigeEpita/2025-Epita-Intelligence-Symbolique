@@ -144,6 +144,26 @@ second document using c30 states, for pipeline and delegation; it is not yet
 available here. No architectural winner or exhaustion follows from these
 measurements.
 
+## c30 comparison: incomplete until the second judge
+
+On nine argumentative documents, two readers each read the same 89 claims with
+18 foreign-claim controls, three times per text; no control was accepted. The
+new analysis minus the recorded analysis rewritten with the same code was
++3.4 points [−0.4, +7.1] for one reader and +5.6 [−5.1, +16.2] for the other
+(90% intervals). Neither established a gain under the recorded rule. Both
+readers found more claims than in the official generic zero-shot; against a
+single well-posed call they disagreed. These figures measure claim recovery,
+not truth or unique analytical findings (#3374).
+
+The first judge's six-pass comparison gave 22 of 54 clean-surplus records for
+the new arm and 27 of 53 for the rewritten arm. The coordinator's blind
+classification of severe false-statement items identified two genuinely false
+and serious statements in the new reports, held by #4391 and #3572. Item
+votes are not distinct defects. **The second judge reads from 4 January; the
+panel decision and the coordinator's exhaustion declaration wait for that
+reading.** Both arms had the blind-spot check switched off, unlike the current
+code default (#4379).
+
 ## Limits of the reader and comparison measures
 
 On nine c28a documents, removing the acts increased the first judge's clean
