@@ -105,6 +105,33 @@ def test_quality_population_checks_both_counts_and_threshold():
     assert quality_population_verdict({}, statement) == "unknown"
 
 
+def test_dung_opposition_checks_recorded_edge_and_quotes():
+    state = {
+        "raw_text": "first passage. second passage.",
+        "argument_provenance": {
+            "a": {"source_quote": "first passage"},
+            "b": {"source_quote": "second passage"},
+        },
+        "dung_frameworks": {
+            "frame": {"name": "verification_grounded", "attacks": [["a", "b"]]}
+        },
+    }
+    statement = "Graphe de Dung : l'analyse met ces deux passages en opposition : « second passage » et « first passage »."
+    check = census.dung_opposition_verdict
+    assert check(state, "b", statement) == "true"
+    state["dung_frameworks"]["frame"]["attacks"] = [["b", "a"]]
+    assert check(state, "b", statement) == "false"
+    assert check({}, "b", statement) == "unknown"
+
+
+def test_dung_truncated_quote_is_counted_and_not_certified(monkeypatch):
+    role = RoleAssignment(role="decisif", statement="« incomplete", cites=("b",))
+    monkeypatch.setattr(census, "classify_specialist_roles", lambda state: [role])
+    counts = measure({})
+    assert counts["dung_unbalanced_quotes"] == 1
+    assert counts["dung_opposition_edge_unknown"] == 1
+
+
 def test_extension_decodability_is_not_graph_decodability():
     frame = {"name": "verification_grounded", "extensions": {"all_members": ["a"]}}
     state = {"dung_frameworks": {"one": frame}}

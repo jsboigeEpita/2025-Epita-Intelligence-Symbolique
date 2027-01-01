@@ -694,6 +694,64 @@ def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) ->
     return "true"
 
 
+def dung_opposition_verdict(
+    state: Mapping[str, Any], target: str, statement: str
+) -> str:
+    """Check quoted endpoints of a recorded attack, not its grounded labelling."""
+    match = re.fullmatch(
+        r"Graphe de Dung : l'analyse met ces deux passages en opposition : « (.*?) » et « (.*?) »\.",
+        statement,
+        flags=re.DOTALL,
+    )
+    frameworks = state.get("dung_frameworks")
+    provenance = state.get("argument_provenance")
+    raw = state.get("raw_text")
+    if (
+        match is None
+        or not isinstance(frameworks, dict)
+        or not isinstance(provenance, dict)
+        or not isinstance(raw, str)
+    ):
+        return "unknown"
+
+    def matches(printed: str, value: Any) -> bool:
+        if not isinstance(value, str) or not value.strip() or value not in raw:
+            return False
+        quote = value.strip()
+        if printed.endswith(" […]"):
+            return quote.startswith(printed.removesuffix(" […]")) and len(quote) > 120
+        return printed == quote and len(quote) <= 120
+
+    target_entry = provenance.get(target)
+    target_quote = (
+        target_entry.get("source_quote") if isinstance(target_entry, dict) else None
+    )
+    if not matches(match.group(1), target_quote):
+        return "unknown"
+    readable = False
+    for frame in frameworks.values():
+        if not isinstance(frame, dict) or not str(frame.get("name", "")).startswith(
+            "verification_"
+        ):
+            continue
+        attacks = frame.get("attacks")
+        if not isinstance(attacks, list):
+            continue
+        readable = True
+        for edge in attacks:
+            if (
+                not isinstance(edge, (tuple, list))
+                or len(edge) != 2
+                or edge[1] != target
+            ):
+                continue
+            entry = provenance.get(edge[0])
+            quote = entry.get("source_quote") if isinstance(entry, dict) else None
+            if matches(match.group(2), quote):
+                return "true"
+    return "false" if readable else "unknown"
+
+
 def dung_extension_verdict(state: Mapping[str, Any], cited: str) -> str:
     """Check the extension's shape independently, not the graph's shape."""
     frameworks = state.get("dung_frameworks")
@@ -807,6 +865,11 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
     for role in classify_specialist_roles(view):
         if role.role == "decisif":
             counts["dung_opposition_unknown"] += 1
+            counts["dung_unbalanced_quotes"] += int(
+                role.statement.count("«") != role.statement.count("»")
+            )
+            verdict = dung_opposition_verdict(state, role.cites[0], role.statement)
+            counts[f"dung_opposition_edge_{verdict}"] += 1
         elif role.role == "contradictoire":
             counts["tension_unknown"] += 1
         elif role.role == "non_discriminant":
@@ -949,6 +1012,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"unverified.{template} said={totals[f'{template}_unknown']} unknown={totals[f'{template}_unknown']}"
         )
+    print(
+        f"dung.recorded_opposition said={totals['dung_opposition_unknown']} "
+        f"true={totals['dung_opposition_edge_true']} false={totals['dung_opposition_edge_false']} "
+        f"unknown={totals['dung_opposition_edge_unknown']} "
+        f"unbalanced_quotes={totals['dung_unbalanced_quotes']}"
+    )
     for component in ("global_fallacy", "global_quality", "global_counter"):
         print(
             f"global_convergence.{component} said={totals[f'{component}_said']} "
