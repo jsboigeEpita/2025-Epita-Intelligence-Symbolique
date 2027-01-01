@@ -86,9 +86,9 @@ class TestExternalSolverSpectacular:
         registration = registry.get_registration("external_modal_solver_service")
         assert registration is not None, "the service left the registry"
         assert registration.invoke is not None
-        assert registration.capabilities == [], (
-            "the capability stays declared while no phase demands it"
-        )
+        assert (
+            registration.capabilities == []
+        ), "the capability stays declared while no phase demands it"
         assert registry.find_for_capability("external_modal_solving") == []
 
     def test_external_fol_solver_state_writer(self):
