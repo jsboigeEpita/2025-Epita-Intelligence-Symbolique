@@ -162,6 +162,18 @@ def test_delp_coverage_checks_rule_line_numbers_not_coverage():
     assert check({}, statement) == "unknown"
 
 
+def test_delp_source_presence_is_not_a_coverage_join():
+    phase = {"program_sources": [[], ["source"]]}
+    state = {"formal_synthesis_reports": [{"phase_results": {"delp_reasoning": phase}}]}
+    check = census.delp_sources_verdict
+    statement = "ligne 1 (règle stricte) — « unsourced » ; ligne 2 (règle défaisable) — « unjoined »"
+    assert check(state, statement) == "true"
+    phase["program_sources"][1] = []
+    assert check(state, statement) == "false"
+    phase["program_sources"] = []
+    assert check(state, statement) == "unknown"
+
+
 def test_delp_named_answers_check_records_not_dialectic():
     answers = [{"query": "a", "answer": "YES"}, {"query": "b", "answer": "NO"}]
     state = {

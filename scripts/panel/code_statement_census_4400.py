@@ -122,6 +122,31 @@ def delp_rule_lines_verdict(state: Mapping[str, Any], statement: str) -> str:
     return "true"
 
 
+def delp_sources_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check whether each line has recorded sources, not whether they join."""
+    claims = re.findall(
+        r"ligne (\d+) \(règle (?:stricte|défaisable)\) — « (all|some|none|unjoined|unsourced) »",
+        statement,
+    )
+    if not claims or len(claims) != len(re.findall(r"ligne \d+", statement)):
+        return "unknown"
+    reports = state.get("formal_synthesis_reports")
+    first = reports[0] if isinstance(reports, list) and reports else None
+    phases = first.get("phase_results") if isinstance(first, dict) else None
+    delp = phases.get("delp_reasoning") if isinstance(phases, dict) else None
+    sources = delp.get("program_sources") if isinstance(delp, dict) else None
+    if not isinstance(sources, list):
+        return "unknown"
+    for number, coverage in claims:
+        index = int(number) - 1
+        if index < 0 or index >= len(sources) or not isinstance(sources[index], list):
+            return "unknown"
+        has_source = any(isinstance(source, str) for source in sources[index])
+        if has_source == (coverage == "unsourced"):
+            return "false"
+    return "true"
+
+
 def delp_recorded_answers_verdict(state: Mapping[str, Any], statement: str) -> str:
     """Check named YES/NO answers only, not strict exclusion or dialectic."""
     markers = re.findall(
@@ -711,6 +736,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
             counts["delp_lines_said"] += 1
             verdict = delp_rule_lines_verdict(state, finding.statement)
             counts[f"delp_lines_{verdict}"] += 1
+            verdict = delp_sources_verdict(state, finding.statement)
+            counts[f"delp_sources_{verdict}"] += 1
         if capability == "delp_reasoning":
             counts["delp_answers_said"] += 1
             verdict = delp_recorded_answers_verdict(state, finding.statement)
@@ -845,6 +872,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"delp.recorded_rule_lines said={totals['delp_lines_said']} "
         f"true={totals['delp_lines_true']} false={totals['delp_lines_false']} "
         f"unknown={totals['delp_lines_unknown']}"
+    )
+    print(
+        f"delp.recorded_sources said={totals['delp_lines_said']} "
+        f"true={totals['delp_sources_true']} false={totals['delp_sources_false']} "
+        f"unknown={totals['delp_sources_unknown']}"
     )
     print(
         f"delp.recorded_named_answers said={totals['delp_answers_said']} "
