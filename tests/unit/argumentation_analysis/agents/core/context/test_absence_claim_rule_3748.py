@@ -257,7 +257,8 @@ class TestOneTextReadByBothPrompts:
             "the hole was left in the template: the prompt would raise on the "
             "first format"
         )
-        assert '{"situation": "one sentence: what was at stake when' in prompt
+        assert '{"setting": {"country": "the country, or an empty string",' in prompt
+        assert '"situation": "one sentence: what was at stake when' in prompt
         assert '"items": [{"claim": "...", "confidence": 0.0,' in prompt
 
 

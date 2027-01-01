@@ -4321,6 +4321,10 @@ def _write_historical_context_to_state(
     # state and nothing downstream has to read an empty dict as a finding.
     if output.get("place"):
         payload["place"] = output["place"]
+    # #4442 — the country and the decade or the century, when the model gave
+    # them in that form and the document's own dates allow them.
+    if output.get("setting"):
+        payload["setting"] = output["setting"]
     # #4442 — same convention: which fields lost a statement, and the details
     # the document does not hold. Never the withdrawn sentence.
     if output.get("withdrawn"):

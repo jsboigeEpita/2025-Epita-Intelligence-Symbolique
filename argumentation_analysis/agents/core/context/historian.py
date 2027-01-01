@@ -4,8 +4,8 @@ The mandate (Epic #3374): one specialist exposes the historical stakes of the
 document. Its output is labelled **model knowledge**, in the state and in the
 render, and never reads as the text's own content.
 
-What it writes (``state.historical_context``): a one-sentence situation, then
-items — what each side stood to gain or to lose, why the question was open,
+What it writes (``state.historical_context``): a one-line ``setting``, the
+country and the decade or the century; a one-sentence situation; then items — what each side stood to gain or to lose, why the question was open,
 what made the choice hard — each with a confidence and a ``supports`` hint
 naming which element of the document the claim explains, and ``blind_spot``
 (#3432 ask 2): what the thesis leaves out, historically. No quotation: a quote
@@ -16,8 +16,10 @@ It was first asked for the period, the place and the actors. Those are the
 details a model remembers wrongly: 42 statements of 246 were false over four
 draws read by hand, and 14 situations of 36. It is now asked for the stakes
 alone, and a statement that still carries a figure or a name the document does
-not hold is withdrawn (:mod:`.confirmed_details`, #4442). The date and the place
-of a document come from its own words and from its record, never from here.
+not hold is withdrawn (:mod:`.confirmed_details`, #4442). ``setting`` is the one
+line that may say where and when, and only coarsely: a reader who is not told
+either does not enter the scene. An exact date and a town come from the
+document's own words and from its record, never from here.
 """
 
 from __future__ import annotations
@@ -42,7 +44,9 @@ from argumentation_analysis.agents.core.context.blind_spot_check import (
     cap_blind_spot,
 )
 from argumentation_analysis.agents.core.context.confirmed_details import (
+    coarse_setting,
     reference_text,
+    setting_last_year,
     unconfirmed_details,
 )
 from argumentation_analysis.agents.core.context.stated_dates import (
@@ -167,9 +171,13 @@ for, what made the choice hard, and what such a confrontation usually turns on.
 Hard rules:
 - You are stating what you know, as a historian. This is MODEL KNOWLEDGE, not
   the document's content; the report will label it as such.
-- Write no date, no figure, and no name of a person, a place, a country, an
-  organisation, an event or a work, unless that date, figure or name is written
-  below. Say « le pays », « le gouvernement », « l'adversaire », « le public ».
+- "setting" is the one line that says where and when, for a reader who knows
+  neither: the country where the document was written or spoken, and the decade
+  (« années 1870 ») or the century (« XVIIIe siècle ») it dates from. Nothing
+  finer: no year, no town, no event. Leave out the one you are not sure of: a
+  wrong one misleads the reader from the first line.
+- Everywhere else, write no date, no figure, and no name of a person, a place, a
+  country, an organisation, an event or a work, unless it is written below. Say « le pays », « le gouvernement », « l'adversaire », « le public ».
   Each one is looked up below: an item that carries one which is not there is
   thrown away whole.
 - Say nothing about the order of events outside the document: what came first,
@@ -188,7 +196,9 @@ Hard rules:
   stake is worse than none, it would be rendered as knowledge.
 
 Answer in French, with ONLY this JSON, no fences, no commentary:
-{{"situation": "one sentence: what was at stake when this document was given",
+{{"setting": {{"country": "the country, or an empty string",
+              "period": "the decade or the century, or an empty string"}},
+  "situation": "one sentence: what was at stake when this document was given",
   "blind_spot": "what the thesis leaves out, historically — empty string if none",
   "items": [{{"claim": "...", "confidence": 0.0,
              "supports": "which element of the document this explains"}}]}}
@@ -238,6 +248,9 @@ class HistoricalContext:
     situation: str = ""
     blind_spot: str = ""
     items: List[HistoricalItem] = field(default_factory=list)
+    # #4442 — « country, decade or century », or what the model was sure of.
+    # Written to the state only when it says something.
+    setting: str = ""
     status: str = "no_llm"
     error: str = ""
     #: #3576 — how many model calls the reply took (1, or 2 when the second
@@ -274,6 +287,8 @@ class HistoricalContext:
             "status": self.status,
             "basis": MODEL_KNOWLEDGE_BASIS,
         }
+        if self.setting:
+            payload["setting"] = self.setting
         # #3576 — the second chance and the parse cause ride the read they
         # belong to. Each key exists only when it carries something (the same
         # convention as ``dating``/``place`` below), so a first-try success
@@ -512,6 +527,7 @@ async def build_historical_context(
         # #4442 — before the confrontations: they speak of « the situation
         # below », which has to be one the record keeps.
         _withdraw_unconfirmed(result, reference_text(state))
+        _read_setting(result, parsed.get("setting"), stated)
         _confront_dating(result, stated)
         # #3589 — the day-granular sibling: the year channel above compared
         # years only, so a situation claiming the very day the document
@@ -555,6 +571,31 @@ def _withdraw_unconfirmed(result: HistoricalContext, reference: str) -> None:
             "Historian: %d statement(s) withdrawn, a detail found nowhere.",
             len(result.withdrawn),
         )
+
+
+def _read_setting(
+    result: HistoricalContext, raw: Any, stated: List[StatedDate]
+) -> None:
+    """#4442 — where and when, kept only coarse, and never before the document.
+
+    A decade or a century that ends before a year the document cites as past is
+    left out with its country: the two describe one scene, and it is the wrong
+    one. The document's statement of its own place is not compared: it names a
+    town, and nothing here knows which country a town is in.
+    """
+    if not isinstance(raw, dict):
+        return
+    setting, refused = coarse_setting(
+        str(raw.get("country") or ""), str(raw.get("period") or "")
+    )
+    bound = past_cited_bound(stated)
+    last_year = setting_last_year(setting)
+    if bound is not None and last_year is not None and last_year < bound.year:
+        refused.append(setting)
+        setting = ""
+    result.setting = setting
+    if refused:
+        result.withdrawn.append({"field": "setting", "details": refused})
 
 
 def _confront_dating(result: HistoricalContext, stated: List[StatedDate]) -> None:
@@ -887,13 +928,14 @@ def context_note(state: Any) -> str:
     context = getattr(state, "historical_context", {}) or {}
     if not isinstance(context, dict):
         return ""
+    setting = str(context.get("setting") or "").strip()
     situation = str(context.get("situation") or "").strip()
     items = [
         item
         for item in (context.get("items") or [])
         if isinstance(item, dict) and str(item.get("claim") or "").strip()
     ]
-    if not situation and not items:
+    if not setting and not situation and not items:
         return ""
 
     lines = [
@@ -901,6 +943,8 @@ def context_note(state: Any) -> str:
         "  Utilise-la pour résoudre les références (époque, acteurs, "
         "institutions), jamais pour ajouter une prémisse au texte.",
     ]
+    if setting:
+        lines.append(f"  Cadre : {setting}")
     if situation:
         lines.append(f"  Situation : {situation}")
     for item in items:

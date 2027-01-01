@@ -3,7 +3,8 @@
 Over four draws read by hand, 42 statements of 246 were false: a wrong year, a
 wrong town, a law dated after its vote. The prompt now asks for the stakes, and
 a statement that still carries a figure or a name found neither in the document
-nor in its record is withdrawn.
+nor in its record is withdrawn. One line may say where and when from memory, as
+a country and a decade or a century.
 
 Everything is synthetic: invented names, invented places, no corpus.
 """
@@ -16,7 +17,9 @@ from types import SimpleNamespace
 import pytest
 
 from argumentation_analysis.agents.core.context.confirmed_details import (
+    coarse_setting,
     reference_text,
+    setting_last_year,
     unconfirmed_details,
 )
 from argumentation_analysis.agents.core.context.historian import (
@@ -166,6 +169,7 @@ class TestTheHistorianKeepsWhatCanBeShown:
         exported = sanitize_state(
             {
                 "historical_context": {
+                    "setting": "Valdovie, années 1930",
                     "items": [],
                     "withdrawn": [{"field": "item", "details": ["Hautmont"]}],
                     "status": "ok",
@@ -174,10 +178,115 @@ class TestTheHistorianKeepsWhatCanBeShown:
         )
 
         assert "Hautmont" not in json.dumps(exported, ensure_ascii=False)
+        assert "Valdovie" not in json.dumps(exported, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    "country, period, setting, last_year",
+    [
+        ("Valdovie", "années 1930", "Valdovie, années 1930", 1939),
+        ("Valdovie", "les années 1930", "Valdovie, années 1930", 1939),
+        ("Valdovie", "fin des années 1930", "Valdovie, années 1930", 1939),
+        ("Valdovie", "XIXe siècle", "Valdovie, XIXe siècle", 1900),
+        ("Valdovie", "Au début du Ier siècle", "Valdovie, Ier siècle", 100),
+        (
+            "Cité d'Hautmont",
+            "IVe siècle av. J.-C.",
+            "Cité d'Hautmont, IVe siècle avant J.-C.",
+            -301,
+        ),
+        ("Provinces-Unies de Valdovie", "", "Provinces-Unies de Valdovie", None),
+        ("", "années 1930", "années 1930", 1939),
+        ("", "", "", None),
+    ],
+)
+def test_a_country_and_a_decade_or_a_century_are_kept(
+    country, period, setting, last_year
+):
+    assert coarse_setting(country, period) == (setting, [])
+    assert setting_last_year(setting) == last_year
+
+
+@pytest.mark.parametrize(
+    "country, period, setting, refused",
+    [
+        ("Valdovie", "1934", "Valdovie", ["1934"]),
+        ("Valdovie", "années 1934", "Valdovie", ["années 1934"]),
+        ("Valdovie", "mars, années 1930", "Valdovie", ["mars, années 1930"]),
+        ("Valdovie", "années 1930 (1934)", "Valdovie", ["années 1930 (1934)"]),
+        ("Valdovie", "XIXe siècle, 1834", "Valdovie", ["XIXe siècle, 1834"]),
+        ("Hautmont, Valdovie", "années 1930", "années 1930", ["Hautmont, Valdovie"]),
+        ("Valdovie (Hautmont)", "", "", ["Valdovie (Hautmont)"]),
+        ("Valdovie en 1934", "", "", ["Valdovie en 1934"]),
+    ],
+)
+def test_anything_finer_is_refused(country, period, setting, refused):
+    assert coarse_setting(country, period) == (setting, refused)
+
+
+def _reply(country, period):
+    return {
+        "setting": {"country": country, "period": period},
+        "situation": "Le conseil jouait son crédit.",
+        "items": [],
+    }
+
+
+class TestTheSettingIsTheOneLineOfWhereAndWhen:
+    async def test_it_reaches_the_opening_and_the_translators(self):
+        state = _state(historical_context={})
+        reply = _reply("Valdovie", "années 1930")
+        read = (await build_historical_context(state, _llm(reply))).to_state()
+        _write_historical_context_to_state(read, state, {})
+
+        assert state.historical_context["setting"] == "Valdovie, années 1930"
+        assert "withdrawn" not in state.historical_context
+        block = _format_historical_block(state.historical_context)
+        assert "Cadre (pays et période, de mémoire) : Valdovie, années 1930" in block
+        assert "Cadre : Valdovie, années 1930" in context_note(state)
+
+    async def test_a_finer_form_is_withdrawn_and_named(self):
+        reply = _reply("Valdovie", "mars 1934")
+        payload = (await build_historical_context(_state(), _llm(reply))).to_state()
+
+        assert payload["setting"] == "Valdovie"
+        assert payload["withdrawn"] == [{"field": "setting", "details": ["mars 1934"]}]
+
+    @pytest.mark.parametrize("setting", [None, "Valdovie, années 1930", {}, []])
+    async def test_no_setting_writes_no_key(self, setting):
+        reply = dict(_reply("", ""), setting=setting)
+        payload = (await build_historical_context(_state(), _llm(reply))).to_state()
+
+        assert payload["status"] == "ok"
+        assert "setting" not in payload
+        assert "withdrawn" not in payload
+
+    async def test_a_period_the_document_outdates_goes_with_its_country(self):
+        text = "On 14 March 1931 the council closed the harbour. " + _TEXT
+        for period, kept in (("années 1920", ""), ("années 1930", "Valdovie")):
+            payload = (
+                await build_historical_context(
+                    _state(raw_text=text), _llm(_reply("Valdovie", period))
+                )
+            ).to_state()
+            assert payload.get("setting", "").split(",")[0] == kept
+            assert ("withdrawn" in payload) == (not kept)
+
+    def test_it_is_not_printed_beside_a_refuted_place_or_date(self):
+        refuted = {
+            "setting": "Valdovie, années 1930",
+            "situation": "Le conseil jouait son crédit.",
+            "items": [],
+        }
+        place = {"status": "refuted", "document": {"name": "Valbourg", "offset": 3}}
+        dating = {"status": "uncertain", "refuted_by": {"year": 1941, "offset": 3}}
+        for check in ({"place": place}, {"dating": dating}):
+            assert "Cadre" not in _format_historical_block({**refuted, **check})
 
 
 def test_the_prompt_asks_for_the_stakes_and_forbids_the_details():
     assert "tell what was at stake THEN" in HISTORIAN_PROMPT
-    assert "Write no date, no figure, and no name" in HISTORIAN_PROMPT
+    assert "Everywhere else, write no date, no figure, and no name" in HISTORIAN_PROMPT
+    assert "the one line that says where and when" in HISTORIAN_PROMPT
     # What it used to ask for is what it got wrong.
     assert "what period, what place, which actors" not in HISTORIAN_PROMPT

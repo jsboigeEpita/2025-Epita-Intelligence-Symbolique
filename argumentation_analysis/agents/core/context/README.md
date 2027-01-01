@@ -16,8 +16,9 @@ Tout ce qu'une persona écrit porte l'étiquette `basis="model_knowledge"`, et e
 
 **`historian.py`** — le producteur de `state.historical_context`
 
-- Prompt anglais, sortie JSON française : `situation` + `items[{claim, confidence, supports}]` ;
+- Prompt anglais, sortie JSON française : `setting{country, period}` + `situation` + `items[{claim, confidence, supports}]` ;
 - Le prompt demande **les enjeux**, et interdit les dates, les lieux et les noms que le document ne donne pas (#4442) : lus à la main sur quatre tirages de neuf documents, 42 énoncés sur 246 étaient faux, et chacun portait un chiffre ou un nom absent du document. Avec cette consigne, 4 sur 110 sur deux tirages ;
+- `setting` est la seule ligne qui dit **où et quand**, de mémoire et en gros : un pays, et une décennie ou un siècle. `_read_setting` refuse toute forme plus fine (une année, un mois, une ville), et une période qui finit avant une date que le document cite comme passée ;
 - `_withdraw_unconfirmed` : un énoncé qui porte quand même un chiffre ou un nom introuvable est retiré entier, avant les confrontations de date et de lieu. `withdrawn` garde le champ et les détails en cause, jamais la phrase ;
 - `MAX_ITEMS` (8), `_PROMPT_MAX_STAKES` (6), `_clamp_confidence` (illisible ⇒ 0,0) ;
 - `build_historical_context(state, llm_callable=None)` : lit via le sélecteur #1737 (`selected_text`, `LLM_EXTRACTION_WINDOW`, site `"historian"`), statut discriminé `ok` / `no_llm` / `parse_error` / `llm_error` ;
@@ -39,7 +40,7 @@ Tout ce qu'une persona écrit porte l'étiquette `basis="model_knowledge"`, et e
 - `ARGUMENTATION_BLIND_SPOT_CHECK=named` ajoute un appel : pour chaque sujet resté sur la liste, l'acteur qu'il concerne et si le document nomme cet acteur (`actor`, `actor_named`, `actor_words`). Aucun acte ne lit ces champs ;
 - `cap_blind_spot` : le plafond du champ, coupé à une fin de phrase ou de mot, pour les deux personas.
 
-**`confirmed_details.py`** (#4442) — les chiffres et les noms d'un énoncé, cherchés dans le document et dans ce que le run y a déjà lu (métadonnées, enjeux, mouvements décisifs). Il ne voit pas une phrase fausse sans chiffre ni nom, ni une date écrite en lettres.
+**`confirmed_details.py`** (#4442) — les chiffres et les noms d'un énoncé, cherchés dans le document et dans ce que le run y a déjà lu (métadonnées, enjeux, mouvements décisifs). Il ne voit pas une phrase fausse sans chiffre ni nom, ni une date écrite en lettres. `coarse_setting` vérifie la forme du cadre (un pays, une décennie ou un siècle), pas qu'il est juste.
 
 **`arena_place.py`** (#3989) — le lieu de l'arène confronté au lieu que le document énonce ; **`stated_dates.py`** (#3479) — les dates que le document porte, lues sans modèle, qui bornent la datation de l'historien ; **`_json_reply.py`** (#3576) — la lecture d'une réponse JSON, avec une seule reprise du même prompt en cas de réponse mal formée.
 

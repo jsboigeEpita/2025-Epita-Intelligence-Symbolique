@@ -1761,8 +1761,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         }
         # #3377 (Epic #3374) — the historian persona's read: what was at
         # stake THEN, and for whom (#4442: no date, place or name that the
-        # document does not give). MODEL KNOWLEDGE, never the
-        # document's content: every item carries ``basis="model_knowledge"``
+        # document does not give, except ``setting``, a country and a decade
+        # or a century, written only when the model gave one). MODEL
+        # KNOWLEDGE, never the document's content: every item carries ``basis="model_knowledge"``
         # and the restitution renders the label. Written by the
         # ``historical_context`` phase; read by the NL→KB translators. Empty
         # defaults are honest absence (no LLM, or nothing to say) — a persona
