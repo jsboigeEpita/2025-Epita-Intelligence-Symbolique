@@ -1540,11 +1540,14 @@ class TestAPieceIsMissing:
         self,
         tmp_path: Path,
         capsys: _CAPTURE,
+        monkeypatch: pytest.MonkeyPatch,
         option: str,
         piece: str,
         words: str,
     ) -> None:
         cycle = Cycle(tmp_path)
+        # The repository may hold a table of its own: the piece is missing here.
+        monkeypatch.setattr(dossier, "GAPS_DEFAULT", tmp_path / "no-table.md")
 
         code, out = _run(cycle, capsys, **{option: None, "--without": [piece]})
 
