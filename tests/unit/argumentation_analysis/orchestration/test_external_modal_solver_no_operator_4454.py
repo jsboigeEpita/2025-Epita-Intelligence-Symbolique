@@ -31,6 +31,7 @@ from argumentation_analysis.orchestration.state_writers import (
     _write_external_modal_solver_to_state,
 )
 from argumentation_analysis.orchestration.workflow_dsl import (
+    PhaseStatus,
     WorkflowDefinition,
     WorkflowExecutor,
 )
@@ -116,6 +117,13 @@ class TestExternalModalSolverOnABaseWithoutOperator:
             f"#4454: the modal phase must keep its own answer; got "
             f"{modal.get('modal_status')!r}."
         )
+        assert (
+            solver.get("modal_status") == modal.get("modal_status")
+        ), (
+            f"#4454: the pair may not disagree on a base that carries no modal "
+            f"operator; modal={modal.get('modal_status')!r}, "
+            f"solver={solver.get('modal_status')!r}."
+        )
         assert modal.get("valid") is None and solver.get("valid") is None, (
             "#4454: a phase and its solver may not disagree on a base that "
             "carries no modal operator."
@@ -125,7 +133,19 @@ class TestExternalModalSolverOnABaseWithoutOperator:
         """The state keeps the modal phase's own record and NOTHING from the
         solver: a decided entry (the solver's ``kb_consistency``) would tell
         the reader the base was consistent — about a propositional base."""
-        _results, state = await _run_the_pair(NO_OPERATOR_KB)
+        results, state = await _run_the_pair(NO_OPERATOR_KB)
+
+        # The lane ANSWERED — it did not fail. An absent entry then means
+        # "nothing was written", not "nothing could be written": without this
+        # the witness would pass on a seat where the solver simply crashed.
+        solver = results["modal_solver"]
+        assert solver.status == PhaseStatus.COMPLETED, (
+            f"#4454: the lane must answer, not fail; status={solver.status!r}, "
+            f"error={solver.error!r}."
+        )
+        assert not (isinstance(solver.output, dict) and solver.output.get("error")), (
+            f"#4454: the lane must answer, not fail; output={solver.output!r}."
+        )
 
         decided = [
             entry
