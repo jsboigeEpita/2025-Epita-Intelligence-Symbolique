@@ -669,7 +669,9 @@ def arbitration_note(
             return name
         defined_names.add(key)
         definition = taxonomy_definition(name, path or None)
-        return f"{definition} ({name})" if definition else name
+        if definition:
+            return f"{definition} ({name})"
+        return f"{name} (définition indisponible)" if appendix else name
 
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))

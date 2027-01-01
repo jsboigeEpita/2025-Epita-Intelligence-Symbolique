@@ -51,6 +51,9 @@ def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch)
     assert "les deux lectures sont maintenues" in lines[1]
     assert "&lt;script&gt;" in rendered and "<script>" not in rendered
     assert "pas de contenu de corpus" not in rendered
+    monkeypatch.setattr(taxonomy_loader, "taxonomy_definition", lambda name, path: "")
+    unresolved = render_appendix(state)
+    assert unresolved.count("définition indisponible") == 4
 
 
 def test_vote_annex_uses_recorded_population_and_divergent_methods():
