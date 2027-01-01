@@ -3,8 +3,8 @@
   "record_run_id": "51543119085",
   "record_sha": "2f2a4ef7cb488487b724d0a7f086f098d791d68f",
   "recorded_at": "",
-  "cassette_count": 651,
-  "keys_sha256": "e54d1035e1c44e3dfd877548aed780f295e9b817125d3c4d775ef548fbe79716",
+  "cassette_count": 658,
+  "keys_sha256": "a5e4e8bfa9bc05c56b0e82935ab885ba6841886b4b81979f9b988864ca61fc54",
   "env_signature": {
     "spacy": "3.8.14",
     "thinc": "8.3.13",
@@ -74,6 +74,20 @@
       },
       "cassette_count": 651,
       "keys_sha256": "e54d1035e1c44e3dfd877548aed780f295e9b817125d3c4d775ef548fbe79716"
+    },
+    {
+      "note": "#4426: the quality phase asks for its appreciations in French, on the whole argument; the 7 answers the band lacked (democratech demo, websocket deliberation, the two golden suites), recorded from the coordinator seat with REPLAY_GATE=1, synthetic texts only",
+      "at": "2027-01-01T14:09:20Z",
+      "recorded_env": {
+        "spacy": "3.8.14",
+        "thinc": "8.3.13",
+        "srsly": "2.5.3",
+        "fr-core-news-sm": "3.8.0",
+        "openai": "3.3.0",
+        "numpy": "1.25.0"
+      },
+      "cassette_count": 658,
+      "keys_sha256": "a5e4e8bfa9bc05c56b0e82935ab885ba6841886b4b81979f9b988864ca61fc54"
     }
   ]
 }

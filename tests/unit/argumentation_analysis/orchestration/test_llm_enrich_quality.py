@@ -616,3 +616,132 @@ class TestQualityStateWriterLlmAssessment:
         _write_quality_to_state(output, state, {})
         entry = state.argument_quality_scores["arg_1"]
         assert "llm_assessment" not in entry
+
+
+def _recording_client(answer='{"enrichments": []}'):
+    """A client that keeps every prompt it is sent and answers ``answer``."""
+    response = MagicMock()
+    response.choices = [MagicMock()]
+    response.choices[0].message.content = answer
+    client = AsyncMock()
+    client.chat.completions.create = AsyncMock(return_value=response)
+    return client
+
+
+def _prompts(client):
+    messages = client.chat.completions.create.call_args.kwargs["messages"]
+    return messages[0]["content"], messages[1]["content"]
+
+
+class TestAppreciationIsWrittenForTheReader4426:
+    """#4426 — the appreciation is read beside the mark, on a French page.
+
+    Measured on the nine recorded states of a cycle: 59 of 67 appreciations in
+    English, and 50 of the 67 units cut at 200 characters before the model saw
+    them, 14 of whose appreciations reproached the text for being a fragment.
+    """
+
+    MARK = {"note_finale": 3.0, "scores_par_vertu": {"clarte": 1.0}}
+    CLAIM = "La commune doit rouvrir la bibliothèque le samedi."
+    PASSAGE = (
+        "Trois cents familles l'ont demandé. Il faut rouvrir la salle le samedi, "
+        "parce que les écoliers n'ont pas d'autre lieu. Le budget est voté."
+    )
+
+    async def _ask(self, units, passages=None, marks=None):
+        from argumentation_analysis.orchestration.invoke_callables import (
+            _llm_enrich_quality,
+        )
+
+        client = _recording_client()
+        with patch(
+            "argumentation_analysis.orchestration.invoke_callables._get_openai_client",
+            return_value=(client, "model"),
+        ):
+            result = await _llm_enrich_quality(
+                marks or {"arg_1": self.MARK}, units, passages=passages
+            )
+        return (*_prompts(client), result)
+
+    async def test_the_prompt_asks_for_french(self):
+        system, _user, _ = await self._ask([{"text": self.CLAIM}])
+        assert "Rédige llm_assessment en français" in system
+
+    async def test_the_reader_is_not_told_of_our_marks(self):
+        system, _user, _ = await self._ask([{"text": self.CLAIM}])
+        assert "sans un mot de la note, du nom d'une vertu ni d'une pénalité" in system
+        assert "ne lui reproche pas d'être un extrait" in system
+
+    async def test_the_scales_keep_the_words_their_keys_offer(self):
+        system, _user, _ = await self._ask([{"text": self.CLAIM}])
+        assert '"reasoning_assessment": "strong/moderate/weak"' in system
+        assert '"evidence_quality": "strong/moderate/weak/none"' in system
+
+    async def test_a_long_unit_travels_whole(self):
+        long = "Un début qui dure. " * 60 + "LA FIN QUI DÉCIDE."
+        assert len(long) > 1000
+        _system, user, _ = await self._ask([{"text": long}])
+        assert long in user
+
+    async def test_the_passage_travels_under_the_claim(self):
+        _system, user, result = await self._ask(
+            [{"text": self.CLAIM}], passages={"arg_1": self.PASSAGE}
+        )
+        assert f"Text: {self.CLAIM}" in user
+        assert f"Passage of the document: {self.PASSAGE}" in user
+        assert result["basis"]["units_with_passage"] == 1
+
+    async def test_a_claim_that_quotes_its_passage_is_not_said_twice(self):
+        claim = "Il faut rouvrir la salle le samedi"
+        _system, user, result = await self._ask(
+            [{"text": claim}], passages={"arg_1": self.PASSAGE}
+        )
+        assert user.count(claim) == 1
+        assert f"Text: {self.PASSAGE}" in user
+        assert result["basis"]["units_with_passage"] == 1
+
+    async def test_a_unit_without_passage_is_counted_without(self):
+        _system, user, result = await self._ask(
+            [{"text": self.CLAIM}, {"text": "Une autre thèse sur les horaires."}],
+            passages={"arg_2": self.PASSAGE},
+            marks={"arg_1": self.MARK, "arg_2": self.MARK},
+        )
+        assert user.count("Passage of the document:") == 1
+        assert result["basis"]["units_in_prompt"] == 2
+        assert result["basis"]["units_with_passage"] == 1
+
+    async def test_the_phase_hands_over_the_passage_it_marked(self):
+        """The appreciation reads the object of the marks: claim and passage."""
+        from argumentation_analysis.orchestration.invoke_callables import (
+            _invoke_quality_evaluator,
+        )
+
+        source = (
+            "Le conseil se réunit ce soir. Trois cents familles ont signé la "
+            "demande. Il faut rouvrir la salle le samedi, parce que les écoliers "
+            "n'ont pas d'autre lieu. Le budget est voté depuis mars."
+        )
+        client = _recording_client()
+        invoke = "argumentation_analysis.orchestration.invoke_callables"
+        with patch(
+            f"{invoke}._make_agentic_llm_callable",
+            return_value=(None, "no_route", ""),
+        ), patch(f"{invoke}._get_openai_client", return_value=(client, "model")):
+            output = await _invoke_quality_evaluator(
+                source,
+                {
+                    "phase_extract_output": {
+                        "arguments": [
+                            {
+                                "text": self.CLAIM,
+                                "source_quote": "rouvrir la salle le samedi",
+                            }
+                        ]
+                    }
+                },
+            )
+        _system, user = _prompts(client)
+        assert output["per_argument_scores"]["arg_1"]["evaluated_on"] == "claim+passage"
+        assert f"Text: {self.CLAIM}" in user
+        assert "parce que les écoliers n'ont pas d'autre lieu" in user
+        assert output["llm_enrichment"]["basis"]["units_with_passage"] == 1
