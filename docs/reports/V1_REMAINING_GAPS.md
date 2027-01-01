@@ -69,6 +69,24 @@ different populations and are not counts of severe defects. The bipolar
 reader-facing gap remains in the table above. The five lens verdicts do not
 by themselves establish v1 exhaustion.
 
+## Map-derived formal questions: a scoped limit
+
+A bank of questions for formal lenses was tested on the argument map (#4272).
+The first link reading found 17 of 35 sampled links correct and none of six
+apparent loops genuinely circular; a later blind mixed reading judged 11 of
+the same 35 old links correct and 19 of 35 new links correct, against a bar of
+28. The reader explicitly reported applying a stricter standard in the later
+reading. Two draws named the same heaviest reason on one of nine documents.
+The final question, about objections and answers, yielded 14 correct items out
+of 37; at least one error appeared on five documents.
+
+**Out of reach on this panel under the tested link question:** the resulting
+support-dependent questions stay in the annex rather than becoming reader
+findings. This is a limit of the input reading tested, not a proof that the
+solvers cannot discriminate. Reopen when another model or question produces
+matching passage links in two draws on eight of nine documents. The separately
+produced bipolar support findings in #3544 are not the same population.
+
 ## The next debate: a scoped limit
 
 The report does not yet produce the proposed page saying what each side still
