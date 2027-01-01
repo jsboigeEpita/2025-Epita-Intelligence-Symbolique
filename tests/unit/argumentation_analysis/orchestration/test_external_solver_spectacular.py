@@ -74,16 +74,22 @@ class TestExternalSolverSpectacular:
         assert provider.invoke is not None
 
     def test_external_modal_solver_service_registered(self):
+        """#4301 — the service stays registered; its capability declaration
+        leaves with the phase that was its only demander.
+
+        The component is looked up BY NAME now: the declaration it served
+        is gone, so the capability route no longer answers for it.
+        """
         from argumentation_analysis.orchestration.registry_setup import setup_registry
 
         registry = setup_registry()
-        providers = registry.find_for_capability("external_modal_solving")
-        names = [p.name for p in providers]
-        assert "external_modal_solver_service" in names
-        provider = next(
-            p for p in providers if p.name == "external_modal_solver_service"
+        registration = registry.get_registration("external_modal_solver_service")
+        assert registration is not None, "the service left the registry"
+        assert registration.invoke is not None
+        assert registration.capabilities == [], (
+            "the capability stays declared while no phase demands it"
         )
-        assert provider.invoke is not None
+        assert registry.find_for_capability("external_modal_solving") == []
 
     def test_external_fol_solver_state_writer(self):
         # #1635: real state, canonical list entry — the old version pinned a
