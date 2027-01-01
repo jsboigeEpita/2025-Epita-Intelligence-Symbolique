@@ -788,8 +788,8 @@ def _format_strategic_block(
             ):
                 # The naive boundary may fall inside the player's own initials.
                 # Do not cross any boundary *after* the complete name.
-                for match in re.finditer(
-                    name_pattern, source_text[:offset], re.IGNORECASE
+                for match in re.compile(name_pattern, re.IGNORECASE).finditer(
+                    source_text, 0, offset
                 ):
                     if not re.search(r"[.!?\n]", source_text[match.end() : offset]):
                         name_in_sentence = True
