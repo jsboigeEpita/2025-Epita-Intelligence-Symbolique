@@ -622,7 +622,7 @@ class TestTheNewlyAttestedAxesReachTheTable:
     def test_rendered_table_carries_the_third_column(self) -> None:
         out = render_appendix(_full_state())
         assert "| Dimension | Valeur | Mobilisation |" in out
-        assert "| deliberation | 2 |" in out
+        assert "| délibération | 2 |" in out
         assert "| gouvernance | 1 |" in out
         assert "non mobilisée" in out
 
@@ -634,4 +634,4 @@ class TestTheNewlyAttestedAxesReachTheTable:
         state["governance_decisions"] = [{"rationale": "CANARY_TOKEN"}]
         out = render_appendix(state)
         assert "CANARY_TOKEN" not in out
-        assert "| deliberation | 1 |" in out
+        assert "| délibération | 1 |" in out

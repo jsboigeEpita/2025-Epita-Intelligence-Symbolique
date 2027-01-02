@@ -38,6 +38,9 @@ def test_dimension_table_translates_recorded_labels_and_nested_status():
 
     assert _reader_table_value("sophismes_localises") == "sophismes localisés"
     assert _reader_table_value("scores_qualite") == "scores de qualité"
+    assert _reader_table_value("axe_semantique") == "index sémantique"
+    assert _reader_table_value("deliberation") == "délibération"
+    assert _reader_table_value("arg_structuree") == "argumentation structurée"
     assert _reader_table_value({"aspic_plus_reasoning": "evaluated"}) == (
         "raisonnement ASPIC+ : évalué"
     )

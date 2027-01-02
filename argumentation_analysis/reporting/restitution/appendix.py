@@ -1239,8 +1239,23 @@ def _reader_table_value(value: Any) -> str:
         return ", ".join(_reader_table_value(item) for item in value)
     words = str(value)
     labels = {
+        "arguments_extraits": "arguments extraits",
         "sophismes_localises": "sophismes localisés",
+        "contre_arguments": "contre-arguments",
         "scores_qualite": "scores de qualité",
+        "axe_modale": "logique modale",
+        "axe_dung": "argumentation de Dung",
+        "axe_aspic": "argumentation ASPIC+",
+        "axe_bipolaire": "argumentation bipolaire",
+        "axe_revision": "révision des croyances",
+        "axe_semantique": "index sémantique",
+        "deliberation": "délibération",
+        "gouvernance": "gouvernance",
+        "enjeux": "enjeux",
+        "arg_structuree": "argumentation structurée",
+        "synthese_narrative": "synthèse narrative",
+        "synthese_formelle": "synthèse formelle",
+        "synthese_globale": "synthèse globale",
         "aspic_plus_reasoning": "raisonnement ASPIC+",
         "belief_revision": "révision des croyances",
         "evaluated": "évalué",

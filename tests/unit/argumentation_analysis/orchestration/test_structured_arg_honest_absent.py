@@ -184,7 +184,7 @@ class TestAppendixSurfacesHonestAbsent:
             assert cap in line
 
         rendered = render_appendix(mapping)
-        assert "arg structuree" in rendered
+        assert "argumentation structurée" in rendered
         assert "absent" in rendered
         translated = {
             "setaf_reasoning": "raisonnement sur les attaques collectives",
