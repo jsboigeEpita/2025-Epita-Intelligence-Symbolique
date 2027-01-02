@@ -1,5 +1,6 @@
 """Independent penalty check for the #4400 partial statement census."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
@@ -17,6 +18,39 @@ from scripts.panel.code_statement_census_4400 import (
     setaf_attacker_screen,
     setaf_member_verdict,
 )
+
+
+def test_writer_boundary_excludes_filtered_records_and_preserves_uncertainty():
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        StructuredArgFinding,
+    )
+
+    view = SimpleNamespace()
+    act2 = replace(
+        census.build_act2_evidence(view),
+        role_assignments=[
+            RoleAssignment("non_discriminant", "filtered formal", ("PL",)),
+            RoleAssignment("corroborant", "visible corroboration", ("a",)),
+            RoleAssignment("contradictoire", "changed by labels", ("b",)),
+        ],
+    )
+    act3 = replace(
+        census.build_act3_evidence(view),
+        structured_findings=[
+            StructuredArgFinding("setaf_reasoning", "setaf", "internal", ""),
+            StructuredArgFinding(
+                "bipolar_argumentation", "bipolar", "internal", "reader text"
+            ),
+        ],
+    )
+    counts = census.writer_boundary_screen(
+        act2, act3, {"act2": "visible corroboration", "act3": "reader text"}
+    )
+    assert counts["act2_role_non_discriminant_selected"] == 0
+    assert counts["act2_role_corroborant_exact"] == 1
+    assert counts["act2_role_contradictoire_unresolved"] == 1
+    assert counts["act3_structured_setaf_reasoning_selected"] == 0
+    assert counts["act3_structured_bipolar_argumentation_exact"] == 1
 
 
 def _state(applied):

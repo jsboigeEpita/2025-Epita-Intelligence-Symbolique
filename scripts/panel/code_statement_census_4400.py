@@ -69,6 +69,10 @@ from argumentation_analysis.reporting.restitution.specialist_roles import (  # n
     ROLE_CORROBORANT,
     classify_specialist_roles,
 )
+from argumentation_analysis.reporting.restitution.writer_record import (  # noqa: E402
+    act2_document_record,
+    act3_document_record,
+)
 
 COVERAGE_PHASES = (
     "nl_to_logic",
@@ -1575,6 +1579,40 @@ def arbitration_empty_graph_verdict(state: Mapping[str, Any]) -> str:
     return "unknown"
 
 
+def writer_boundary_screen(
+    act2_evidence: Any, act3_evidence: Any, prompts: Mapping[str, str]
+) -> Counter[str]:
+    """Count records at the writer boundary; an unmatched string is not absence.
+
+    Relabelling and speaker attribution may change the statement after selection,
+    so only an exact match establishes its presence in the assembled prompt.
+    """
+    counts: Counter[str] = Counter()
+    act2 = act2_document_record(act2_evidence)
+    act3 = act3_document_record(act3_evidence)
+    for role in act2.role_assignments:
+        prefix = f"act2_role_{role.role}"
+        counts[f"{prefix}_selected"] += 1
+        suffix = (
+            "exact"
+            if role.statement and role.statement in prompts["act2"]
+            else "unresolved"
+        )
+        counts[f"{prefix}_{suffix}"] += 1
+    for finding in act3.structured_findings:
+        capability = finding.capability
+        name = capability if capability in STRUCTURED_CAPABILITIES else "other"
+        prefix = f"act3_structured_{name}"
+        counts[f"{prefix}_selected"] += 1
+        suffix = (
+            "exact"
+            if finding.statement and finding.statement in prompts["act3"]
+            else "unresolved"
+        )
+        counts[f"{prefix}_{suffix}"] += 1
+    return counts
+
+
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
@@ -2405,6 +2443,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "act2": build_act2_prompt(act2_evidence),
             "act3": build_act3_prompt(act3_evidence),
         }
+        totals.update(writer_boundary_screen(act2_evidence, act3_evidence, prompts))
         totals.update(writer_source_presence_screen(state, prompts))
         totals.update(
             {
@@ -2475,6 +2514,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    print(
+        "writer.boundary: selected after document filtering; unresolved is not absence"
+    )
+    for key in sorted(totals):
+        if key.startswith(("act2_role_", "act3_structured_")):
+            print(f"writer.boundary.{key}={totals[key]}")
+    print(
+        "producer census follows: production alone does not establish writer or page reach"
+    )
     print(
         "writer.selected_act2_reasons "
         f"selected={totals['selected_act2_reason_selected']} "
