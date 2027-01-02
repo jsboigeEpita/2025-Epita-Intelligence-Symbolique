@@ -670,7 +670,7 @@ def reader_fallacy_reason(value: Any) -> str:
             continue
         child_navigation = _TREE_CHILD_CONTEXT.search(sentence) and re.search(
             r"plus sp[ée]cifi|plus pr[ée]cis|sous.cas|niveau|taxonomie|"
-            r"n[œo]ud|instanci|ne d[ée]cri|ne s.appli|ne pr[ée]cise",
+            r"n[œo]ud|instanci",
             sentence,
             re.I,
         )

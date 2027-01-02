@@ -83,7 +83,7 @@ def test_reason_removes_navigation_but_keeps_document_children_and_reason():
     )
     assert (
         reader_fallacy_reason(
-            "La preuve manque, sans que ses enfants ne décrivent mieux ce cas."
+            "La preuve manque, sans que ses enfants plus spécifiques ne décrivent mieux ce cas."
         )
         == "La preuve manque."
     )
@@ -153,6 +153,7 @@ def test_reason_keeps_ambiguous_substantive_sentences():
 
     for reason in (
         "Les enfants du quartier confirment le récit.",
+        "Les enfants du quartier ne décrivent pas le récit.",
         "La taxonomie n'est pas le problème, c'est l'absence de source.",
         "La sous-catégorie listée ne suffit pas car la preuve est contredite.",
         "La preuve manque, sans que ses enfants ne décrivent mieux ce cas, et cela invalide la conclusion.",
@@ -161,7 +162,7 @@ def test_reason_keeps_ambiguous_substantive_sentences():
         assert reader_fallacy_reason(reason) == reason
     assert (
         reader_fallacy_reason(
-            "Les enfants du village sont témoins directs, sans que ses enfants ne décrivent mieux ce cas."
+            "Les enfants du village sont témoins directs, sans que ses enfants plus spécifiques ne décrivent mieux ce cas."
         )
         == "Les enfants du village sont témoins directs."
     )
