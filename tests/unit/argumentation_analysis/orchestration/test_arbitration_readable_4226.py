@@ -140,6 +140,32 @@ def test_unestablished_shared_unit_is_not_rendered():
     assert "résiste à" in arbitration_note(state, decided_only=True)
 
 
+def test_appendix_resolves_reading_and_warned_passages_without_internal_ids():
+    state = _state()
+    state.identified_arguments = {}
+    state.raw_text = "Premier passage. Puis passage signalé."
+    state.defining_moves = {"moves": [{"offset": 0, "quote": "Premier passage."}]}
+    state.read_first = {
+        "items": [
+            {
+                "offset": state.raw_text.index("passage signalé."),
+                "quote": "passage signalé.",
+            }
+        ]
+    }
+    provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+    for unit, expected in (
+        ("reading_0", "Premier passage."),
+        ("warned_0", "passage signalé"),
+        ("reading_9", "passage non retrouvé"),
+    ):
+        for candidate in provenance:
+            candidate["target_argument"] = unit
+        note = arbitration_note(state, appendix=True)
+        assert expected in note
+        assert unit not in note
+
+
 def test_long_passage_marks_the_truncation():
     state = _state()
     text = "Une phrase inventée. " * 12 + "Fin du passage."
