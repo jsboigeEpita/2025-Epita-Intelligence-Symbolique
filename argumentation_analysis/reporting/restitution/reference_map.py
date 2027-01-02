@@ -713,7 +713,9 @@ def reader_fallacy_reason(value: Any) -> str:
         elif re.search(r"[;:]", sentence):
             # The clause following the navigation may be the finding itself.
             kept.append(sentence)
-    return " ".join(kept)
+    # The heuristic cannot establish that an entire recorded reason is merely
+    # navigation. Keep it rather than reporting a recorded reason as missing.
+    return " ".join(kept) or text
 
 
 def fallacy_line(f: Record) -> str:

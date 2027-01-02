@@ -188,6 +188,7 @@ def test_reason_keeps_ambiguous_substantive_sentences():
     for reason in (
         "Les enfants du quartier confirment le récit.",
         "Les enfants du quartier ne décrivent pas le récit.",
+        "Les enfants plus spécifiques ne décrivent pas ce cas.",
         "La taxonomie n'est pas le problème, c'est l'absence de source.",
         "La sous-catégorie listée ne suffit pas car la preuve est contredite.",
         "La preuve manque, sans que ses enfants ne décrivent mieux ce cas, et cela invalide la conclusion.",
