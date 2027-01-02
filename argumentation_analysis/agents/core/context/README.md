@@ -44,7 +44,7 @@ Tout ce qu'une persona écrit porte l'étiquette `basis="model_knowledge"`, et e
 
 **`arena_place.py`** (#3989) — le lieu de l'arène confronté au lieu que le document énonce ; **`stated_dates.py`** (#3479) — les dates que le document porte, lues sans modèle, qui bornent la datation de l'historien ; **`_json_reply.py`** (#3576) — la lecture d'une réponse JSON, avec une seule reprise du même prompt en cas de réponse mal formée.
 
-**`__init__.py`** — `MODEL_KNOWLEDGE_BASIS`, `MODEL_KNOWLEDGE_LABEL_FR`, `TEXT_BASIS`, `stamp_basis` (jamais de mutation de l'item de l'appelant) ; `ABSENCE_CLAIM_RULE` (#3748) — la règle de négation de #3461 en **un** texte : le prompt de l'historien et celui de l'Acte I lisent cette constante, et l'Acte I la rend octet pour octet comme il la rendait en ligne (ses sauts de ligne font partie du texte).
+**`__init__.py`** — `MODEL_KNOWLEDGE_BASIS`, `TEXT_BASIS`, `stamp_basis` (jamais de mutation de l'item de l'appelant) ; `ABSENCE_CLAIM_RULE` (#3748) — la règle de négation de #3461 en **un** texte : le prompt de l'historien et celui de l'Acte I lisent cette constante, et l'Acte I la rend octet pour octet comme il la rendait en ligne (ses sauts de ligne font partie du texte).
 
 ## Consommateurs (le paquet n'existe que par eux)
 
