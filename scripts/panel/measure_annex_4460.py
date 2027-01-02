@@ -119,7 +119,13 @@ def vote_value_coverage(vote):
     def visit(value, field="", in_options=False):
         if isinstance(value, dict):
             for k, v in value.items():
-                if field in {"preferences", "ballot_matches", "unmatched", "completed"}:
+                if field in {
+                    "preferences",
+                    "ballot_matches",
+                    "unmatched",
+                    "completed",
+                    "ballots",
+                }:
                     counts["vote_player_names_checked"] += 1
                     label = (
                         html.escape(str(k)).replace("|", "&#124;").replace("\n", " ")

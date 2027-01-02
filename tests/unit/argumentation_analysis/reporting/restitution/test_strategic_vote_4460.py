@@ -52,11 +52,16 @@ def test_status_words_in_recorded_preferences_are_not_reinterpreted():
 
 def test_participant_names_that_match_schema_keys_are_preserved():
     vote = {
-        "game": {"completed": {"winner": ["ok"]}, "unmatched": {"status": ["capped"]}}
+        "game": {
+            "completed": {"winner": ["ok"]},
+            "unmatched": {"status": ["capped"]},
+            "coalitions": [{"ballots": {"winner": ["choice"]}}],
+        }
     }
     text = "\n".join(strategic_vote_section(vote))
     assert "winner : ok" in text
     assert "status : capped" in text
+    assert "winner : choice" in text
 
 
 def test_status_is_not_confused_with_identical_option():

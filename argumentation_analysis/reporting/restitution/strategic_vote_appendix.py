@@ -87,7 +87,7 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
         if isinstance(value, dict):
             if not value:
                 return "aucun"
-            dynamic_keys = field in {"completed", "unmatched"}
+            dynamic_keys = field in {"completed", "unmatched", "ballots"}
             details = "; ".join(
                 f"{cell(str(k) if dynamic_keys else _LABELS.get(str(k), str(k)))} : "
                 f"{describe(v, '' if dynamic_keys else str(k))}"
