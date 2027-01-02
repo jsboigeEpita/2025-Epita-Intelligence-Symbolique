@@ -445,6 +445,10 @@ def compare(states_dir):
             for line in new_note.splitlines()
             if line.startswith("  • ") and " : lectures : " in line
         ]
+        totals["old_noncontest_bullets"] += sum(
+            line.startswith("  • ") and "se contestent sur la même unité" not in line
+            for line in old_note.splitlines()
+        )
         old_pairs = collections.Counter()
         for line in old_note.splitlines():
             if "se contestent sur la même unité" not in line:
