@@ -458,7 +458,7 @@ def _invented_state() -> Any:
     )
     contra = f"CONTRA:{_FALLACY_TYPE}"
     every_argument = sorted([_ARG_OPEN, _ARG_CALM, _ARG_HOME])
-    all_but_the_last = sorted([_ARG_OPEN, _ARG_CALM])
+    without_the_flagged = [_ARG_OPEN, _ARG_HOME]
     state_writers._write_atms_to_state(
         {
             "environments": {
@@ -477,10 +477,12 @@ def _invented_state() -> Any:
             ],
             "has_contradictions": True,
             # The engine's own templates on three arguments: every argument,
-            # every one but the last, the first alone (the quality phase
-            # failed, so the set of the best marked is not formed). A set
+            # every one but the flagged one, the first alone (the quality
+            # phase failed, so the set of the best marked is not formed).
+            # #4370 — the set that leaves out the argument our search
+            # flagged is formed now, and it is the one that holds: a set
             # that accepts the flagged argument contradicts itself — on our
-            # own label; the first alone holds.
+            # own label.
             "atms_contexts": [
                 {
                     "hypothesis_id": "h_full_trust",
@@ -493,14 +495,14 @@ def _invented_state() -> Any:
                     "contradiction_count": 1,
                 },
                 {
-                    "hypothesis_id": "h_partial_accept",
-                    "label": "Partial acceptance (last argument excluded)",
-                    "assumptions": all_but_the_last,
-                    "coherent": False,
-                    "derivable_beliefs": [_CLAIM],
-                    "contradicting_beliefs": [contra],
-                    "derivation_count": 1,
-                    "contradiction_count": 1,
+                    "hypothesis_id": "h_fallacy_excluded",
+                    "label": "Arguments implicated in fallacies excluded",
+                    "assumptions": without_the_flagged,
+                    "coherent": True,
+                    "derivable_beliefs": [],
+                    "contradicting_beliefs": [],
+                    "derivation_count": 0,
+                    "contradiction_count": 0,
                 },
                 {
                     "hypothesis_id": "h_skeptical",
@@ -516,6 +518,18 @@ def _invented_state() -> Any:
         },
         state,
         {},
+    )
+    # #4370 — what the ATMS step records on the state: the arguments it took,
+    # and the one its own search flagged among them. The page reads this
+    # record; it does not re-derive the rule from the state's records.
+    state.record_analysis_coverage(
+        "atms",
+        3,
+        3,
+        0,
+        0,
+        unit_ids=[opening, calm, home],
+        extra_fields={"flagged_unit_ids": [calm]},
     )
     # #4420 — the semantic lens ran: the tab says it, with what it found.
     state_writers._write_semantic_index_to_state(

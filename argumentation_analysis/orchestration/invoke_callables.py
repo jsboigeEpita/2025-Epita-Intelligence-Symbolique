@@ -5254,20 +5254,6 @@ async def _invoke_atms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         merged_population_units(_atms_state, fallback_args=raw_args[:8]),
         8,
     )
-    if _atms_state is not None and hasattr(_atms_state, "record_analysis_coverage"):
-        _atms_state.record_analysis_coverage(
-            "atms",
-            _atms_selection.k,
-            _atms_selection.n_total,
-            _atms_selection.bands_covered,
-            _atms_selection.bands_total,
-            span=_atms_selection.span,
-            largest_uncovered_stretch=_atms_selection.largest_uncovered_stretch,
-            unit_ids=[u.unit_id for u in _atms_selection.selected],
-            extra_fields=budget_priority_record(
-                _atms_state, _atms_selection.priority_taken
-            ),
-        )
     arg_names: list[str] = []
     arg_ids: list[str] = []
     for u in _atms_selection.selected:
@@ -5278,6 +5264,34 @@ async def _invoke_atms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         atms.add_assumption(name)
         arg_names.append(name)
         arg_ids.append(u.unit_id)
+
+    # #4370 — the step says which of the arguments it took its own fallacy
+    # search flagged. The second set is formed without them, and it is the
+    # only set that can hold when a flagged argument is among the taken ones:
+    # the page reads this record to say why that set holds or is absent,
+    # instead of re-deriving the rule from the state's records (the first
+    # six detections, in the step's own order).
+    _atms_extra = (
+        budget_priority_record(_atms_state, _atms_selection.priority_taken) or {}
+    )
+    _atms_extra["flagged_unit_ids"] = [
+        arg_ids[position]
+        for position in _assumptions_flagged_by_fallacies(
+            arg_names, detected_fallacies, arg_ids
+        )
+    ]
+    if _atms_state is not None and hasattr(_atms_state, "record_analysis_coverage"):
+        _atms_state.record_analysis_coverage(
+            "atms",
+            _atms_selection.k,
+            _atms_selection.n_total,
+            _atms_selection.bands_covered,
+            _atms_selection.bands_total,
+            span=_atms_selection.span,
+            largest_uncovered_stretch=_atms_selection.largest_uncovered_stretch,
+            unit_ids=[u.unit_id for u in _atms_selection.selected],
+            extra_fields=_atms_extra,
+        )
 
     _atms_sentences_total: Optional[int] = None
     _atms_sentences_considered = 0
@@ -5488,6 +5502,49 @@ async def _invoke_atms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     return _atms_result
 
 
+def _assumptions_flagged_by_fallacies(
+    arg_names: List[str],
+    fallacies: List[Any],
+    arg_ids: Optional[List[str]] = None,
+) -> List[int]:
+    """#4370 — the positions, in ``arg_names``, of the assumptions that the
+    fallacy search flagged.
+
+    A fallacy's target is the id of the unit it attacks (an identifier in
+    ``target_argument``, #1633, or ``target_argument_id`` in a state record),
+    and every assumption carries its unit's id in ``arg_ids``. The target was
+    compared with the assumption's NAME — words against an id — so the set
+    formed without the flagged arguments never was (measured on 311 recorded
+    states: 1080 sets, none of this one). The target is read through the one
+    owner of the key convention and matched by identity. A target that is no
+    assumption's id flags nothing: the function does not guess (#1019).
+    Without ``arg_ids``, the name is the only identity the caller gave (the
+    stateless convention, as in the third hypothesis).
+
+    The first six detections are read, as before. One rule serves the second
+    hypothesis and the step's own record (``flagged_unit_ids``, read by the
+    page): neither re-derives what the other decided.
+    """
+    fallacy_targets: Set[str] = set()
+    for f in fallacies[:6]:
+        if isinstance(f, dict):
+            target = _read_fallacy_target(f)
+            if target:
+                fallacy_targets.add(str(target))
+    flagged: List[int] = []
+    for position, name in enumerate(arg_names):
+        if not arg_ids:
+            identity: Optional[str] = str(name)
+        elif position < len(arg_ids):
+            identity = arg_ids[position]
+        else:
+            # An assumption the caller gave no id for (a shorter ``arg_ids``).
+            identity = None
+        if identity is not None and identity in fallacy_targets:
+            flagged.append(position)
+    return flagged
+
+
 def _generate_hypotheses(
     arg_names: List[str],
     claim_names: List[str],
@@ -5520,22 +5577,14 @@ def _generate_hypotheses(
     )
 
     # Hypothesis 2: Exclude arguments implicated in fallacies
-    fallacy_targets = set()
-    for f in fallacies[:6]:
-        if isinstance(f, dict):
-            target = f.get("target_argument", f.get("argument", ""))
-            if target:
-                fallacy_targets.add(str(target))
-    # Match against arg_names truncated to the same length to avoid silently
-    # missing fallacy-implicated arguments longer than the target string
-    # (review #376).
+    # #4370 — the rule is ``_assumptions_flagged_by_fallacies``: the step
+    # reads it too, and records on the state which of the arguments it took
+    # are left out here.
+    flagged = set(_assumptions_flagged_by_fallacies(arg_names, fallacies, arg_ids))
+    # An assumption the caller gave no id for (a shorter ``arg_ids``) keeps
+    # no identity there, so no target names it and it stays in the set.
     clean_args = [
-        a
-        for a in arg_names
-        if not any(
-            t and (a == t or a.startswith(t) or t.startswith(a))
-            for t in fallacy_targets
-        )
+        name for position, name in enumerate(arg_names) if position not in flagged
     ]
     if clean_args and set(clean_args) != set(arg_names):
         hypotheses.append(
