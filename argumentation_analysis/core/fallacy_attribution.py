@@ -30,7 +30,13 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
+
+from argumentation_analysis.core.document_voices import (
+    spoken_name,
+    voice_of_quote,
+    voice_of_unit,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -358,6 +364,26 @@ def move_author_on_frame(
     return move_author_without_editorial_frame(author, label, provenance_author)
 
 
+def _anchored_record(state: Any, unit_id: str) -> Optional[Dict[str, Any]]:
+    """The record of an anchored unit, ``None`` for any other id or a state
+    that cannot be read (see :func:`_anchored_unit_note`)."""
+    from argumentation_analysis.orchestration.selection import (
+        anchored_unit_record,
+    )
+
+    try:
+        record = anchored_unit_record(state, unit_id)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        logger.warning(
+            "anchored unit note unavailable for %s: %s: %s",
+            unit_id,
+            type(exc).__name__,
+            exc,
+        )
+        return None
+    return record if isinstance(record, dict) else None
+
+
 def _anchored_unit_note(raw: str, state: Any, unit_id: str) -> Optional[bool]:
     """#3741 — the document fact for an ANCHORED unit, ``None`` for any other id.
 
@@ -378,21 +404,8 @@ def _anchored_unit_note(raw: str, state: Any, unit_id: str) -> Optional[bool]:
     the write path. Anything else is a defect of the reader itself and
     raises: a blanket catch would file a broken producer under "no note".
     """
-    from argumentation_analysis.orchestration.selection import (
-        anchored_unit_record,
-    )
-
-    try:
-        record = anchored_unit_record(state, unit_id)
-    except (AttributeError, KeyError, TypeError, ValueError) as exc:
-        logger.warning(
-            "anchored unit note unavailable for %s: %s: %s",
-            unit_id,
-            type(exc).__name__,
-            exc,
-        )
-        return None
-    if not isinstance(record, dict):
+    record = _anchored_record(state, unit_id)
+    if record is None:
         return None
     offset = record.get("offset")
     if not isinstance(offset, int) or isinstance(offset, bool):
@@ -491,7 +504,7 @@ def reported_without_a_third_party(
 
 
 def move_author_on_document(
-    state: Any, unit_id: Any, author: Any, label: Any
+    state: Any, unit_id: Any, author: Any, label: Any, quote: Any = ""
 ) -> Tuple[str, str, str]:
     """The author pair ``unit_id`` carries, and why the stated one was refused.
 
@@ -500,6 +513,8 @@ def move_author_on_document(
     #3919, :func:`move_author_on_frame`), then, off a note, #3747's rule
     (:func:`reported_without_a_third_party`). Inside a note the extraction's
     ``speaker`` is itself the wrong value, so that rule has nothing to keep.
+    Last, a ``character`` nobody named takes the name the document writes
+    before the line (#4435, :func:`_character_name`).
     """
     unit_author = _unit_stated_author(state, unit_id)
     on_note = unit_editorial_note(state, unit_id)
@@ -512,7 +527,27 @@ def move_author_on_document(
         )
         if no_third_party:
             return MOVE_AUTHOR_SPEAKER, "", no_third_party
+    if author_out == MOVE_AUTHOR_CHARACTER and not label_out.strip():
+        label_out = _character_name(state, unit_id, quote)
     return author_out, label_out, refusal
+
+
+def _character_name(state: Any, unit_id: Any, quote: Any) -> str:
+    """#4435 — the character who makes an unnamed character's move, or ``""``.
+
+    A play writes the name before each line. The model that files a move as a
+    character's left the name out on 31 records of 42 (one recorded state),
+    and the line then said « un personnage » without saying which. The passage
+    the detector quotes decides; else the unit it targets. Eight of the 31 get
+    their name this way; the 23 others target no passage of their own.
+    """
+    voice = voice_of_quote(state, quote) if isinstance(quote, str) else ""
+    if not voice and isinstance(unit_id, str) and unit_id:
+        voice = voice_of_unit(state, unit_id)
+        if not voice:
+            record = _anchored_record(state, unit_id) or {}
+            voice = voice_of_quote(state, str(record.get("source_quote") or ""))
+    return spoken_name(voice)
 
 
 def author_pair_on_document(
@@ -536,6 +571,7 @@ def author_pair_on_document(
         target,
         _field(entry, "move_author"),
         _field(entry, "move_author_label"),
+        _field(entry, "problematic_quote"),
     )
     return author_out, label_out
 
@@ -684,8 +720,10 @@ def move_author_note(entry: Any) -> str:
         label = move_author_label_of(entry)
         return f"{note} (tiers : {label})" if label else note
     if author == MOVE_AUTHOR_CHARACTER:
+        label = move_author_label_of(entry)
+        named = f" ({label})" if label else ""
         return (
-            "PERSONNAGE : geste commis par un personnage de la fiction — "
+            f"PERSONNAGE : geste commis par un personnage de la fiction{named} — "
             "pas une assertion de l'auteur"
         )
     if author == MOVE_AUTHOR_AUDIENCE:

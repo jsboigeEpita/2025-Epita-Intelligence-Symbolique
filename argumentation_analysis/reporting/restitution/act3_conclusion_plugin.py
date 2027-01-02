@@ -132,6 +132,13 @@ from .conclusion_salience import (
     ConclusionSalience,
     assess_conclusion_salience,
 )
+from argumentation_analysis.core.document_voices import (  # #4435
+    EXCHANGE,
+    said_by,
+    say_who_speaks,
+    unit_mentions,
+    voice_of_unit,
+)
 from argumentation_analysis.core.passage_groups import passage_groups
 
 from .lens_convergence import (  # #4115 — a passage in the document's own words
@@ -181,7 +188,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     is_reported_move,
     is_speaker_move,
     MOVE_AUTHOR_CHARACTER,  # #4251 — a character's sophisms are named apart
-    MOVE_AUTHOR_SPEAKER,  # #3559 — only the speaker's own moves get a marker
+    MOVE_AUTHOR_SPEAKER,  # #3559 — a reported move gets no marker
     move_author_label_of,
     move_author_of,
     reason_of,  # #4271 — the reason, without our trace
@@ -340,17 +347,6 @@ _SETAF_REPORTED_POSITION_RULE = (
     "  du locuteur se tient mal parce qu'une position rapportée tombe. Une\n"
     "  ligne sans ce qualificatif ne dit à qui est la position : n'en infère\n"
     "  aucun camp.\n"
-)
-# #3559 — a claim whose passage the document marks with a speaker tag must
-# not be handed to another party (5/6 Sonnet passes at c7 gave one party the
-# other's words). Conditional by construction: no marker, no rule.
-_CLAIM_SPEAKER_RULE = (
-    "- TOUR MARQUÉ : quand une revendication (ou une unité jointe) porte\n"
-    "  « [tour : NOM] », ses mots sont ceux du locuteur de CE tour-là, pas\n"
-    "  ceux d'un autre. Ne prête jamais à un autre parti ce qu'elle dit —\n"
-    "  une traduction, une voix-off ou un contradicteur a ses propres mots,\n"
-    "  portés par sa propre ligne. Une ligne sans marque ne dit pas qui\n"
-    "  parle : n'en infère aucune attribution.\n"
 )
 _WEIGHTED_DIST_ATTACK_CAP = 8  # max attacks sampled for the weight distribution
 
@@ -897,12 +893,13 @@ class Act3Evidence:
     # from. The prompt notice fires from the gap between what is listed and
     # what the join found, never from the cap alone (#1622/#2850 idiom).
     joined_excerpts_total: int = 0
-    # #3559 — the speaker TAG of the turn each claim (or joined unit)
-    # belongs to, read by the descent's own local and deterministic rule
-    # (#3557, corrected for a tag a stage direction precedes). Empty on a
-    # document that marks no passage: the prompt then carries no marker
-    # and no attribution rule, byte for byte (#3416).
+    # #3559 — the voice of the turn each claim (or joined unit) belongs to,
+    # read from the document's own labels (``core.document_voices``, #4435).
+    # Empty on a document that marks no voices: the prompt then carries no
+    # marker and no attribution rule, byte for byte (#3416).
     claim_speakers: Dict[str, str] = field(default_factory=dict)
+    # #4435 — who speaks in each unit, several voices included: the legend's.
+    unit_mentions: Dict[str, str] = field(default_factory=dict)
     # #2965 (Acte III slice) — the governance winner's own text, capped.
     # The writer does not join an id to its unit across a long prompt
     # (measured on the saved state: wrong unit 4 of 5 samples, R1071), so
@@ -4062,21 +4059,14 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         for u in selected_args
         if str(args[u] or "").strip()
     ]
-    # #3559 — the claim and joined lines carry their turn's speaker tag.
-    # Deliberately NARROWER than the descent's frame: the marker rides only
-    # when the unit's OWN sentence opens on the tag (leading stage
-    # directions skipped) — never a backward scan to an earlier turn,
-    # which would hand a claim to the wrong party (measured, c7: the
-    # slogans sit inside a bracketed direction of the SECOND voice's
-    # paragraph while ``move_author`` records them as the speaker's own
-    # words). A unit recorded as a reported move carries the existing
-    # « position rapportée » surfaces, never a speaker marker. No tag on
-    # the unit's own sentence ⇒ no marker; no marker anywhere ⇒ the
-    # prompt stays byte for byte (#3416).
-    from argumentation_analysis.agents.core.reading.first_reading import (
-        own_sentence_speaker_tag,
-    )
-
+    # #3559 — the claim and joined lines carry the voice of their turn, read
+    # from the document's own labels. #4435 — a character's line too: until
+    # then a play, where every unit is a character's, had no marked line. A
+    # passage inside a bracketed note has no voice (measured, c7: the slogans
+    # sit in a stage direction of the SECOND voice's paragraph), and a unit
+    # recorded as a reported move carries the existing « position rapportée »
+    # surfaces. No voice known ⇒ no marker; a document that marks no voices
+    # keeps its prompt byte for byte (#3416).
     provenance = getattr(state, "argument_provenance", None) or {}
     if not isinstance(provenance, dict):
         provenance = {}
@@ -4087,11 +4077,16 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         prov = provenance.get(uid) or {}
         if not isinstance(prov, dict):
             continue
-        if prov.get("move_author") not in (None, "", MOVE_AUTHOR_SPEAKER):
+        if prov.get("move_author") not in (
+            None,
+            "",
+            MOVE_AUTHOR_SPEAKER,
+            MOVE_AUTHOR_CHARACTER,
+        ):
             continue
-        tag = own_sentence_speaker_tag(state, prov.get("offset"))
-        if tag:
-            claim_speakers[uid] = tag
+        voice = voice_of_unit(state, uid)
+        if voice:
+            claim_speakers[uid] = voice
 
     # #3572 item 105 — the extract's own quote, for the units the claims
     # block prints. Read from the same provenance record as the speaker tag;
@@ -4199,6 +4194,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         joined_excerpts=joined_excerpts,
         joined_excerpts_total=len(joined_units),
         claim_speakers=claim_speakers,
+        unit_mentions=unit_mentions(state),
         claim_source_quotes=claim_source_quotes,
         governance_winner_text=governance_winner_text,
         governance_divergent_texts=governance_divergent_texts,
@@ -4313,10 +4309,15 @@ def _countered(counter: CounterStrategy) -> str:
     return f"Pour contrer {target}" if target else "Objection sans argument désigné"
 
 
-def _speaker_marker(speakers: Mapping[str, str], unit_id: str) -> str:
-    """#3559 — the claim line's speaker marker, ``""`` when no tag was read."""
-    tag = (speakers or {}).get(unit_id) or ""
-    return f" [tour : {tag}]" if tag else ""
+def _speaker_marker(evidence: Act3Evidence, unit_id: str) -> str:
+    """#3559 — the claim line's voice, ``""`` when none is known. #4435 — in the
+    words the passages carry, which the speaker's rule explains once; a passage
+    several voices share names them all."""
+    label = evidence.claim_speakers.get(unit_id) or ""
+    if label:
+        return f" {said_by(label)}"
+    mention = evidence.unit_mentions.get(unit_id, "")
+    return f" {mention}" if EXCHANGE in mention else ""
 
 
 def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
@@ -4620,7 +4621,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     # reintroduce the 240-char cut that kept 31 % of the winner.
     if evidence.claim_excerpts:
         claims_block = "\n".join(
-            f"  - {unit_id}{_speaker_marker(evidence.claim_speakers, unit_id)} : {text}"
+            f"  - {unit_id}{_speaker_marker(evidence, unit_id)} : {text}"
             + (
                 f" — passage cité : « {evidence.claim_source_quotes[unit_id]} »"
                 if evidence.claim_source_quotes.get(unit_id)
@@ -4652,7 +4653,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     joined_section = ""
     if evidence.joined_excerpts:
         joined_block = "\n".join(
-            f"  - {unit_id} ({relation}){_speaker_marker(evidence.claim_speakers, unit_id)} : {text}"
+            f"  - {unit_id} ({relation}){_speaker_marker(evidence, unit_id)} : {text}"
             for unit_id, relation, text in evidence.joined_excerpts
         )
         _omitted_joined = evidence.joined_excerpts_total - len(evidence.joined_excerpts)
@@ -4716,8 +4717,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         _SETAF_REPORTED_QUALIFIER in (wp.label or "") for wp in evidence.weak_points
     ):
         setaf_side_rule = _SETAF_REPORTED_POSITION_RULE
-    # #3559 — the attribution rule rides only when a marker rides (#3416).
-    speaker_rule = _CLAIM_SPEAKER_RULE if evidence.claim_speakers else ""
 
     # --- #4322: a section with nothing left goes with its heading and its
     # consigne, and what the analysis did not do is said by the code after the
@@ -5015,7 +5014,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # a line carrying two names gets the conflict's branch.
         f"{speaker_naming_rule(evidence.speaker)}\n"
         f"{setaf_side_rule}"
-        f"{speaker_rule}"
         # #4125 — a ready-made sentence said that a consistent theory « confirms »
         # the reasoning. The record classes that result as non-discriminating.
         # A second one described the ROLE of the formal verdict (« un APPUI »)
@@ -5097,9 +5095,17 @@ def build_act3_prompt(evidence: Act3Evidence) -> str:
     text, so every ``arg_N`` from every block leaves the writer's view and
     the legend carries each letter's referent. The retry builds on the
     ASSEMBLED text and applies this same seam — never a correction block
-    that bypasses it.
+    that bypasses it. #4435 — where the document marks who speaks, every
+    passage the prompt quotes is then given to its voice.
     """
-    return label_writer_prompt(_assemble_act3_prompt(evidence), evidence.unit_texts)
+    return say_who_speaks(
+        label_writer_prompt(
+            _assemble_act3_prompt(evidence),
+            evidence.unit_texts,
+            mentions=evidence.unit_mentions,
+        ),
+        evidence.speaker.document,
+    )
 
 
 # --- #1605: the scope limitation the narrative must carry --------------------
@@ -5578,17 +5584,22 @@ def build_act3_retry_prompt(
     letter_flagged: Optional[List[str]] = None,
     script_flagged: Optional[List[str]] = None,
 ) -> str:
-    """The retry prompt as the writer receives it: assembled, then relabelled."""
-    return label_writer_prompt(
-        _assemble_act3_retry_prompt(
-            evidence,
-            flagged,
-            virtue_flagged,
-            virtue_table,
-            letter_flagged,
-            script_flagged,
+    """The retry prompt as the writer receives it: assembled, then relabelled,
+    its passages given to their voices (#4435)."""
+    return say_who_speaks(
+        label_writer_prompt(
+            _assemble_act3_retry_prompt(
+                evidence,
+                flagged,
+                virtue_flagged,
+                virtue_table,
+                letter_flagged,
+                script_flagged,
+            ),
+            evidence.unit_texts,
+            mentions=evidence.unit_mentions,
         ),
-        evidence.unit_texts,
+        evidence.speaker.document,
     )
 
 

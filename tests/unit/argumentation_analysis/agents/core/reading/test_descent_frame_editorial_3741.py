@@ -224,7 +224,7 @@ class TestAnEditorialSpanIsNamedAndNotAttributed:
     def test_an_ordinary_turn_keeps_its_tag(self):
         """No regression on the #3557 shape: a turn's own tag still rides."""
         frame = _frame_for(DOC_DIALOGUE, UNIT_DIALOGUE)
-        assert frame.get("speaker") == "PREMIER ORATEUR:"
+        assert frame.get("speaker") == "PREMIER ORATEUR"
         assert "editorial_annotation" not in frame
 
     def test_a_unit_that_overruns_the_note_is_not_named(self):
