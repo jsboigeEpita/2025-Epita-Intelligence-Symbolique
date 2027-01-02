@@ -24,6 +24,12 @@ return; the assert fails.
 #2971: availability is now probed in the REGISTRY
 (``jvm_setup.EXTERNAL_TOOL_PATHS``) — the one surface the handlers read —
 so the stub registers there instead of on PATH.
+
+#4454: the lane answers ``not-asked:no-modal-operator`` on a base that
+carries no modal operator, and it reaches no solver there. The two probes
+below are about the LOAN of ``settings.modal_solver``, which happens after
+that gate, so their base carries an operator: the probe asks the question
+the lane now accepts.
 """
 
 import asyncio
