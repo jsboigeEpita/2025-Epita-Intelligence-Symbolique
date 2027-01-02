@@ -200,6 +200,21 @@ def vote_value_coverage(vote):
             counts["missing_vote_participant_rows"] += expected not in text
 
     if isinstance(game, dict):
+        for field in ("completed", "unmatched"):
+            entries = game.get(field)
+            if not isinstance(entries, dict):
+                continue
+            for player, values in entries.items():
+                counts["vote_completion_rows_seen"] += 1
+                if not isinstance(values, list) or not all(
+                    isinstance(v, str) for v in values
+                ):
+                    continue
+                expected = f"{escape(player)} : " + (
+                    " ; ".join(option(v) for v in values) or "aucun"
+                )
+                counts["vote_completion_rows_checked"] += 1
+                counts["missing_vote_completion_rows"] += expected not in text
         for entry in game.get("single_player", []):
             counts["condorcet_moves_seen"] += 1
             if not isinstance(entry, dict) or set(entry) != {

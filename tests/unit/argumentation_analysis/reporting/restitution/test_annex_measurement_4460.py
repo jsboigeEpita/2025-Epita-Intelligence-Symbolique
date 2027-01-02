@@ -3,6 +3,32 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
+def test_completion_control_detects_a_changed_participant(monkeypatch):
+    vote = {
+        "game": {
+            "options": ["Alpha"],
+            "completed": {"A": ["Alpha"]},
+            "unmatched": {"B": ["Unknown"]},
+        }
+    }
+    counts = replay.vote_value_coverage(vote)
+    assert (
+        counts["vote_completion_rows_seen"]
+        == counts["vote_completion_rows_checked"]
+        == 2
+    )
+    assert counts["missing_vote_completion_rows"] == 0
+    original = replay.strategic_vote_section
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace("A : option 1", "B : option 1") for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_vote_completion_rows"] == 1
+
+
 def test_multi_extension_control_detects_swapped_legend():
     state = {
         "identified_arguments": {"arg_1": "First", "arg_2": "Second"},
