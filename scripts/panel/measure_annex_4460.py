@@ -158,6 +158,61 @@ def vote_value_coverage(vote):
             counts["missing_vote_values"] += rendered not in text
 
     visit(vote)
+
+    # Independently check complete Borda move records, not just their leaves.
+    # The producer's documented schemas use positional players/ballots.
+    def escape(value):
+        return html.escape(str(value)).replace("|", "&#124;").replace("\n", " ")
+
+    def option(value):
+        return (
+            f"option {options.index(value) + 1}" if value in options else escape(value)
+        )
+
+    borda = game.get("borda") if isinstance(game, dict) else None
+    if isinstance(borda, dict):
+        for entry in borda.get("single_player", []):
+            if not isinstance(entry, dict) or set(entry) != {
+                "player",
+                "ballot",
+                "winner",
+            }:
+                continue
+            if not isinstance(entry["ballot"], list):
+                continue
+            expected = (
+                f"(participant : {escape(entry['player'])}; bulletin : "
+                + " ; ".join(option(v) for v in entry["ballot"])
+                + f"; option retenue : {option(entry['winner'])})"
+            )
+            counts["borda_moves_checked"] += 1
+            counts["missing_borda_moves"] += expected not in text
+        for entry in borda.get("coalitions", []):
+            if not isinstance(entry, dict) or set(entry) != {
+                "players",
+                "ballots",
+                "winner",
+            }:
+                continue
+            players, ballots = entry["players"], entry["ballots"]
+            if (
+                not isinstance(players, list)
+                or not isinstance(ballots, list)
+                or not all(isinstance(b, list) for b in ballots)
+            ):
+                continue
+            ballot_text = " ; ".join(
+                "(" + " ; ".join(option(v) for v in ballot) + ")" for ballot in ballots
+            )
+            expected = (
+                "(participants : "
+                + " ; ".join(escape(p) for p in players)
+                + "; bulletins : "
+                + ballot_text
+                + f"; option retenue : {option(entry['winner'])})"
+            )
+            counts["borda_coalitions_checked"] += 1
+            counts["missing_borda_coalitions"] += expected not in text
     return counts
 
 
