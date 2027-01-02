@@ -254,6 +254,36 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
     assert "pas de contenu de corpus" not in rendered
 
 
+def test_vote_annex_resolves_coalition_labels_without_changing_writer_note():
+    from argumentation_analysis.agents.core.governance.coalition_play import (
+        coalition_note,
+    )
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    decision = {
+        "method": "aggregate",
+        "winner": "arg_1",
+        "winner_provenance": "vote_aggregate",
+        "manipulability": {
+            "rule": "borda",
+            "players": ["elector_test"],
+            "report": "arg_2 > arg_1",
+            "winner": "arg_2",
+            "baseline": "arg_1",
+        },
+    }
+    state = {
+        "identified_arguments": {"arg_1": "First", "arg_2": "Second"},
+        "governance_decisions": [decision],
+    }
+    text = " ".join(vote_appendix_section(state))
+    assert "elector_test" not in text and "arg_1" not in text and "arg_2" not in text
+    assert "électeur 1" in text and "First" in text and "Second" in text
+    assert "arg_2 > arg_1" in coalition_note(decision)
+
+
 def test_divergent_winner_survives_invalid_method_names():
     state = {
         "identified_arguments": {"a": {"text": "First"}, "b": {"text": "Second"}},

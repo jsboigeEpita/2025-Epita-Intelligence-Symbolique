@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from typing import Any, Mapping
 
 
@@ -141,5 +142,16 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
 
     coalition = coalition_note(decision)
     if coalition:
+        elector_numbers: dict[str, int] = {}
+
+        def elector_label(match: re.Match[str]) -> str:
+            identifier = match.group()
+            elector_numbers.setdefault(identifier, len(elector_numbers) + 1)
+            return f"électeur {elector_numbers[identifier]}"
+
+        coalition = re.sub(r"\belector_[A-Za-z0-9_]+\b", elector_label, coalition)
+        coalition = re.sub(
+            r"\barg_\d+\b", lambda match: passage(match.group()), coalition
+        )
         rows.append(coalition)
     return ["### Vote de la délibération", "", *[html.escape(row) for row in rows], ""]
