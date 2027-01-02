@@ -3,6 +3,18 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
+def test_definition_associations_detects_a_missing_path_marker():
+    marker_a = "ZZDEF" + "a" * 64 + "ZZ"
+    marker_b = "ZZDEF" + "b" * 64 + "ZZ"
+    heading = "passage invented"
+    old = f"  • {heading} : {marker_a} and {marker_b}"
+    new = f"  • {heading} : lectures : {marker_a}"
+    before = replay.definition_associations(old, [heading])
+    after = replay.definition_associations(new, [heading])
+    assert len(before) == 2
+    assert len(before.symmetric_difference(after)) == 1
+
+
 def test_completion_control_detects_a_changed_participant(monkeypatch):
     vote = {
         "game": {

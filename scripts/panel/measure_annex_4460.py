@@ -10,6 +10,7 @@ The baseline commit must be present in the local Git object database.
 import collections
 import contextlib
 import html
+import hashlib
 import json
 import os
 import pathlib
@@ -296,6 +297,18 @@ def vote_value_coverage(vote):
     return counts
 
 
+def definition_associations(note, headings):
+    """Collect per-passage definition markers without disclosing their source."""
+    found = set()
+    for line in note.splitlines():
+        for heading in headings:
+            if line.startswith("  • " + heading + " : "):
+                for token in re.findall(r"ZZDEF[0-9a-f]{64}ZZ", line):
+                    found.add((heading, token))
+                break
+    return found
+
+
 def multi_extension_coverage(state, rendered):
     """Check every numbered alternative and legend against its source frame."""
     from argumentation_analysis.reporting.restitution.cited_units import (
@@ -456,6 +469,30 @@ def compare(states_dir):
         totals["old_pairs"] += sum(old_pairs.values())
         totals["new_pairs"] += sum(new_pairs.values())
         totals["new_passage_headings"] += len(headings)
+
+        # Give each (name, taxonomy path) a stable synthetic definition and
+        # compare the per-passage sets, independently of actual definition text.
+        def marker(name, path=None):
+            value = json.dumps([name, path], ensure_ascii=True).encode("utf-8")
+            return "ZZDEF" + hashlib.sha256(value).hexdigest() + "ZZ"
+
+        taxonomy_loader.taxonomy_definition = marker
+        taxonomy_loader.taxonomy_definition_choices = lambda *args: []
+        try:
+            old_definitions = definition_associations(
+                old_native.arbitration_note(view, appendix=True), headings
+            )
+            new_definitions = definition_associations(
+                native.arbitration_note(view, appendix=True), headings
+            )
+        finally:
+            taxonomy_loader.taxonomy_definition = original_definition
+            taxonomy_loader.taxonomy_definition_choices = original_choices
+        totals["old_passage_definitions"] += len(old_definitions)
+        totals["new_passage_definitions"] += len(new_definitions)
+        totals["definition_association_differences"] += len(
+            old_definitions.symmetric_difference(new_definitions)
+        )
         totals["old_characters"] += len(before)
         totals["new_characters"] += len(after)
         totals["old_dung_sections"] += len(
