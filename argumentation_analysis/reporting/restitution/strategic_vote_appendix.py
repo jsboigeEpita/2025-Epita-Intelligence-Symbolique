@@ -162,18 +162,52 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
             continue
         if key == "game" and isinstance(value, dict):
             lines.extend(["**Résultat du calcul**", ""])
+            for field in ("winner", "engine"):
+                if field in value:
+                    lines.append(
+                        f"- {cell(_LABELS[field])} : {describe(value[field], field)}"
+                    )
+            borda = value.get("borda")
+            if isinstance(borda, dict) and "winner" in borda:
+                lines.append(
+                    f"- Borda — option retenue : {describe(borda['winner'], 'winner')}"
+                )
+            if "dropped_against_interest" in value:
+                lines.append(
+                    "- déplacements écartés contraires aux intérêts : "
+                    + describe(
+                        value["dropped_against_interest"], "dropped_against_interest"
+                    )
+                )
+            details = []
             for field, result in value.items():
-                if field == "options" and options:
+                if field in {"winner", "engine", "dropped_against_interest"} or (
+                    field == "options" and options
+                ):
                     continue
                 if field == "borda" and isinstance(result, dict):
                     for subfield, detail in result.items():
+                        if subfield == "winner":
+                            continue
                         label = _LABELS.get(str(subfield), str(subfield))
-                        lines.append(
+                        details.append(
                             f"- Borda — {cell(label)} : {describe(detail, str(subfield))}"
                         )
                 else:
                     label = _LABELS.get(str(field), str(field))
-                    lines.append(f"- {cell(label)} : {describe(result, str(field))}")
+                    details.append(f"- {cell(label)} : {describe(result, str(field))}")
+            if details:
+                lines.extend(
+                    [
+                        "",
+                        "<details>",
+                        "<summary>Détails du calcul</summary>",
+                        "",
+                        *details,
+                        "",
+                        "</details>",
+                    ]
+                )
             lines.append("")
             continue
         lines.extend(

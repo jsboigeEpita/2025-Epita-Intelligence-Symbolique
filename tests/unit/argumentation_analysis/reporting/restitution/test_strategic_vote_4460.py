@@ -53,6 +53,7 @@ def test_identical_matches_are_summarized_and_exceptions_remain():
             "options": ["Alpha", "Beta"],
             "winner": "Alpha",
             "engine": "governance.social_choice.condorcet_winner",
+            "status": "ok",
             "borda": {"winner": "Beta"},
         },
     }
@@ -62,6 +63,12 @@ def test_identical_matches_are_summarized_and_exceptions_remain():
     assert "entrée déclarée : option 1" not in text
     assert "- option retenue : option 1" in text
     assert "- Borda — option retenue : option 2" in text
+    assert text.index("- option retenue : option 1") < text.index(
+        "<summary>Détails du calcul</summary>"
+    )
+    assert text.index("- Borda — option retenue : option 2") < text.index(
+        "<summary>Détails du calcul</summary>"
+    )
 
 
 def test_status_words_in_recorded_preferences_are_not_reinterpreted():
