@@ -123,7 +123,7 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
     "synthese_formelle": (
         ("formal_synthesis_reports",),
         "prose",
-        "acte III, la dérivation défaisable enregistrée, pas le résumé",
+        "acte III, si une dérivation défaisable est transmise, pas le résumé",
     ),
     # The four checks the deep synthesis runs on its own text. #1911 handed
     # them to both acts; #4322 took them out: they grade our page and say

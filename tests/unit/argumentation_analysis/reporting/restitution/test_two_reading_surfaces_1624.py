@@ -555,6 +555,9 @@ class TestTheThreeStatesAreDistinguishable:
         # still refusing to claim the summary prose is read.
         assert notes["synthese_formelle"].startswith("mobilisée")
         assert "acte III" in notes["synthese_formelle"]
+        assert (
+            "si une dérivation défaisable est transmise" in notes["synthese_formelle"]
+        )
         assert "pas le résumé" in notes["synthese_formelle"]
 
     def test_failure_only_is_not_rendered_as_plain_mobilisation(self) -> None:
