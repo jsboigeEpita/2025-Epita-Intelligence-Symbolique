@@ -60,6 +60,15 @@ def test_writer_boundary_excludes_filtered_records_and_preserves_uncertainty(
     assert visible["act2_role_contradictoire_recorded_target_false"] == 1
     hidden = census.writer_boundary_screen(act2, act3, {"act2": "", "act3": ""}, {})
     assert hidden["act2_role_contradictoire_recorded_target_false"] == 0
+    monkeypatch.setattr(census, "bipolar_template", lambda statement: "pairs")
+    monkeypatch.setattr(
+        census, "bipolar_pairs_verdict", lambda state, statement: "false"
+    )
+    structured = census.writer_boundary_screen(
+        act2, act3, {"act2": "", "act3": "reader text"}, {}
+    )
+    assert structured["act3_structured_bipolar_argumentation_recorded_pairs_false"] == 1
+    assert hidden["act3_structured_bipolar_argumentation_recorded_pairs_false"] == 0
 
 
 def _state(applied):
