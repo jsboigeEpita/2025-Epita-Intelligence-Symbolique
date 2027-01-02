@@ -76,13 +76,11 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
         if isinstance(value, bool):
             return "oui" if value else "non"
         if isinstance(value, str):
-            if value in refs:
+            if field in {"status", "engine", "cut"}:
+                return cell(_VALUES.get(value, value))
+            if value in refs and field not in {"player", "players"}:
                 return f"option {refs[value]}"
-            return cell(
-                _VALUES.get(value, value)
-                if field in {"status", "engine", "cut"}
-                else value
-            )
+            return cell(value)
         return cell(value)
 
     def describe(value: Any, field: str = "") -> str:
@@ -90,11 +88,12 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
             if not value:
                 return "aucun"
             dynamic_keys = field in {"completed", "unmatched"}
-            return "; ".join(
+            details = "; ".join(
                 f"{cell(str(k) if dynamic_keys else _LABELS.get(str(k), str(k)))} : "
                 f"{describe(v, '' if dynamic_keys else str(k))}"
                 for k, v in value.items()
             )
+            return f"({details})"
         if isinstance(value, list):
             return " ; ".join(describe(v, field) for v in value) if value else "aucun"
         return scalar(value, field)

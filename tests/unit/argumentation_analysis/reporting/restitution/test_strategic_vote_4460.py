@@ -59,6 +59,36 @@ def test_participant_names_that_match_schema_keys_are_preserved():
     assert "status : capped" in text
 
 
+def test_status_is_not_confused_with_identical_option():
+    text = "\n".join(
+        strategic_vote_section({"game": {"options": ["ok"], "status": "ok"}})
+    )
+    assert "état : calcul effectué" in text
+
+
+def test_moves_keep_player_ballot_and_result_associated():
+    vote = {
+        "game": {
+            "options": ["Alice", "Beta"],
+            "players": ["Alice", "Bob"],
+            "single_player": [
+                {"player": "Alice", "ballot": ["Beta", "Alice"], "winner": "Beta"},
+                {"player": "Bob", "ballot": ["Alice", "Beta"], "winner": "Alice"},
+            ],
+        }
+    }
+    text = "\n".join(strategic_vote_section(vote))
+    assert "participants : Alice ; Bob" in text
+    assert (
+        "(participant : Alice; bulletin : option 2 ; option 1; option retenue : option 2)"
+        in text
+    )
+    assert (
+        "(participant : Bob; bulletin : option 1 ; option 2; option retenue : option 1)"
+        in text
+    )
+
+
 def test_unexpected_vote_shapes_remain_visible():
     vote = {
         "preferences": "not a ballot",

@@ -137,10 +137,15 @@ def vote_value_coverage(vote):
                 rendered = "non enregistré"
             elif isinstance(value, bool):
                 rendered = "oui" if value else "non"
-            elif isinstance(value, str) and not in_options and value in options:
-                rendered = f"option {options.index(value) + 1}"
             elif isinstance(value, str) and field in {"status", "engine", "cut"}:
                 rendered = translations.get(value, value)
+            elif (
+                isinstance(value, str)
+                and not in_options
+                and field not in {"player", "players"}
+                and value in options
+            ):
+                rendered = f"option {options.index(value) + 1}"
             else:
                 rendered = str(value)
             rendered = html.escape(rendered).replace("|", "&#124;").replace("\n", " ")
