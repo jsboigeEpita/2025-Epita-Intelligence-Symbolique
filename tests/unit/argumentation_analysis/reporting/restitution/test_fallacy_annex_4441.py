@@ -93,6 +93,12 @@ def test_reason_removes_navigation_but_keeps_document_children_and_reason():
         )
         == "Une conclusion s'impose."
     )
+    assert (
+        reader_fallacy_reason(
+            "Aucun des enfants ne s'applique mieux : il manque une preuve."
+        )
+        == "Il manque une preuve."
+    )
 
 
 def test_coverage_review_findings_are_included_even_without_main_findings():

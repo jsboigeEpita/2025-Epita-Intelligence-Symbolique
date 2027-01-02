@@ -660,6 +660,17 @@ def reader_fallacy_reason(value: Any) -> str:
     text = reason_of(value)
     kept = []
     for sentence in re.split(r"(?<=[.!?])\s+", text):
+        # A navigation preamble may be followed by the actual explanation.
+        # Retain the explanation, rather than dropping the whole sentence.
+        preamble = re.match(
+            r"^aucun des enfants ne s['’]applique mieux\s*:\s*(.+)$",
+            sentence,
+            re.I,
+        )
+        if preamble:
+            explanation = preamble.group(1)
+            kept.append(explanation[0].upper() + explanation[1:])
+            continue
         trailing_category = re.search(
             r",\s*non\s+d['’]une autre sous.catégorie listée[.!?]?$",
             sentence,
