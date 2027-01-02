@@ -666,7 +666,9 @@ def reader_fallacy_reason(value: Any) -> str:
             re.I,
         )
         if trailing_category:
-            kept.append(sentence[: trailing_category.start()].rstrip(" ,;") + ".")
+            kept.append(
+                sentence.removesuffix(trailing_category.group()).rstrip(" ,;") + "."
+            )
             continue
         child_navigation = _TREE_CHILD_CONTEXT.search(sentence) and re.search(
             r"plus sp[ée]cifi|plus pr[ée]cis|sous.cas|niveau|taxonomie|"
