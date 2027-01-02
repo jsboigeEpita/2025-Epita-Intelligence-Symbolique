@@ -6,7 +6,7 @@ Measured on 02/01 while working on #4454: the gate's pytest line
 ``tests/integration/`` whole and names fourteen files at its root. Two files
 were in neither list — they had been run by hand, never by the gate, so a
 green gate said nothing about them. One of them is moved into a named
-directory by this pull request; the other is moved by #4463.
+directory by this pull request; the other was moved by #4463.
 
 The guard reads the gate's own line — the argument list it is — and compares
 it with the tracked tree. One notion carries the whole comparison: **the test
@@ -16,9 +16,7 @@ the line names the directory that holds it.
 - a file the gate does not run must be declared in ``KNOWN_GAPS``, with the
   reason it is not run and the ticket that carries the decision;
 - a declaration that no longer covers an unrun file is stale: the debt is
-  paid, the entry must go. A declaration whose state is ``closing`` is
-  tolerated either way — the pull request that closes it is named, and it
-  has not merged yet.
+  paid, the entry must go.
 
 ``KNOWN_GAPS`` is a triage table, not an approval: an entry names the debt
 and the ticket that carries it, so the hole is written down instead of
@@ -34,8 +32,6 @@ writes it.
 
 from pathlib import Path
 
-import pytest
-
 from tests.support.tree_walk import iter_tracked_files
 
 REPO = Path(__file__).resolve().parents[3]
@@ -46,25 +42,17 @@ INTEGRATION = REPO / "tests" / "integration"
 # run. Each entry names the debt and the ticket that carries it; the reason
 # is a sentence, not a link.
 #
-#   state "open"    — the hole stands; the decision is pending.
-#   state "closing" — a named pull request moves it; either state passes.
+# An entry has no state. A change that moves a file into a directory the gate
+# runs is merged whole, so it removes the entry in the same commit: there is
+# no "closing" to tolerate between the two.
 KNOWN_GAPS = {
     "tests/integration/webapp/": {
-        "state": "open",
         "reason": (
             "the seven test files of this directory are not in the gate's "
             "pytest line; naming it there is the user's perimeter (#1867), so "
             "the decision is not taken here"
         ),
         "carried_by": "#4468",
-    },
-    "tests/integration/test_external_modal_solver_decides_2993.py": {
-        "state": "closing",
-        "reason": (
-            "moved to tests/integration/orchestration/ by #4463, a directory "
-            "the gate runs; the move is not merged yet"
-        ),
-        "carried_by": "#4463",
     },
 }
 
@@ -180,52 +168,16 @@ class TestTheDeclaredGaps:
             assert str(declaration.get("carried_by", "")).startswith(
                 "#"
             ), f"{entry} does not name the ticket that carries it (#4466)"
-            assert declaration.get("state") in {"open", "closing"}, (
-                f"{entry} has an unknown state {declaration.get('state')!r} — "
-                "the states are 'open' and 'closing' (#4466)"
-            )
 
-    def test_an_open_gap_still_covers_an_unrun_file(self) -> None:
+    def test_a_declared_gap_still_covers_an_unrun_file(self) -> None:
         """A debt that is paid must leave the table, not sit in it."""
         unrun = _unrun_files()
         stale = [
             entry
-            for entry, declaration in KNOWN_GAPS.items()
-            if declaration.get("state") == "open"
-            and not any(_covers(entry, rel) for rel in unrun)
+            for entry in KNOWN_GAPS
+            if not any(_covers(entry, rel) for rel in unrun)
         ]
         assert not stale, (
             f"KNOWN_GAPS declares {stale} that covers no un-run file any "
             "more — the hole is closed, remove the entry (#4466)"
         )
-
-    def test_a_closing_gap_is_either_at_its_place_or_gone(self) -> None:
-        """A ``closing`` gap waits for its pull request: both states pass.
-
-        The file may still sit where the gate does not run it (the pull
-        request has not merged) or have moved into a named directory (it has).
-        What it may not do is disappear, or land in a place the gate still
-        does not run.
-        """
-        directories, files = _gate_paths()
-        for entry, declaration in KNOWN_GAPS.items():
-            if declaration.get("state") != "closing":
-                continue
-            rel = entry.rstrip("/")
-            parent = rel.rsplit("/", 1)[0] + "/"
-            still_here = rel in _tracked_test_files()
-            moved = parent in directories
-            named = rel in files
-            assert still_here or moved or named, (
-                f"{entry} is declared as closing but the file is neither at "
-                "its place nor in a place the gate runs — the declaration "
-                "does not describe the tree (#4466)"
-            )
-
-
-@pytest.mark.parametrize("entry", sorted(KNOWN_GAPS))
-def test_a_gap_is_written_in_the_guard(entry: str) -> None:
-    """Each declared gap names the ticket that carries it."""
-    assert KNOWN_GAPS[entry]["carried_by"].startswith(
-        "#"
-    ), f"{entry} does not name the ticket that carries the decision (#4466)"
