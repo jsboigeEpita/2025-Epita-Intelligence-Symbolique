@@ -486,11 +486,12 @@ def compare(states_dir):
         taxonomy_loader.taxonomy_definition = marker
         taxonomy_loader.taxonomy_definition_choices = lambda *args: []
         try:
-            old_definitions = definition_associations(
-                old_native.arbitration_note(view, appendix=True), headings
-            )
-            new_definitions = definition_associations(
-                native.arbitration_note(view, appendix=True), headings
+            old_definition_note = old_native.arbitration_note(view, appendix=True)
+            new_definition_note = native.arbitration_note(view, appendix=True)
+            old_definitions = definition_associations(old_definition_note, headings)
+            new_definitions = definition_associations(new_definition_note, headings)
+            totals["new_definition_occurrences"] += len(
+                re.findall(r"ZZDEF[0-9a-f]{64}ZZ", new_definition_note)
             )
         finally:
             taxonomy_loader.taxonomy_definition = original_definition
