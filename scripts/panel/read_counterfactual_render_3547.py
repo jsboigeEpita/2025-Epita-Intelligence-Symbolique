@@ -55,10 +55,11 @@ from pathlib import Path
 from typing import List, Tuple
 
 # The render's analysis prose ends where the run metadata begins. The first
-# two markers measured on the recorded renders; the third is the heading the
-# reading passage carries since #4115.
+# and third measured on the recorded renders; the second is the heading of the
+# first since #4475, the fourth the one the reading passage carries since #4115.
 _SCOPE_MARKERS = (
     "**Verdict sur les vertus",
+    "**Qualité des arguments notés",
     "**Bornes de lecture du run",
     "**Ce qui a été lu et examiné",
 )
