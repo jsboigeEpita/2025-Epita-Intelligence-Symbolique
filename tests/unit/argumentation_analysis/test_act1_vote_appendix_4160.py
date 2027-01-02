@@ -68,8 +68,12 @@ def test_vote_arm_preserves_record_in_folded_appendix(monkeypatch):
         < appendix.index("bulletin A")
         < appendix.index("</details>")
     )
-    assert "pivot témoin" in appendix and "dropped_against_interest" in appendix
-    assert "3" in appendix and "borda" in appendix
+    assert (
+        "pivot témoin" in appendix
+        and "déplacements écartés contraires aux intérêts" in appendix
+    )
+    assert "3" in appendix and "Borda" in appendix
+    assert "dropped_against_interest" not in appendix
     assert read == _read()
 
 
