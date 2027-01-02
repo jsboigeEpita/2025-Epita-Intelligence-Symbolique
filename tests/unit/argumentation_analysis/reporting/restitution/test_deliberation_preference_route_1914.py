@@ -66,11 +66,7 @@ def _gv(
 ) -> SimpleNamespace:
     """A duck-typed governance verdict (the fields ``_collect_governance``
     fills and ``governance_origin`` reads)."""
-    return SimpleNamespace(
-        winner=winner,
-        winner_provenance=provenance,
-        method_provenance=None,
-    )
+    return SimpleNamespace(winner=winner, winner_provenance=provenance)
 
 
 def _q(overall: float, n: int = 10) -> dict:
@@ -161,7 +157,10 @@ class TestEntry:
         assert prefs[0].cites == ("arg_99", "deliberation")
         assert prefs[0].weight == cs._WEIGHT_PREFERENCE
 
-    def test_llm_strategy_winner_is_absent(self):
+    def test_an_origin_no_producer_writes_is_absent(self):
+        """The model-strategy origin (``llm_resolution``) left with the
+        governance phase's model call (#4482): a state recorded before keeps
+        the provenance, and it is still no vote."""
         sal = cs.assess_conclusion_salience(
             _ns(_base()), governance_verdict=_gv(provenance="llm_resolution")
         )

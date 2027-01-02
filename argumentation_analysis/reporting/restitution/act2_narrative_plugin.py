@@ -592,29 +592,23 @@ class GovernanceVerdict:
     debranching G6 fixed for counter-argument validity. ``scores`` maps opaque
     option IDs → Copeland/influence score (privacy: opaque keys, never party names).
 
-    Track E #1281 — ``extraction_method`` records whether an LLM assessment
-    ran ("llm") or not ("heuristic"); ``None`` = not recorded. It does NOT say
-    the assessment produced the verdict: since GE-4 #1462 the winner comes from
-    the formal vote aggregation, and the LLM's ranking is at most a
-    recommended method. Framing the verdict on this field made the narrative
-    call a vote a model ranking (R1077 paid pass on ``doc_A``). The origin is
-    ``winner_provenance`` (#2969), see ``governance_origin``.
+    #4482 — ``method`` is the vote that ran (never a method a model
+    recommended); the fields a model assessment alone wrote are gone with the
+    call. The origin is ``winner_provenance`` (#2969), see
+    ``governance_origin``.
     """
 
     method: str
     winner: str
     scores: Dict[str, float] = field(default_factory=dict)
-    extraction_method: Optional[str] = None  # "llm" | "heuristic" | None
     # #2969: a divergent vote records every distinct winner — presenting one
     # "leading argument" when the methods disagreed (arg_16 vs arg_23 on
     # doc_A) erases the divergence the vote actually expressed.
     winners: List[str] = field(default_factory=list)
     # #2965 / R1078: the winner's ORIGIN — "vote_aggregate" (a formal vote),
-    # "llm_resolution" (a model-recommended STRATEGY, not a ranked unit),
     # "conflict_resolution" (a mediation TYPE), or "unresolved"/None
-    # (unrecorded). This is what the narrative frames on.
+    # (no vote decided). This is what the narrative frames on.
     winner_provenance: Optional[str] = None
-    method_provenance: Optional[str] = None
     # #3001 (a′) — HOW SOLID the vote was: per-option support across the
     # deciding methods, the count of deciding methods, and the tier that
     # decided (condorcet → majority → plurality, #2300). Rendered
@@ -1946,8 +1940,8 @@ def _collect_governance(state: Any) -> Optional[GovernanceVerdict]:
 
     Reads ``state.governance_decisions`` (written by
     ``state_writers._write_governance_to_state``). Each entry carries the
-    recommended voting ``method``, the ``winner`` (Copeland / recommended
-    resolution), and per-option ``scores``. We surface the LAST decision (the
+    ``method`` — the vote that ran (#4482) —, the ``winner``, and per-option
+    ``scores``. We surface the LAST decision (the
     terminal aggregation) — fail-loud: return ``None`` when the list is empty
     or carries no non-trivial winner/scores (no fabricated verdict, #1019).
 
@@ -1971,25 +1965,16 @@ def _collect_governance(state: Any) -> Optional[GovernanceVerdict]:
                     scores[str(k)] = float(v)
                 except (TypeError, ValueError):
                     continue
-        # Trivial / placeholder winners ("N/A", empty) carry no verdict.
+        # Trivial / placeholder winners ("N/A", empty) carry no verdict —
+        # #4482: a decision recording that no vote could be computed is such
+        # a record, and nothing in it is presented as a verdict.
         if not method or not winner or winner == "N/A":
             continue
-        # `extraction_method` is carried for the record only: it says an LLM
-        # assessment ran on the METHOD, not that it produced the verdict. The
-        # prompt frames on the winner's origin, right below — never on this.
-        em_raw = d.get("extraction_method")
-        extraction_method = (
-            str(em_raw).strip() if isinstance(em_raw, str) and em_raw.strip() else None
-        )
         # #2965 / R1077 — the winner's origin (#2969): what the narrative
-        # frames on, in place of the extraction_method proxy above.
+        # frames on.
         wp_raw = d.get("winner_provenance")
         winner_provenance = (
             str(wp_raw).strip() if isinstance(wp_raw, str) and wp_raw.strip() else None
-        )
-        mp_raw = d.get("method_provenance")
-        method_provenance = (
-            str(mp_raw).strip() if isinstance(mp_raw, str) and mp_raw.strip() else None
         )
         # #3001 (a′) — the support population (vote records only; honest
         # absence when the record carries none).
@@ -2031,14 +2016,12 @@ def _collect_governance(state: Any) -> Optional[GovernanceVerdict]:
             method=method,
             winner=winner,
             scores=scores,
-            extraction_method=extraction_method,
             winners=[
                 str(w)
                 for w in (d.get("winners") or [])
                 if isinstance(w, str) and w.strip()
             ],
             winner_provenance=winner_provenance,
-            method_provenance=method_provenance,
             # #3001 — the qualitative robustness band's inputs.
             support_by_option=support_by_option,
             n_methods_decided=n_methods_decided,

@@ -213,7 +213,7 @@ def test_a_delp_program_of_facts_has_no_coverage_line():
 
 
 def test_the_vote_and_debate_phrases_of_their_producers_are_named():
-    origin = governance_origin("vote_aggregate")[1]
+    origin, _kind = governance_origin("vote_aggregate")
     assert origin is not None and "governance" in ci.lenses_named(origin)
     band = qualitative_support_band(9, 10)
     assert band is not None and "governance" in ci.lenses_named(band)

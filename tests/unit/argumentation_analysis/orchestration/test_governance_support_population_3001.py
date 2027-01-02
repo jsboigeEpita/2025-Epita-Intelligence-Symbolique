@@ -380,7 +380,9 @@ class TestTheBandIsAVoteOnlyClause:
     """The robustness clause grafts onto the ``kind`` framing of #3000 — it
     must NOT fire for the fallback origins, whose winner is not a unit."""
 
-    def test_an_llm_resolution_gets_no_support_band(self, act: str) -> None:
+    def test_a_model_assessment_gets_no_support_band(self, act: str) -> None:
+        """#4482 — the model's assessment no longer writes a decision at all
+        (the call that fed it is gone), so no band can name a vote."""
         output = {
             "llm_governance_assessment": {
                 "recommended_method": "copeland",
@@ -419,13 +421,16 @@ class TestTheCliPrintsWhatTheRecordCarries:
             },
         )
         rendered = console.export_text()
-        assert "Governance (copeland)" in rendered
+        # #4482 — the line names the vote that RAN (the aggregation), not a
+        # method a model recommended: a decision of this provenance IS that
+        # vote, whatever string the record kept in ``method``.
+        assert "Governance (agrégation formelle)" in rendered
         assert "arg_7" in rendered
         # #3238 — re-pinned from "vote social-choice": the origin label
         # now speaks the reader's French.
         assert "vote de la délibération" in rendered
         # the dead body is gone: no trailing empty colon line
-        assert "Governance (copeland): \n" not in rendered
+        assert "Governance (agrégation formelle): \n" not in rendered
 
     def test_an_unrecorded_origin_is_said_not_guessed(self) -> None:
         from argumentation_analysis.cli.output_formatter import _render_debate

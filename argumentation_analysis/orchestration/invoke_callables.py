@@ -69,7 +69,6 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3754
 # File-local window meanings (#2915): fallback excerpts used only by
 # this module's phase runners — no other module shares them.
 _COUNTER_ARGUMENT_FALLBACK_WINDOW = 500
-_GOVERNANCE_DELIBERATION_WINDOW = 2000
 from argumentation_analysis.core.llm_service import (
     classify_route,
     get_determinism_params as _get_determinism_params,
@@ -3663,12 +3662,22 @@ def _phase_field(output: Any, key: str) -> Any:
 async def _invoke_governance(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
-    """Invoke governance analysis via plugin + LLM-powered deliberation assessment."""
+    """The deliberation's vote, aggregated from the quality phase's scores.
+
+    #4482 — the phase calls no model. It reads two upstream payloads (the
+    extract's arguments, the quality phase's per-argument scores), detects
+    the conflicts between the positions, aggregates the scrutins and the
+    consensus protocols, and writes the verdict. The model assessment that
+    used to travel beside the verdict is gone with its fields.
+    """
     from argumentation_analysis.agents.core.context.strategist import (
         compute_manipulability,
     )
     from argumentation_analysis.agents.core.governance.coalition_play import (
         play_sensitivity,
+    )
+    from argumentation_analysis.agents.core.governance.governance_methods import (
+        VOTE_AGGREGATE_METHOD,
     )
     from argumentation_analysis.plugins.governance_plugin import GovernancePlugin
 
@@ -3676,33 +3685,24 @@ async def _invoke_governance(
     methods_json = plugin.list_governance_methods()
     available_methods = json.loads(methods_json)
 
-    # (#289) Build positions from upstream phases (extract, debate, counter,
-    # quality, fallacy, jtms). BO-2 #1472: resolve via canonical key first,
-    # then the democratech phase-name variants — otherwise a workflow whose
-    # phase names differ from the canonical keys (democratech: quality_baseline,
-    # adversarial_debate, counter_arguments, fallacy_detection, belief_tracking)
-    # feeds governance an empty upstream and the verdict is always degraded.
+    # (#289) Build positions from upstream phases (extract, quality).
+    # BO-2 #1472: resolve via canonical key first, then the democratech
+    # phase-name variants — otherwise a workflow whose phase names differ from
+    # the canonical keys (democratech: quality_baseline) feeds governance an
+    # empty upstream and the verdict is always degraded.
     extract_output = _resolve_phase_output(context, "phase_extract_output")
-    debate_output = _resolve_phase_output(
-        context, "phase_debate_output", "phase_adversarial_debate_output"
-    )
-    counter_output = _resolve_phase_output(
-        context, "phase_counter_output", "phase_counter_arguments_output"
-    )
     quality_output = _resolve_phase_output(
         context,
         "phase_quality_output",
         "phase_quality_baseline_output",
         "phase_quality_recheck_output",
     )
-    fallacy_output = _resolve_phase_output(
-        context,
-        "phase_hierarchical_fallacy_output",
-        "phase_fallacy_detection_output",
-    )
-    jtms_output = _resolve_phase_output(
-        context, "phase_jtms_output", "phase_belief_tracking_output"
-    )
+    # #4482 — the phase reads TWO upstream payloads: the extract's arguments
+    # (the positions the conflicts are detected on) and the quality phase's
+    # per-argument scores (the profile the vote is aggregated from). The
+    # debate, the counter-arguments, the fallacies and the belief network fed
+    # the model call — and the call is gone: reading them would claim a
+    # consumption that no longer happens (the trace names what the run read).
 
     arguments = extract_output.get("arguments", [])
     claims = extract_output.get("claims", [])
@@ -3781,7 +3781,7 @@ async def _invoke_governance(
     # (#294) Auto-run social choice vote when we have enough positions
     # GE-4 #1462 — formal vote aggregation on HONESTLY derived preferences.
     # The 9 quality virtues act as electors (real criteria, not fabricated).
-    # Verdict = the formal aggregation; the LLM assessment below is a prior only.
+    # Verdict = the formal aggregation, and nothing beside it (#4482).
     g_options, g_ballots, g_agents, g_derivable, g_reason = _derive_governance_profile(
         quality_output
     )
@@ -3893,176 +3893,6 @@ async def _invoke_governance(
             "derivation_reason": p_reason,
         }
 
-    # Enrich with LLM-based governance and deliberation assessment
-    llm_governance = None
-    # #2850 lot 3 — fallacy-types k of N, initialized before the enrichment
-    # block so the payload keys are unconditional (0 of 0 when no client /
-    # no context was built — honest zeros, not absent keys).
-    _gov_fallacy_types_considered = 0
-    _gov_fallacy_types_total = 0
-    # #2850 lot 4 — the deliberation window's k of N, initialized before the
-    # enrichment block (0 = the structured parts fed the prompt, the window
-    # never ran).
-    _gov_window_k = 0
-    _gov_window_n = 0
-    try:
-        client, model_id = _get_openai_client()
-        if client:
-            # Build context from upstream phases
-            context_parts = []
-            if arguments:
-                context_parts.append(
-                    "Arguments identified:\n" + "\n".join(f"- {a}" for a in arguments)
-                )
-            if debate_output.get("llm_debate_assessment"):
-                da = debate_output["llm_debate_assessment"]
-                context_parts.append(
-                    f"Debate winner: {da.get('winner', 'unknown')}, "
-                    f"quality: {da.get('debate_quality', 'N/A')}/5"
-                )
-            cas = counter_output.get("llm_counter_arguments", [])
-            if isinstance(cas, list) and cas:
-                ca_lines = []
-                for ca in cas[:5]:
-                    if isinstance(ca, dict):
-                        ca_lines.append(
-                            f"  - [{ca.get('strategy_used', '?')}] "
-                            f"{ca.get('counter_argument', '')[:150]}"
-                        )
-                context_parts.append(
-                    f"Counter-arguments ({len(ca_lines)}):\n" + "\n".join(ca_lines)
-                )
-            elif counter_output.get("llm_counter_argument"):
-                ca = counter_output["llm_counter_argument"]
-                context_parts.append(
-                    f"Counter-argument ({ca.get('strategy_used', 'unknown')}): "
-                    f"{ca.get('counter_argument', '')[:200]}"
-                )
-            if conflicts:
-                context_parts.append(
-                    f"Conflicts detected: {len(conflicts)} between "
-                    + ", ".join(" vs ".join(c.get("agents", [])) for c in conflicts[:3])
-                )
-            # (#289) Cross-KB: quality scores, fallacies, JTMS inform governance
-            per_arg_scores = (
-                quality_output.get("per_argument_scores", {})
-                if isinstance(quality_output, dict)
-                else {}
-            )
-            if per_arg_scores:
-                _fracs = [
-                    f
-                    for f in (_quality_fraction(s) for s in per_arg_scores.values())
-                    if f is not None
-                ]
-                avg_frac = sum(_fracs) / len(_fracs) if _fracs else None
-                penalized = sum(
-                    1
-                    for s in per_arg_scores.values()
-                    if isinstance(s, dict)
-                    and s.get("fallacy_penalty", {}).get("applied")
-                )
-                context_parts.append(
-                    (
-                        "Quality assessment: unmeasured in this analysis, "
-                        if avg_frac is None
-                        else f"Quality assessment: {avg_frac:.0%} of the "
-                        "applicable dimensions held on average, "
-                    )
-                    + f"{penalized} argument(s) penalized by fallacies"
-                )
-            raw_fallacies = (
-                fallacy_output.get("fallacies", [])
-                if isinstance(fallacy_output, dict)
-                else []
-            )
-            if raw_fallacies:
-                # #2850 lot 3 — the deliberation prompt stays byte-identical
-                # (the comprehension is unchanged over the same 5-element
-                # head); the k of N disclosure lands on the phase payload,
-                # never inside the LLM input (cassette-key stability).
-                _gov_fallacy_types_total = len(raw_fallacies)
-                _gov_fallacy_head = raw_fallacies[:5]
-                ftypes: list[str] = [
-                    str(f.get("type", f.get("fallacy_type", "unknown")))
-                    for f in _gov_fallacy_head
-                    if isinstance(f, dict)
-                ]
-                _gov_fallacy_types_considered = len(ftypes)
-                context_parts.append(f"Fallacies detected: {', '.join(ftypes)}")
-            if isinstance(jtms_output, dict):
-                retracted = [
-                    k
-                    for k, v in jtms_output.get("beliefs", {}).items()
-                    if isinstance(v, dict) and not v.get("valid", True)
-                ]
-                if retracted:
-                    context_parts.append(
-                        f"JTMS retracted beliefs: {', '.join(retracted[:5])}"
-                    )
-                if not jtms_output.get("formal_consistency", True):
-                    context_parts.append("Formal inconsistency detected in PL/FOL")
-
-            deliberation_input = (
-                "\n\n".join(context_parts)
-                if context_parts
-                else selected_text(
-                    input_text,
-                    _GOVERNANCE_DELIBERATION_WINDOW,
-                    "governance",
-                    state=reading_state_from_context(context),
-                )
-            )
-            # #2850 lot 4 — the fallback reads a 2,000-char head of the
-            # document: the trace (gated below on conflicts OR this window)
-            # names the k of N, so even a run with no material at all says
-            # what it read.
-            if not context_parts:
-                _gov_window_k = len(deliberation_input)
-                _gov_window_n = len(input_text)
-
-            det_params = _get_determinism_params()
-            response = await _guarded_chat_completion(
-                client,
-                model=model_id,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a governance and collective decision-making analyst. "
-                            "Analyze the arguments, conflicts, and positions presented. "
-                            "Assess which voting/decision method would be most appropriate, "
-                            "evaluate consensus potential, and recommend a governance approach. "
-                            "Available methods: " + ", ".join(available_methods) + ". "
-                            "Respond with ONLY a JSON object:\n"
-                            '{"recommended_method": "method_name", '
-                            '"consensus_potential": 0.0-1.0, '
-                            '"fairness_assessment": "brief text", '
-                            '"conflict_severity": "low|medium|high", '
-                            '"stakeholder_analysis": [{"agent": "name", "position": "summary", "influence": 0.0-1.0}], '
-                            '"recommended_resolution": "collaborative|competitive|compromise", '
-                            '"governance_reasoning": "brief explanation of recommendation"}'
-                        ),
-                    },
-                    {"role": "user", "content": deliberation_input},
-                ],
-                **det_params,
-            )
-            raw = response.choices[0].message.content or ""
-            text_content = raw.strip()
-            if "```json" in text_content:
-                text_content = text_content.split("```json")[1].split("```")[0]
-            elif "```" in text_content:
-                text_content = text_content.split("```")[1].split("```")[0]
-            start = text_content.find("{")
-            end = text_content.rfind("}") + 1
-            if start >= 0 and end > start:
-                llm_governance = json.loads(text_content[start:end])
-    except LLMCacheMiss:
-        raise
-    except Exception as e:
-        logger.warning(f"LLM governance assessment failed: {e}")
-
     # GE-4 #1462 — reconstruct a backward-compatible, HONEST vote_result from
     # the formal aggregation (per-method winners as the 'votes' list; the
     # winner comes from the aggregate's own fallback canon — #2300 moved its
@@ -4076,7 +3906,7 @@ async def _invoke_governance(
         vote_result = {
             "winner": winner,
             "votes": votes,
-            "method": "formal-aggregation",
+            "method": VOTE_AGGREGATE_METHOD,
             "results": governance_verdict,
         }
 
@@ -4086,14 +3916,11 @@ async def _invoke_governance(
         "conflicts": conflicts,
         "resolutions": resolutions,
         "conflict_count": len(conflicts),
-        # #2850 lot 4 — the deliberation window's k of N (0/0 when the
-        # structured parts were the material).
-        "deliberation_window_chars": _gov_window_k,
-        "deliberation_source_length": _gov_window_n,
-        "extraction_method": "llm" if llm_governance else "heuristic",
         # GE-4 #1462 — the genuine verdict: a formal vote aggregation (or an
-        # honest-degraded marker). NOT LLM-scored; the LLM assessment below is
-        # at most a prior (recommended method), never the verdict.
+        # honest-degraded marker). NOT LLM-scored. #4482: nothing else is
+        # written here — the model assessment that used to travel with the
+        # verdict had no reader left once the decision stopped borrowing its
+        # recommended method for the vote's own name.
         "governance_verdict": governance_verdict,
         "governance_decided_firsthand": not governance_verdict.get("degraded", True),
         # BO-2 #1472 — emit the codebase-standard ``degraded`` canon at the
@@ -4104,10 +3931,6 @@ async def _invoke_governance(
         # 9/9 success — the theatre #1019 forbids (Constat n°5: degraded !=
         # used). Mirrors the existing canon in state_writers / fallacy_detection.
         "degraded": bool(governance_verdict.get("degraded", False)),
-        # #2850 lot 3 — shape (b): the deliberation context names at most 5
-        # fallacy types (byte-identical prompt); the payload says k of N.
-        "fallacy_types_considered": _gov_fallacy_types_considered,
-        "fallacy_types_total": _gov_fallacy_types_total,
     }
     if vote_result:
         result["vote_result"] = vote_result
@@ -4123,19 +3946,12 @@ async def _invoke_governance(
         result["consensus_metrics"] = consensus_metrics
         result["consensus_met"] = consensus_rate >= consensus_threshold
         result["consensus_threshold_used"] = consensus_threshold
-    if llm_governance:
-        # GE-4 #1462: LLM assessment is a PRIOR (method recommendation /
-        # qualitative framing), explicitly not the governance verdict.
-        result["llm_governance_assessment"] = llm_governance
-        result["recommended_method"] = llm_governance.get("recommended_method")
-        result["consensus_potential"] = llm_governance.get("consensus_potential")
     # Trace entry for governance specialist
     _state = context.get("_state_object")
-    # #2850 lot 4 — the window is its own reason to speak: the fallback only
-    # fires on a run with no material at all, where conflicts are 0 — gating
-    # the trace on conflicts alone kept that run silent about a 2,000-char
-    # head reading as if it were the document.
-    if _state is not None and (result.get("conflict_count", 0) > 0 or _gov_window_k):
+    # #4482 — the trace is written on a run where conflicts were detected.
+    # It used to have a second reason — the deliberation window the model
+    # call read through — and that reason left with the call.
+    if _state is not None and result.get("conflict_count", 0) > 0:
         _n_conflicts = result.get("conflict_count", 0)
         _decided = result.get("governance_decided_firsthand", False)
         _verdict = result.get("governance_verdict", {})
@@ -4147,18 +3963,6 @@ async def _invoke_governance(
             if _decided
             else f"verdict dégradé ({_verdict.get('reason', 'n/a')})"
         )
-        _fallacy_note = (
-            f" Types de sophismes cités: {_gov_fallacy_types_considered} de "
-            f"{_gov_fallacy_types_total}. (#2850)"
-            if _gov_fallacy_types_total
-            else ""
-        )
-        _window_note = (
-            f" Lecture de repli : {_gov_window_k} de {_gov_window_n} "
-            "caractères. (#2850)"
-            if _gov_window_k
-            else ""
-        )
         _state.add_trace_entry(
             phase="governance",
             agent="GovernanceModule",
@@ -4168,24 +3972,13 @@ async def _invoke_governance(
             reacts_to=_consumed_react_targets(
                 [
                     ("extract", arguments or claims),
-                    (
-                        "debate",
-                        _phase_field(debate_output, "llm_debate_assessment"),
-                    ),
-                    (
-                        "counter",
-                        _phase_field(counter_output, "llm_counter_arguments")
-                        or _phase_field(counter_output, "llm_counter_argument"),
-                    ),
                     ("quality", _phase_field(quality_output, "per_argument_scores")),
-                    ("hierarchical_fallacy", _phase_field(fallacy_output, "fallacies")),
-                    ("jtms", _phase_field(jtms_output, "beliefs")),
                 ]
             )[0],
             summary=(
                 f"{_n_conflicts} conflits détectés — {_verdict_kind}. "
-                f"Gagnants distincts: {_distinct}.{_fallacy_note}{_window_note} "
-                "(GE-4 #1462, #2969)"
+                f"Gagnants distincts: {_distinct}. "
+                "(GE-4 #1462, #2969, #4482)"
             ),
         )
     return result

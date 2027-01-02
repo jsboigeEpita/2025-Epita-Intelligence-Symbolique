@@ -218,15 +218,25 @@ MOCK_DEBATE_OUTPUT = {
 }
 
 MOCK_GOVERNANCE_OUTPUT = {
-    # _write_governance_to_state reads "llm_governance_assessment.stakeholder_analysis"
-    "llm_governance_assessment": {
-        "stakeholder_analysis": [
-            {"agent": "government", "influence": 0.7},
-            {"agent": "unions", "influence": 0.5},
-            {"agent": "citizens", "influence": 0.3},
-        ],
+    # The producer's real shape (_invoke_governance): the aggregate's own
+    # verdict. #4482 — the mock used to feed the model assessment the writer
+    # read (the stakeholders' influences) beside a "vote_results" key no
+    # producer writes; the phase calls no model now and the writer reads the
+    # vote alone (same repair as the camembert mock below, #2130).
+    "vote_result": {
+        "winner": "alternative_reform",
+        "votes": ["alternative_reform"],
+        "method": "formal-aggregation",
+        "results": {
+            "winner": "alternative_reform",
+            "winners_per_method": {"majority": "alternative_reform"},
+            "distinct_winners": ["alternative_reform"],
+            "inter_method_disagreement": False,
+            "n_methods_decided": 1,
+            "winner_basis": "majority",
+        },
     },
-    "vote_results": {"method": "copeland", "winner": "alternative_reform"},
+    "governance_verdict": {"winner": "alternative_reform", "degraded": False},
 }
 
 MOCK_CAMEMBERT_OUTPUT = {

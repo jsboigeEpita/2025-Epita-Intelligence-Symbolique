@@ -2447,11 +2447,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         method: str,
         winner: str,
         scores: Dict[str, float],
-        extraction_method: Optional[str] = None,
         winners: Optional[List[str]] = None,
-        stakeholder_scores: Optional[Dict[str, float]] = None,
         winner_provenance: Optional[str] = None,
-        method_provenance: Optional[str] = None,
         support_by_option: Optional[Dict[str, int]] = None,
         methods_by_option: Optional[Dict[str, List[str]]] = None,
         n_methods_decided: Optional[int] = None,
@@ -2464,27 +2461,22 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
     ) -> str:
         """Add a governance voting decision.
 
-        Track E #1281 introduced ``extraction_method``; GE-4 #1462 emptied its
-        original meaning. It now records only whether an **LLM assessment ran
-        on the method recommendation** (``"llm"`` | ``"heuristic"`` | ``None``)
-        — it is NOT the verdict's origin: the genuine verdict is the formal
-        vote aggregation (or an honest-degraded marker), and the LLM's part is
-        at most a prior on the method, never the verdict. ``None`` preserves
-        backward compat for callers that don't supply it.
+        #4482 — ``method`` is the vote that ran: the aggregation of the
+        scrutins and the consensus protocols, or ``degraded`` where none could
+        be computed. The fields a model assessment alone wrote — the
+        assessment, the recommended method it lent to this record, the
+        stakeholders' influences, the method's provenance — are gone with the
+        call that produced them (#2965, #3002 framed the verdict on them).
 
         #2969 — the record keeps its populations apart: ``scores`` is the
-        VOTE's option scores; ``stakeholder_scores`` the LLM assessment's
-        influences (labels, not units); ``winners`` carries every distinct
-        winner of a divergent vote (one ``winner`` erased the divergence on
-        doc_A: two methods named arg_16/arg_23, the record kept one).
+        VOTE's option scores; ``winners`` carries every distinct winner of a
+        divergent vote (one ``winner`` erased the divergence on doc_A: two
+        methods named arg_16/arg_23, the record kept one).
 
         The verdict's ORIGIN travels in ``winner_provenance`` (``vote_aggregate``
-        | ``llm_resolution`` | ``conflict_resolution`` | ``unresolved``), the
-        method's in ``method_provenance`` (``llm_recommendation`` | ``default``).
-        Restitution frames the verdict on those fields — the warning that an LLM
-        resolution is not a genuine multi-agent deliberation lives with that
-        framing, in ``reporting/restitution/cited_units.governance_origin`` —
-        never on ``extraction_method`` (#2965, #3002).
+        | ``conflict_resolution`` | ``unresolved``). Restitution frames the
+        verdict on that field, in
+        ``reporting/restitution/cited_units.governance_origin``.
 
         #3001 (a′) — HOW SOLID the vote was travels in the support population:
         ``support_by_option`` (how many deciding methods chose each option,
@@ -2532,16 +2524,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "winner": winner,
             "scores": scores,
         }
-        if extraction_method:
-            entry["extraction_method"] = extraction_method
         if winners:
             entry["winners"] = list(winners)
-        if stakeholder_scores:
-            entry["stakeholder_scores"] = dict(stakeholder_scores)
         if winner_provenance:
             entry["winner_provenance"] = winner_provenance
-        if method_provenance:
-            entry["method_provenance"] = method_provenance
         if support_by_option:
             entry["support_by_option"] = dict(support_by_option)
         if methods_by_option:

@@ -3,8 +3,8 @@
 The census guard (``test_coverage_census_guard_2850``) still counted seven
 `selected_text` rows of ``invoke_callables`` as "Acts silent": the
 extraction window (3000), the two logic arms' document window (4000) and
-per-argument window (2000), and two text fallbacks (counter 500,
-governance 2000). Each feeds an LLM input from a capped reading and said
+per-argument window (2000), and a text fallback (counter
+500). Each feeds an LLM input from a capped reading and said
 nothing downstream — the reader of a long document could not tell a
 fully-read document from a 3,000-char head (#2850's first measurement).
 
@@ -14,6 +14,10 @@ upstream``, :2063) and on every path that reaches the fallback the
 ARGUMENTS block is appended unconditionally (:2190), so ``debate_parts``
 is never empty; the dead read is deleted (anti-pendulum: subtract). The
 Act III excerpt rows live in the restitution test file.
+
+The governance fallback row (2000) left with the phase's model call
+(#4482): the window fed that call and nothing else, so its two witnesses
+left with it — nothing reads the document in the governance phase now.
 
 The disclosure lands where the reader is: the phase payload where one
 exists, and the phase TRACE summary — the rendered surface (the
@@ -42,7 +46,6 @@ from argumentation_analysis.core.reading_window import (
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration.invoke_callables import (
     _COUNTER_ARGUMENT_FALLBACK_WINDOW,
-    _GOVERNANCE_DELIBERATION_WINDOW,
 )
 
 import pytest
@@ -354,52 +357,6 @@ class TestFolWindowsDisclosed:
         # #3537 — whole document read: no "lecture N des M" clause remains.
         assert "lecture " not in summary, summary
         assert str(LOGIC_ARGUMENT_WINDOW) in summary, summary
-
-
-class TestGovernanceFallbackDisclosed:
-    """Row ``selected_text[_GOVERNANCE_DELIBERATION_WINDOW]#1`` (:2912).
-
-    The fallback fires exactly when the phase has no upstream material at
-    all — and then no conflict exists, so the pre-fix trace (gated on
-    ``conflict_count > 0``) never ran and the reader could not learn that
-    the deliberation read a 2,000-char head.
-    """
-
-    @staticmethod
-    def _run(text: str, state: Any) -> Dict[str, Any]:
-        from argumentation_analysis.orchestration.invoke_callables import (
-            _invoke_governance,
-        )
-
-        client = MagicMock()
-        payload = {"recommended_method": "majority", "consensus_potential": "high"}
-        context = {
-            # `scores: {}` is the only shape that leaves the extract-derived
-            # populations empty (#3030 measured) — the reachable degenerate
-            # branch where the deliberation window is the only material.
-            "phase_extract_output": {"scores": {}},
-            "_state_object": state,
-        }
-        with patch(
-            f"{INVOKE}._get_openai_client", return_value=(client, "gpt-witness")
-        ), patch(
-            f"{INVOKE}._guarded_chat_completion",
-            AsyncMock(return_value=_resp(payload)),
-        ):
-            return asyncio.run(_invoke_governance(text, context))
-
-    def test_payload_pairs_the_deliberation_window_with_the_source(self) -> None:
-        out = self._run(LONG, _Recorder())
-        assert out["deliberation_source_length"] == len(LONG)
-        assert out["deliberation_window_chars"] == _GOVERNANCE_DELIBERATION_WINDOW
-
-    def test_trace_names_the_fallback_reading_even_with_zero_conflicts(self) -> None:
-        state = _Recorder()
-        self._run(LONG, state)
-        summary = state.entry_for("governance")["summary"]
-        assert "0 conflits" in summary or "0 conflit" in summary, summary
-        assert str(_GOVERNANCE_DELIBERATION_WINDOW) in summary, summary
-        assert str(len(LONG)) in summary, summary
 
 
 class TestCounterFallbackDisclosed:

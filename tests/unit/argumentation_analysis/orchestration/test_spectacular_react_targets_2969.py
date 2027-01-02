@@ -7,8 +7,9 @@ governance record keeps its populations apart, the Acts present divergence.
   on the real run this read came back empty because the producer ran in the
   same level, so 0/8 units were penalized);
 * governance: a vote whose methods diverge keeps ALL distinct winners in the
-  state record (winner_provenance="vote_aggregate"), the LLM's stakeholder
-  influences live in their own field, and the Acts II/III readers carry the
+  state record (winner_provenance="vote_aggregate"); #4482 — the phase
+  calls no model, so the record names the vote that ran and carries no
+  party influences; the Acts II/III readers carry the
   winners so the narrative presents the divergence instead of erasing it
   behind a single winner (measured on doc_A: arg_16/arg_23 distinct winners,
   the record kept one).
@@ -154,7 +155,6 @@ class TestGovernancePopulationsApart:
     @staticmethod
     def _writer_output() -> Dict[str, Any]:
         return {
-            "recommended_method": "condorcet",
             "vote_result": {
                 "winner": "arg_16",
                 "votes": {"arg_16": 4, "arg_23": 3},
@@ -176,14 +176,6 @@ class TestGovernancePopulationsApart:
                 },
             },
             "conflicts": [{"agents": ["agent_1", "agent_2"], "level": 0.8}],
-            "extraction_method": "heuristic",
-            "llm_governance_assessment": {
-                "stakeholder_analysis": [
-                    {"agent": "parti_A", "influence": 0.7},
-                    {"agent": "parti_B", "influence": 0.4},
-                ],
-                "recommended_resolution": "arg_16",
-            },
         }
 
     def test_divergent_vote_keeps_every_distinct_winner(self) -> None:
@@ -199,9 +191,12 @@ class TestGovernancePopulationsApart:
         )
         assert record["winner"] == "arg_16"
         assert record["winner_provenance"] == "vote_aggregate"
-        assert record["method_provenance"] == "llm_recommendation"
+        # #4482 — the record's method is the vote that ran, and nothing says
+        # where a recommended method came from: there is none.
+        assert record["method"] == "formal-aggregation"
+        assert "method_provenance" not in record
 
-    def test_scores_and_stakeholder_scores_are_separate_populations(self) -> None:
+    def test_the_record_holds_the_vote_and_no_party_label(self) -> None:
         state = _GovernanceStateRecorder()
         _write_governance_to_state(
             self._writer_output(), state, {"phase": "governance"}
@@ -214,10 +209,9 @@ class TestGovernancePopulationsApart:
         assert record["n_methods_decided"] == 3
         assert record["winner_basis"] == "majority"
         assert record["scores"] == {}
-        assert record["stakeholder_scores"] == {"parti_A": 0.7, "parti_B": 0.4}, (
-            "the LLM's stakeholder influences are labels, not units — they "
-            "must not share the vote's field"
-        )
+        # #4482 — the stakeholders' influences were the model's labels; they
+        # left with the call, and no field of the vote carries them.
+        assert "stakeholder_scores" not in record
 
     def test_real_state_stores_the_new_fields(self) -> None:
         """End-to-end through UnifiedAnalysisState.add_governance_decision:
@@ -227,15 +221,11 @@ class TestGovernancePopulationsApart:
             "condorcet",
             "arg_16",
             {"arg_16": 1.0, "arg_23": 0.5},
-            extraction_method="heuristic",
             winners=["arg_16", "arg_23"],
-            stakeholder_scores={"parti_A": 0.7},
             winner_provenance="vote_aggregate",
-            method_provenance="llm_recommendation",
         )
         entry = next(d for d in state.governance_decisions if d["id"] == gd_id)
         assert entry["winners"] == ["arg_16", "arg_23"]
-        assert entry["stakeholder_scores"] == {"parti_A": 0.7}
         assert entry["winner_provenance"] == "vote_aggregate"
         # honest absence: a plain call adds none of the optional fields
         plain_id = state.add_governance_decision("majority", "arg_1", {"arg_1": 1.0})
@@ -243,10 +233,12 @@ class TestGovernancePopulationsApart:
         for absent in ("winners", "stakeholder_scores", "winner_provenance"):
             assert absent not in plain
 
-    def test_governance_trace_reacts_to_names_consumed_only(self) -> None:
-        """The governance trace names the axes whose payloads were there —
-        on the real run the literal claimed jtms while jtms ran one level
-        later and had not written."""
+    def test_governance_trace_reacts_to_names_what_the_phase_reads(self) -> None:
+        """#4482 — the governance trace names the two payloads the phase
+        reads: the extract's arguments and the quality scores. The debate,
+        the counter-arguments and the belief network are in the context and
+        are not read any more — the trace must not claim them (the literal
+        it replaced claimed a reaction to jtms while jtms had not written)."""
         state = _TraceRecorder()
         context: Dict[str, Any] = {
             "phase_extract_output": {
@@ -263,21 +255,15 @@ class TestGovernancePopulationsApart:
             "phase_jtms_output": {"beliefs": [{"name": "b1"}]},
             "_state_object": state,
         }
-        with patch(
-            "argumentation_analysis.orchestration.invoke_callables"
-            "._get_openai_client",
-            return_value=(None, ""),
-        ):
-            asyncio.run(_invoke_governance("synthetic neutral text", context))
+        result = asyncio.run(_invoke_governance("synthetic neutral text", context))
+        assert result["conflict_count"] == 1, "the trace is written on conflicts"
         entry = next(e for e in state.entries if e.get("phase") == "governance")
-        for consumed in ("extract", "counter", "debate", "quality", "jtms"):
-            assert consumed in entry["reacts_to"], (
-                f"the run consumed {consumed} — the trace must say so: "
-                f"{entry['reacts_to']}"
+        assert entry["reacts_to"] == ["extract", "quality"]
+        for unread in ("counter", "debate", "jtms", "hierarchical_fallacy"):
+            assert unread not in entry["reacts_to"], (
+                f"the phase no longer reads {unread} — the trace must not "
+                f"claim it: {entry['reacts_to']}"
             )
-        assert (
-            "hierarchical_fallacy" not in entry["reacts_to"]
-        ), "no fallacy payload in context — the trace must not claim it"
 
     def test_positions_carry_unit_text_not_dict_repr(self) -> None:
         """str(dict) of an extract record is a repr — the conflict detector
@@ -310,10 +296,9 @@ def _divergent_state() -> UnifiedAnalysisState:
     state = UnifiedAnalysisState("2969 synthetic probe")
     state.governance_decisions.append(
         {
-            "method": "condorcet",
+            "method": "formal-aggregation",
             "winner": "arg_16",
             "scores": {"arg_16": 1.0, "arg_23": 0.5},
-            "extraction_method": "heuristic",
             "winners": ["arg_16", "arg_23"],
             "winner_provenance": "vote_aggregate",
         }

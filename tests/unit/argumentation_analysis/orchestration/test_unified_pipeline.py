@@ -1154,7 +1154,9 @@ class TestInvokeCallables:
             result = await _invoke_governance("text", {})
         assert result["available_methods"] == ["majority", "borda"]
         assert "conflicts" in result
-        assert "extraction_method" in result
+        # #4482 — no extraction method is named: the field travelled with
+        # the model assessment, and the phase calls no model.
+        assert "extraction_method" not in result
         assert result["conflict_count"] == 0
         # Bite: the verdict transits the mocked plugin.
         mock_plugin.list_governance_methods.assert_called()

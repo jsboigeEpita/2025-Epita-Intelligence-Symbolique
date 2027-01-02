@@ -104,7 +104,7 @@ class TestTheVoteNamesItsMethods:
         )
 
     def test_the_lead_names_the_methods_of_the_verdict(self):
-        _warning, lead = render_governance_lead(
+        lead = render_governance_lead(
             "majority",
             "arg_1",
             "le texte dit ceci",

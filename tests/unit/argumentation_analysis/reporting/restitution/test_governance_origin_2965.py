@@ -10,8 +10,9 @@ The origin is ``winner_provenance`` (#2969), and what the record holds depends
 on it (measured on the real writer, R1078):
 
 * ``vote_aggregate`` → ``winner`` is a ranked unit id;
-* ``llm_resolution`` → ``winner`` is the LLM's ``recommended_resolution``, a
-  STRATEGY (``compromise``), never an argument;
+* ``llm_resolution`` → the model's recommended strategy: this origin left
+  with the phase's model call (#4482), and a state recorded before reads as
+  an origin nobody records any more — never as a vote;
 * ``conflict_resolution`` → ``winner`` is the mediation's ``resolution_type``
   (``collaborative``), a mediation outcome, not a unit;
 * unrecorded → the origin is unknown, and nobody guesses it (#1019).
@@ -52,15 +53,6 @@ from argumentation_analysis.reporting.restitution.state_adapter import (
     state_to_appendix_mapping,
 )
 
-_LLM_RESOLUTION = {
-    "llm_governance_assessment": {
-        "recommended_method": "copeland",
-        "recommended_resolution": "compromise",
-        "stakeholder_analysis": [
-            {"agent": "elector_a", "position": "x", "influence": 0.5}
-        ],
-    }
-}
 _MEDIATION = {
     "conflicts": [{"agents": ["a", "b"], "description": "d"}],
     "resolutions": [
@@ -72,6 +64,10 @@ _MEDIATION = {
         }
     ],
 }
+
+# #4482 — the model's recommended strategy left with the phase's model call:
+# the writer never stored it, so a payload that carries it writes no
+# decision at all (the witness below pins that).
 
 
 def _gov_state(**decision: object) -> SimpleNamespace:
@@ -119,10 +115,9 @@ def _appendix(state: Any) -> str:
 @pytest.mark.parametrize(
     "output, winner, origin",
     [
-        (_LLM_RESOLUTION, "compromise", "llm_resolution"),
         (_MEDIATION, "collaborative", "conflict_resolution"),
     ],
-    ids=["a model's strategy", "a mediation"],
+    ids=["a mediation"],
 )
 def test_what_no_vote_decided_is_recorded_as_such_and_called_a_vote_nowhere(
     output: dict, winner: str, origin: str
@@ -137,23 +132,39 @@ def test_what_no_vote_decided_is_recorded_as_such_and_called_a_vote_nowhere(
     assert "Vote de la délibération" not in _appendix(state)
 
 
-@pytest.mark.parametrize("extraction", ["llm", "heuristic"])
-def test_a_record_without_an_origin_is_not_guessed(extraction: str) -> None:
+def test_a_model_assessment_writes_no_decision() -> None:
+    """#4482 — the call that produced the model's assessment is gone: a
+    payload that carries one writes no decision, and nothing is called a
+    vote."""
+    state = _written_state(
+        {
+            "llm_governance_assessment": {
+                "recommended_method": "copeland",
+                "recommended_resolution": "compromise",
+                "stakeholder_analysis": [
+                    {"agent": "elector_a", "position": "x", "influence": 0.5}
+                ],
+            }
+        }
+    )
+    assert state.governance_decisions == []
+    for prompt in _prompts(state):
+        assert "vote" not in prompt.lower()
+    assert "Vote de la délibération" not in _appendix(state)
+
+
+def test_a_record_without_an_origin_is_not_guessed() -> None:
     """A pre-#2969 record has no ``winner_provenance``: nobody calls it a vote."""
-    state = _gov_state(extraction_method=extraction)
+    state = _gov_state()
     assert all("vote" not in prompt.lower() for prompt in _prompts(state))
     assert "Vote de la délibération" not in _appendix(state)
 
 
 def test_a_vote_an_assessment_preceded_is_told_as_a_vote() -> None:
-    """The R1077 measured shape: ``extraction_method == "llm"`` AND
-    ``winner_provenance == "vote_aggregate"``. The winner came from the vote:
-    the appendix says so, with the unit's text (#2989), and no act does."""
-    state = _gov_state(
-        extraction_method="llm",
-        winner_provenance="vote_aggregate",
-        method_provenance="llm_recommendation",
-    )
+    """The R1077 measured shape: the winner came from the vote (the record's
+    provenance says so), and the appendix says so, with the unit's text
+    (#2989), and no act does."""
+    state = _gov_state(winner_provenance="vote_aggregate")
     appendix = _appendix(state)
     assert "Vote de la délibération" in appendix
     assert "clause opératoire" in appendix
