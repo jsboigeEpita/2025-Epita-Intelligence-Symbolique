@@ -241,6 +241,44 @@ def test_quality_writer_screen_checks_recorded_base_and_presence():
     )
 
 
+def test_cross_passage_writer_screen_requires_visible_pair_and_checks_offsets():
+    from argumentation_analysis.agents.core.reading.cross_passage import (
+        cross_passage_note,
+    )
+
+    state = {
+        "raw_text": "alpha beta",
+        "cross_passage_consistency": {
+            "status": "inconsistent",
+            "findings": [
+                {
+                    "left": {"quote": "alpha", "offset": 0, "slot": "thesis"},
+                    "right": {"quote": "beta", "offset": 6, "slot": "mechanism"},
+                    "gap": 6,
+                }
+            ],
+        },
+    }
+    view = SimpleNamespace(**state)
+    evidence = replace(
+        census.build_act2_evidence(view), cross_passage=cross_passage_note(view)
+    )
+    prompt = census.build_act2_prompt(evidence)
+    result = census.cross_passage_writer_screen(state, evidence, prompt)
+    assert result["prompt_present"] == result["pairs"] == 1
+    assert result["quote_true"] == 2
+    assert result["gap_true"] == 1
+    state["raw_text"] = "alpha zeta"
+    state["cross_passage_consistency"]["findings"][0]["gap"] = 8
+    result = census.cross_passage_writer_screen(state, evidence, prompt)
+    assert result["quote_false"] == result["gap_false"] == 1
+    assert census.cross_passage_writer_screen(state, evidence, "") == {
+        "prompt_unresolved": 1
+    }
+    evidence = replace(evidence, cross_passage="check not reached")
+    assert not census.cross_passage_writer_screen(state, evidence, prompt)
+
+
 def _state(applied):
     return {
         "identified_arguments": {"a": "first", "b": "second"},

@@ -1663,6 +1663,64 @@ def appendix_arbitration_screen(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def cross_passage_writer_screen(
+    state: Mapping[str, Any], evidence: Any, prompt: str
+) -> Counter[str]:
+    """Check visible located-pair bookkeeping, not semantic contradiction."""
+    note = act2_document_record(evidence).cross_passage
+    if not note:
+        return Counter()
+    raw_prompt = _assemble_act2_prompt(evidence)
+    letters = unit_letters(raw_prompt)
+    labelled = RAW_UNIT_ID_RE.sub(
+        lambda match: letters.get(match.group(), match.group()), note
+    )
+    attributed = say_who_speaks(labelled, evidence.speaker.document)
+    if not any(
+        candidate and candidate in prompt for candidate in (note, labelled, attributed)
+    ):
+        return Counter({"prompt_unresolved": 1})
+    counts: Counter[str] = Counter({"prompt_present": 1})
+    record = state.get("cross_passage_consistency")
+    findings = record.get("findings") if isinstance(record, dict) else None
+    document = state.get("raw_text")
+    if not isinstance(findings, list) or not isinstance(document, str):
+        counts["record_unknown"] += 1
+        return counts
+    for finding in findings:
+        if not isinstance(finding, dict):
+            continue
+        left, right = finding.get("left"), finding.get("right")
+        if not isinstance(left, dict) or not isinstance(right, dict):
+            continue
+        counts["pairs"] += 1
+        offsets = []
+        for entry in (left, right):
+            quote, offset = entry.get("quote"), entry.get("offset")
+            if not isinstance(quote, str) or not quote or type(offset) is not int:
+                counts["quote_unknown"] += 1
+                continue
+            offsets.append(offset)
+            if offset < 0 or offset + len(quote) > len(document):
+                counts["quote_false"] += 1
+            else:
+                counts[
+                    (
+                        "quote_true"
+                        if document[offset : offset + len(quote)] == quote
+                        else "quote_false"
+                    )
+                ] += 1
+        gap = finding.get("gap")
+        if len(offsets) != 2 or type(gap) is not int:
+            counts["gap_unknown"] += 1
+        else:
+            counts[
+                "gap_true" if abs(offsets[1] - offsets[0]) == gap else "gap_false"
+            ] += 1
+    return counts
+
+
 def quality_writer_screen(
     state: Mapping[str, Any], evidence: Any, prompt: str, page: str | None = None
 ) -> Counter[str]:
@@ -2670,6 +2728,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         totals.update(
             {
+                f"cross_passage_writer_{key}": value
+                for key, value in cross_passage_writer_screen(
+                    state, act2_evidence, prompts["act2"]
+                ).items()
+            }
+        )
+        totals.update(
+            {
                 f"quality_writer_{key}": value
                 for key, value in quality_writer_screen(
                     state, act3_evidence, prompts["act3"], report_text
@@ -2775,6 +2841,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         ):
             print(f"writer.boundary.{key}={totals[key]}")
+    print(
+        "writer.cross_passage "
+        f"present={totals['cross_passage_writer_prompt_present']} "
+        f"unresolved={totals['cross_passage_writer_prompt_unresolved']} "
+        f"pairs={totals['cross_passage_writer_pairs']} "
+        f"quote_true={totals['cross_passage_writer_quote_true']} "
+        f"quote_false={totals['cross_passage_writer_quote_false']} "
+        f"quote_unknown={totals['cross_passage_writer_quote_unknown']} "
+        f"gap_true={totals['cross_passage_writer_gap_true']} "
+        f"gap_false={totals['cross_passage_writer_gap_false']} "
+        f"gap_unknown={totals['cross_passage_writer_gap_unknown']} "
+        f"record_unknown={totals['cross_passage_writer_record_unknown']}"
+    )
     for key in sorted(totals):
         if key.startswith(("appendix_arbitration_", "appendix_coverage_")):
             print(f"page.{key}={totals[key]}")
