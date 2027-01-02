@@ -52,6 +52,24 @@ def test_equal_answers_group_and_keep_all_citable_labels():
     assert "First invented argument" in text and "Second invented argument" in text
 
 
+def test_graph_words_and_attacks_are_printed_once_across_distinct_answers():
+    edges = [["arg_1", "arg_2"]]
+    state = {
+        "identified_arguments": {"arg_1": "First invented", "arg_2": "Second invented"},
+        "dung_frameworks": {
+            "one": framework("grounded", ["arg_1"], edges),
+            "two": framework("stable", ["arg_2"], edges),
+        },
+    }
+    text = "\n".join(_dung_machinery_section(state, include_full=False))
+    assert text.count("First invented") == text.count("Second invented") == 1
+    assert text.count("arêtes d'attaque") == 1
+    assert "passage 1 → passage 2" in text
+    assert text.count("- graphe 1\n") == 2
+    assert "arguments acceptés : passage 1" in text
+    assert "arguments acceptés : passage 2" in text
+
+
 def test_distinct_extensions_with_same_union_are_not_merged():
     first = framework("grounded", ["arg_1", "arg_2"])
     second = framework("preferred", ["arg_1"])
