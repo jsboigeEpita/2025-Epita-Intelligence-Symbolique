@@ -177,6 +177,21 @@ def test_contest_without_two_matching_units_is_not_claimed_as_same_passage():
     assert "1 concours" in rendered
 
 
+def test_formal_derivation_verdict_is_not_a_python_dictionary():
+    from argumentation_analysis.reporting.restitution.appendix import (
+        _formal_derivation_section,
+    )
+
+    state = {
+        "fol_analysis_results": [{"consistent": True}],
+        "propositional_analysis_results": [{"satisfiable": False}],
+    }
+    text = "\n".join(_formal_derivation_section(state, include_full=False))
+    assert "verdict : décidé" in text
+    assert "incompatibles : 1" in text
+    assert "{'verdict'" not in text
+
+
 def test_table_describes_structured_values_without_python_literals():
     from argumentation_analysis.reporting.restitution.appendix import (
         _reader_table_value,

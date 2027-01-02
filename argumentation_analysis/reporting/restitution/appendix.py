@@ -972,7 +972,17 @@ def _formal_derivation_section(
         )
         lines.append(f"#### {formal_axis_ref(family)}")
         lines.append("")
-        lines.append(f"- verdict : {_FORMAL_STATUS_READERS[family](records)}")
+        status = _FORMAL_STATUS_READERS[family](records)
+        if isinstance(status, Mapping) and "verdict" in status:
+            verdict = _reader_table_value(status["verdict"])
+            details = _reader_table_value(
+                {k: v for k, v in status.items() if k != "verdict"}
+            )
+            lines.append(
+                f"- verdict : {verdict}" + (f" ; {details}" if details else "")
+            )
+        else:
+            lines.append(f"- verdict : {_reader_table_value(status)}")
         tested = f"- formules testées : {accord(len(real), 'formule', 'formules')}"
         if placeholders:
             tested += (
