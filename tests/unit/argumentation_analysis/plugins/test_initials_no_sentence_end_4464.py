@@ -54,7 +54,7 @@ NAME_WITH_SPACED_NAMES = (
     "harbour of the town for hours."
 )
 NAME_WITH_JOINED_INITIALS = (
-    "The plan of the former U.S. administrations was clear and the new team "
+    "The plan of the first U.S. lighthouses was clear and the new team "
     "kept it unchanged for a long time."
 )
 
