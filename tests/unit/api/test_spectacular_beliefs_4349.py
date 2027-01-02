@@ -18,12 +18,19 @@ So the page shows the first two, by the words of the text and with their
 author named, and **reports** the third without showing it: an artefact is
 reported, not shown.
 
+Since #4370 the set that leaves out the flagged arguments is formed (the
+fallacy names its target by its id, and the set now reads that id): it is
+the one set of the third that says something of the text. The page shows the
+arguments it keeps, says what that holding is worth, and still reports the
+sets formed by rank and by mark without showing them.
+
 The record is written by the engine's own writers (``state_writers``) into
 the real ``UnifiedAnalysisState``, from the shapes the engine's phases
 answer. The document is synthetic and names nothing. No network, no paid
 call, no JVM.
 """
 
+import asyncio
 import re
 from types import SimpleNamespace
 from typing import Any, Dict, Iterator, List, Optional
@@ -562,14 +569,16 @@ class TestWhatRestsOnWhat:
         assert "Tombe avec lui" not in set_aside
 
 
-# ── The sets of arguments accepted together: reported, not shown ──
+# ── The sets of arguments accepted together: one shown by its arguments, the
+#    others reported ──
+#
+# Before #4370 the set meant to leave out the arguments a fallacy was placed
+# on was never formed (0 of the 453 sets read on the seat on 31/12): its
+# target was compared with the arguments' words, while a fallacy names its
+# target by its id. It is formed now — on 159 of the 287 states that carry
+# sets — and the page shows the arguments it keeps, with what that holding
+# is worth. The sets formed by rank and by mark stay reported, not shown.
 
-_WHY = (
-    "Aucun n'est montré : ces ensembles sont formés par rang et par note — "
-    "tous les arguments, tous sauf le dernier, les mieux notés, le premier "
-    "seul — et ce qu'ils en concluent s'appuie sur la place des arguments "
-    "dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte."
-)
 
 #: Why a set contradicts itself, when one does (measured on every state
 #: recorded on the seat: 129 of the 129 incoherent sets name our own label).
@@ -578,8 +587,276 @@ _WHO_CONTRADICTS = (
     "que notre recherche de sophismes a signalé."
 )
 
+#: The sets formed by rank and by mark: not shown, and why.
+_RANK_SETS = (
+    "Les ensembles formés par rang et par note — tous sauf le dernier, les "
+    "mieux notés, le premier seul — ne sont pas montrés : ce qu'ils en "
+    "concluent s'appuie sur la place des arguments dans le texte, non sur ce "
+    "qu'ils disent."
+)
 
-class TestAcceptedTogether:
+#: What the holding of the set is worth — its limit, said.
+_LIMIT = (
+    "Ce que ces ensembles disent du texte vient de là : ici, un ensemble ne "
+    "se contredit que s'il garde un argument signalé."
+)
+
+#: What a run that recorded none of it is told by.
+_NOT_SAID = (
+    "Cette analyse n'a pas dit quels arguments retenus notre recherche de "
+    "sophismes a signalés."
+)
+
+
+def _constat(state: Any) -> str:
+    return _field(_fields(state, "ensembles"), "constat")["value"]
+
+
+def _placed(unit: str) -> Dict[str, Any]:
+    """A detection of our fallacy search, placed on one argument."""
+    return {"type": FAULT, "target_argument_id": unit}
+
+
+def _units_and_names(state: Any) -> Any:
+    """The arguments of the state, and the names the step gives them: the
+    stored words cut at eighty (the engine's rule, no split)."""
+    units = list(state.identified_arguments)
+    return units, [state.identified_arguments[unit][:80] for unit in units]
+
+
+def _step_record(state: Any, fallacies: List[Dict[str, Any]]) -> None:
+    """What the ATMS step records on the state since #4370: the arguments it
+    took, and those its own search flagged among them — by the step's own
+    rule."""
+    units, names = _units_and_names(state)
+    flagged = [
+        units[position]
+        for position in invoke_callables._assumptions_flagged_by_fallacies(
+            names, fallacies, units
+        )
+    ]
+    state.record_analysis_coverage(
+        "atms",
+        len(units),
+        len(units),
+        0,
+        0,
+        unit_ids=units,
+        extra_fields={"flagged_unit_ids": flagged},
+    )
+
+
+def _engine_sets(state: Any, fallacies: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The sets the engine forms on this state — by its own function — and
+    whether each holds: a set contradicts itself when it keeps an argument
+    our search flagged, which is where the step puts its contradiction.
+
+    Used with detections that all sit in the step's head of four; beyond
+    it, the step itself decides (``TestThePageSaysWhatTheStepRecords``).
+    """
+    units, names = _units_and_names(state)
+    flagged = {
+        names[position]
+        for position in invoke_callables._assumptions_flagged_by_fallacies(
+            names, fallacies, units
+        )
+    }
+    sets: List[Dict[str, Any]] = []
+    for hypothesis in invoke_callables._generate_hypotheses(
+        names, [], fallacies, {}, arg_ids=units
+    ):
+        keeps = any(name in flagged for name in hypothesis["assumptions"])
+        sets.append(
+            {
+                "hypothesis_id": hypothesis["id"],
+                "label": hypothesis["label"],
+                "assumptions": list(hypothesis["assumptions"]),
+                "coherent": not keeps,
+                "derivable_beliefs": [],
+                "contradicting_beliefs": [f"CONTRA:{FAULT}"] if keeps else [],
+                "derivation_count": 0,
+                "contradiction_count": 1 if keeps else 0,
+            }
+        )
+    return sets
+
+
+def _run_since(state: Any, fallacies: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A run made since #4370: the step recorded what it flagged, and
+    formed its sets with its own rule."""
+    _step_record(state, fallacies)
+    sets = _engine_sets(state, fallacies)
+    _write_beliefs(state, chain=[], supports=[], contexts=sets)
+    return sets
+
+
+class TestTheSetTheSearchForms:
+    """#4370 — the set that leaves out the arguments our fallacy search
+    flagged is formed; the page shows the arguments it keeps."""
+
+    @pytest.fixture
+    def formed(self, run: SimpleNamespace) -> SimpleNamespace:
+        """The third argument is flagged: the set without it is formed."""
+        sets = _run_since(run.state, [_placed(run.travaux)])
+        return SimpleNamespace(sets=sets, **vars(run))
+
+    def test_it_is_formed_second_and_holds_where_the_whole_set_falls(
+        self, formed: SimpleNamespace
+    ) -> None:
+        assert [(one["hypothesis_id"], one["coherent"]) for one in formed.sets] == [
+            ("h_full_trust", False),
+            ("h_fallacy_excluded", True),
+            ("h_skeptical", True),
+        ]
+
+    def test_the_constat_counts_what_was_tried(self, formed: SimpleNamespace) -> None:
+        assert _constat(formed.state).startswith(
+            "L'analyse a essayé 3 ensembles d'arguments acceptés ensemble, "
+            "bâtis sur 3 arguments : 2 tiennent, 1 se contredit. " + _WHO_CONTRADICTS
+        )
+
+    def test_it_says_how_many_were_flagged_and_that_the_others_hold(
+        self, formed: SimpleNamespace
+    ) -> None:
+        assert (
+            "Notre recherche de sophismes signale 1 des 3 arguments retenus ; "
+            "sans lui, les 2 autres ne se contredisent pas."
+        ) in _constat(formed.state)
+
+    def test_it_says_whether_the_whole_set_holds(self, formed: SimpleNamespace) -> None:
+        assert "L'ensemble entier, lui, se contredit." in _constat(formed.state)
+
+    def test_it_says_what_the_holding_is_worth(self, formed: SimpleNamespace) -> None:
+        # The set holds because a flagged argument was taken out, not
+        # because the text agrees with itself: the page says the limit.
+        assert _LIMIT in _constat(formed.state)
+
+    def test_it_says_why_the_rank_sets_are_not_shown(
+        self, formed: SimpleNamespace
+    ) -> None:
+        assert _constat(formed.state).endswith(_RANK_SETS)
+
+    def test_the_constat_is_the_whole_sentence_and_nothing_else(
+        self, formed: SimpleNamespace
+    ) -> None:
+        assert _constat(formed.state) == (
+            "L'analyse a essayé 3 ensembles d'arguments acceptés ensemble, "
+            "bâtis sur 3 arguments : 2 tiennent, 1 se contredit. "
+            + _WHO_CONTRADICTS
+            + " Notre recherche de sophismes signale 1 des 3 arguments retenus ; "
+            "sans lui, les 2 autres ne se contredisent pas. "
+            "L'ensemble entier, lui, se contredit. " + _LIMIT + " " + _RANK_SETS
+        )
+
+    def test_the_arguments_left_by_the_set_are_shown_by_their_words(
+        self, formed: SimpleNamespace
+    ) -> None:
+        section = _fields(formed.state, "ensembles")
+        assert [field["key"] for field in section["fields"]] == ["constat", "ensemble"]
+        members = _field(section, "ensemble")
+        assert (
+            members["label"]
+            == "Les arguments qui restent quand on écarte ceux que notre recherche signale"
+        )
+        assert members["kind"] == "items"
+        # The argument that is flagged is not among them: it is on the page
+        # in its own section, with why.
+        assert members["value"] == [
+            {"Argument": ARG_RESERVOIR},
+            {"Argument": ARG_ETUDE},
+        ]
+
+    def test_two_flagged_leave_one_shown_and_the_count_agrees(
+        self, run: SimpleNamespace
+    ) -> None:
+        _run_since(run.state, [_placed(run.reservoir), _placed(run.travaux)])
+        text = _constat(run.state)
+        assert (
+            "Notre recherche de sophismes signale 2 des 3 arguments retenus ; "
+            "sans eux, l'autre ne se contredit pas."
+        ) in text
+        assert "bâtis sur 3 arguments : 1 tient, 2 se contredisent." in text
+        members = _field(_fields(run.state, "ensembles"), "ensemble")
+        assert members["value"] == [{"Argument": ARG_ETUDE}]
+
+    def test_no_identifier_and_no_name_of_the_machinery_reaches_the_page(
+        self, formed: SimpleNamespace
+    ) -> None:
+        text = _constat(formed.state)
+        for said in _texts(_fields(formed.state, "ensembles")):
+            assert not _IDENTIFIER.search(said), said
+            assert not said.startswith(_BOOKKEEPING), said
+        for one in formed.sets:
+            assert one["label"] not in text
+            assert one["hypothesis_id"] not in text
+            for derived in one["derivable_beliefs"]:
+                assert derived not in text
+            for named in one["contradicting_beliefs"]:
+                assert named not in text
+
+    def test_when_no_argument_taken_is_flagged_it_says_so(
+        self, run: SimpleNamespace
+    ) -> None:
+        sets = _run_since(run.state, [])
+        assert "h_fallacy_excluded" not in [one["hypothesis_id"] for one in sets]
+        section = _fields(run.state, "ensembles")
+        assert [field["key"] for field in section["fields"]] == ["constat"]
+        assert _constat(run.state).endswith(
+            "Aucun des 3 arguments retenus n'est signalé par notre recherche "
+            "de sophismes : il n'y a rien à laisser de côté. " + _RANK_SETS
+        )
+
+    def test_when_every_argument_taken_is_flagged_it_says_so(
+        self, run: SimpleNamespace
+    ) -> None:
+        _run_since(
+            run.state, [_placed(unit) for unit in run.state.identified_arguments]
+        )
+        assert (
+            "Notre recherche de sophismes signale les 3 arguments retenus : "
+            "il ne reste aucun ensemble à accepter ensemble."
+        ) in _constat(run.state)
+        assert [
+            field["key"] for field in _fields(run.state, "ensembles")["fields"]
+        ] == ["constat"]
+
+    def test_when_one_was_flagged_and_no_set_was_formed_it_says_so(
+        self, run: SimpleNamespace
+    ) -> None:
+        """The step's record names a flagged argument, but no set leaves it
+        out (two taken arguments may share their first eighty characters):
+        the page says both facts, and shows nothing as holding."""
+        _step_record(run.state, [_placed(run.travaux)])
+        _write_beliefs(run.state, chain=[], supports=[], contexts=_contexts(run.state))
+        assert _constat(run.state).endswith(
+            "Notre recherche de sophismes signale 1 des 3 arguments retenus, "
+            "mais l'analyse n'a pas formé d'ensemble qui le laisse de côté. "
+            + _RANK_SETS
+        )
+        assert [
+            field["key"] for field in _fields(run.state, "ensembles")["fields"]
+        ] == ["constat"]
+
+    def test_an_argument_the_state_holds_no_words_for_is_not_shown(
+        self, formed: SimpleNamespace
+    ) -> None:
+        # The record names a unit the state no longer holds: without its
+        # words the page has nothing to show of it, and counts it no less.
+        first = formed.reservoir
+        words = formed.state.identified_arguments.pop(first)
+        members = _field(_fields(formed.state, "ensembles"), "ensemble")
+        assert members["value"] == [{"Argument": ARG_ETUDE}]
+        assert "sans lui, les 2 autres ne se contredisent pas." in _constat(
+            formed.state
+        )
+        formed.state.identified_arguments[first] = words
+
+
+class TestTheCountOfTheSets:
+    """A run that recorded its sets by rank and by mark, and did not say
+    which arguments its search flagged (a run made before #4370): the page
+    counts, names the absence, and shows no argument as holding."""
+
     def test_one_sentence_and_nothing_of_what_the_sets_hold(
         self, run: SimpleNamespace
     ) -> None:
@@ -606,21 +883,28 @@ class TestAcceptedTogether:
     def test_the_sentence_counts_what_the_run_recorded(
         self, run: SimpleNamespace
     ) -> None:
-        text = _texts(_fields(run.state, "ensembles"))[0]
-        assert text == (
+        assert _constat(run.state) == (
             "L'analyse a essayé 4 ensembles d'arguments acceptés ensemble, "
             "bâtis sur 3 arguments : 3 tiennent, 1 se contredit. "
             + _WHO_CONTRADICTS
             + " "
-            + _WHY
+            + _NOT_SAID
+            + " "
+            + _RANK_SETS
         )
 
     def test_a_set_that_contradicts_itself_says_whose_label_it_contradicts(
         self, run: SimpleNamespace
     ) -> None:
         # A count alone would let the text take the blame for our own label.
-        text = _texts(_fields(run.state, "ensembles"))[0]
-        assert _WHO_CONTRADICTS in text
+        assert _WHO_CONTRADICTS in _constat(run.state)
+
+    def test_the_absence_of_the_record_is_named_not_filled(
+        self, run: SimpleNamespace
+    ) -> None:
+        assert _NOT_SAID in _constat(run.state)
+        # No number is invented for what was not recorded.
+        assert "retenus" not in _constat(run.state).replace(_NOT_SAID, "")
 
     def test_no_set_contradicts_itself_needs_no_reason(
         self, run: SimpleNamespace
@@ -629,17 +913,19 @@ class TestAcceptedTogether:
         for context in contexts:
             context["coherent"] = True
         _write_beliefs(run.state, chain=[], supports=[], contexts=contexts)
-        text = _texts(_fields(run.state, "ensembles"))[0]
+        text = _constat(run.state)
         assert _WHO_CONTRADICTS not in text
         assert text.startswith(
             "L'analyse a essayé 4 ensembles d'arguments acceptés ensemble, "
             "bâtis sur 3 arguments : les 4 tiennent."
         )
 
-    def test_the_sentence_says_why_nothing_is_shown(self, run: SimpleNamespace) -> None:
-        text = _texts(_fields(run.state, "ensembles"))[0]
+    def test_the_sentence_says_why_the_rank_sets_are_not_shown(
+        self, run: SimpleNamespace
+    ) -> None:
+        text = _constat(run.state)
         assert text.startswith("L'analyse a essayé ")
-        assert _WHY in text
+        assert _RANK_SETS in text
 
     @pytest.mark.parametrize(
         ("held", "failed", "said"),
@@ -660,8 +946,7 @@ class TestAcceptedTogether:
                 True if index < held else None if index >= held + failed else False
             )
         _write_beliefs(run.state, chain=[], supports=[], contexts=contexts)
-        text = _texts(_fields(run.state, "ensembles"))[0]
-        assert text.startswith(
+        assert _constat(run.state).startswith(
             "L'analyse a essayé 4 ensembles d'arguments acceptés ensemble, "
             "bâtis sur 3 arguments" + said + "."
         )
@@ -670,11 +955,29 @@ class TestAcceptedTogether:
         contexts = _contexts(run.state)[:2]
         del contexts[1]
         _write_beliefs(run.state, chain=[], supports=[], contexts=contexts)
-        text = _texts(_fields(run.state, "ensembles"))[0]
-        assert text.startswith(
+        assert _constat(run.state).startswith(
             "L'analyse a essayé 1 ensemble d'arguments acceptés ensemble, "
             "bâti sur 3 arguments : il tient."
         )
+
+    def test_a_set_is_read_when_the_record_is_missing(
+        self, run: SimpleNamespace
+    ) -> None:
+        """The set is there and the record is not: the page says what the
+        set holds, and counts no flagged argument it was not told of."""
+        sets = _engine_sets(run.state, [_placed(run.travaux)])
+        _write_beliefs(run.state, chain=[], supports=[], contexts=sets)
+        text = _constat(run.state)
+        assert (
+            "Sans les arguments que notre recherche de sophismes a signalés, "
+            "les 2 autres ne se contredisent pas. "
+            "L'ensemble entier, lui, se contredit."
+        ) in text
+        assert "retenus" not in text
+        # Nothing is shown as holding: the record that names them is missing.
+        assert [
+            field["key"] for field in _fields(run.state, "ensembles")["fields"]
+        ] == ["constat"]
 
     def test_a_run_without_sets_says_the_phase_found_nothing(
         self, run: SimpleNamespace
@@ -723,25 +1026,18 @@ class TestAcceptedTogether:
 
 
 class TestTheReasonStillHolds:
-    def test_the_producer_still_forms_the_sets_by_rank_and_by_mark(
+    def test_the_producer_still_forms_the_rank_sets_by_rank_and_by_mark(
         self, run: SimpleNamespace
     ) -> None:
-        """The page tells the visitor why the sets are not drawn.
+        """The page tells the visitor why the rank sets are not drawn.
 
         When the producer stops forming them that way, this test goes red:
         the sentence of ``_ensembles_constat`` is then wrong, and it is the
         reader to revisit — not this test to edit.
         """
-        units = list(run.state.identified_arguments)
-        names = [
-            run.state.identified_arguments[unit].split(" [quote:", 1)[0][:80]
-            for unit in units
-        ]
-        fallacies = [
-            {"type": FAULT, "target_argument_id": units[2]},
-            {"type": "Préjugé", "target_argument_id": units[0]},
-        ]
-        scores = {units[1]: {"overall": 3.7}, units[2]: {"overall": 2.0}}
+        units, names = _units_and_names(run.state)
+        fallacies = [{"type": FAULT, "target_argument_id": "arg_9"}]
+        scores = {units[1]: {"overall": 3.7}}
         hypotheses = invoke_callables._generate_hypotheses(
             names, [], fallacies, scores, arg_ids=units
         )
@@ -757,3 +1053,114 @@ class TestTheReasonStillHolds:
             names[1:2],
             names[:1],
         ]
+
+    def test_the_producer_forms_the_set_without_the_flagged_argument(
+        self, run: SimpleNamespace
+    ) -> None:
+        """The page shows the arguments the set keeps.
+
+        When the producer stops forming it, or leaves out another argument
+        than the one our search flagged, this test goes red.
+        """
+        units, names = _units_and_names(run.state)
+        fallacies = [_placed(run.travaux)]
+        hypotheses = invoke_callables._generate_hypotheses(
+            names, [], fallacies, {}, arg_ids=units
+        )
+        assert [hypothesis["id"] for hypothesis in hypotheses] == [
+            "h_full_trust",
+            "h_fallacy_excluded",
+            "h_skeptical",
+        ]
+        assert hypotheses[1]["assumptions"] == [names[0], names[1]]
+
+
+class TestThePageSaysWhatTheStepRecords:
+    """The step itself, on a real state: it records what its search flagged
+    and forms its sets; the writer writes them; the page reads them. Nothing
+    here is written by the test between the step and the page."""
+
+    @staticmethod
+    def _step(state: Any, fallacies: List[Dict[str, Any]]) -> Dict[str, Any]:
+        result = asyncio.run(
+            invoke_callables._invoke_atms(
+                DOCUMENT,
+                {
+                    "_state_object": state,
+                    "phase_extract_output": {"arguments": [], "claims": []},
+                    "phase_hierarchical_fallacy_output": {"fallacies": fallacies},
+                },
+            )
+        )
+        state_writers._write_atms_to_state(result, state, {})
+        return result
+
+    def test_the_step_records_the_argument_its_search_flagged(
+        self, run: SimpleNamespace
+    ) -> None:
+        self._step(run.state, [{"type": FAULT, "target_argument": run.travaux}])
+        record = run.state.analysis_coverage["atms"]
+        assert sorted(record["unit_ids"]) == sorted(
+            [run.reservoir, run.etude, run.travaux]
+        )
+        assert record["flagged_unit_ids"] == [run.travaux]
+
+    def test_the_whole_set_contradicts_itself_and_the_set_without_it_holds(
+        self, run: SimpleNamespace
+    ) -> None:
+        self._step(run.state, [{"type": FAULT, "target_argument": run.travaux}])
+        contexts = {
+            context["hypothesis_id"]: context for context in run.state.atms_contexts
+        }
+        assert contexts["h_full_trust"]["coherent"] is False
+        assert contexts["h_fallacy_excluded"]["coherent"] is True
+        assert "h_partial_accept" not in contexts
+
+    def test_the_page_says_what_the_step_formed(self, run: SimpleNamespace) -> None:
+        self._step(run.state, [{"type": FAULT, "target_argument": run.travaux}])
+        assert _constat(run.state) == (
+            "L'analyse a essayé 3 ensembles d'arguments acceptés ensemble, "
+            "bâtis sur 3 arguments : 2 tiennent, 1 se contredit. "
+            + _WHO_CONTRADICTS
+            + " Notre recherche de sophismes signale 1 des 3 arguments retenus ; "
+            "sans lui, les 2 autres ne se contredisent pas. "
+            "L'ensemble entier, lui, se contredit. " + _LIMIT + " " + _RANK_SETS
+        )
+        members = _field(_fields(run.state, "ensembles"), "ensemble")
+        assert members["value"] == [
+            {"Argument": ARG_RESERVOIR},
+            {"Argument": ARG_ETUDE},
+        ]
+
+    def test_when_nothing_taken_is_flagged_the_page_says_so(
+        self, run: SimpleNamespace
+    ) -> None:
+        self._step(run.state, [{"type": FAULT, "target_argument": "arg_9"}])
+        assert run.state.analysis_coverage["atms"]["flagged_unit_ids"] == []
+        assert _constat(run.state).endswith(
+            "Aucun des 3 arguments retenus n'est signalé par notre recherche "
+            "de sophismes : il n'y a rien à laisser de côté. " + _RANK_SETS
+        )
+        assert [
+            field["key"] for field in _fields(run.state, "ensembles")["fields"]
+        ] == ["constat"]
+
+    def test_when_the_whole_set_holds_too_the_page_says_so(
+        self, run: SimpleNamespace
+    ) -> None:
+        """A detection fifth in the order leaves its argument out of the set
+        (the rule reads six) and contradicts no whole set (the step's
+        contradiction reads four): both are the step's, and the page says
+        both."""
+        elsewhere = [{"type": FAULT, "target_argument": "arg_9"} for _ in range(4)]
+        self._step(
+            run.state,
+            elsewhere + [{"type": FAULT, "target_argument": run.travaux}],
+        )
+        assert run.state.analysis_coverage["atms"]["flagged_unit_ids"] == [run.travaux]
+        contexts = {
+            context["hypothesis_id"]: context for context in run.state.atms_contexts
+        }
+        assert contexts["h_full_trust"]["coherent"] is True
+        assert contexts["h_fallacy_excluded"]["coherent"] is True
+        assert "L'ensemble entier ne se contredit pas non plus." in _constat(run.state)

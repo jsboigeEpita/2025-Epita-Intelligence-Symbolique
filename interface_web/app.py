@@ -57,6 +57,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from api.factory import allowed_frontend_origins
+from interface_web import frontend_build
 
 # --- Configuration du Logging ---
 logging.basicConfig(
@@ -68,9 +69,9 @@ logger = logging.getLogger(__name__)
 
 # --- Configuration des chemins ---
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-STATIC_FILES_DIR = (
-    PROJECT_ROOT / "services" / "web_api" / "interface-web-argumentative" / "build"
-)
+FRONTEND_DIR = PROJECT_ROOT / "services" / "web_api" / "interface-web-argumentative"
+STATIC_FILES_DIR = FRONTEND_DIR / "build"
+FRONTEND_SRC_DIR = FRONTEND_DIR / "src"
 
 # --- Configuration du proxy FastAPI ---
 FASTAPI_HOST = os.environ.get("FASTAPI_HOST", "127.0.0.1")
@@ -105,6 +106,15 @@ async def lifespan(app: Starlette):
     Pas de ServiceManager, pas de NLP, pas de JVM — juste un proxy.
     """
     logger.info(f"LIFESPAN: Demarrage du frontend proxy -> {FASTAPI_BASE_URL}")
+
+    # #4399 — la page servie peut venir d'un autre siege, ou d'un autre jour :
+    # le dit une fois, et sert quand meme la page.
+    problems = frontend_build.build_problems(STATIC_FILES_DIR, FRONTEND_SRC_DIR)
+    if problems:
+        logger.warning(
+            "%s",
+            frontend_build.repair_message(problems, FRONTEND_DIR),
+        )
 
     # Creer un client HTTP persistant pour le proxy
     app.state.http_client = httpx.AsyncClient(

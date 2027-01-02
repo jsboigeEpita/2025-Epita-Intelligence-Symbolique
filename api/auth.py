@@ -1,6 +1,13 @@
-"""Shared per-request token guard for cost-bearing API routes (#2800)."""
+"""Shared per-request token guard for cost-bearing API routes (#2800).
+
+The refusal is also said at startup (#4396): a server that will turn away
+every model-backed request says so in its log, before a visitor submits a
+text — the sentence is written once, so that the log and the refusal say the
+same thing.
+"""
 
 import hmac
+import logging
 import os
 import threading
 from typing import Optional
@@ -19,6 +26,42 @@ _budget_lock = threading.Lock()
 _budget_used = 0
 
 
+def token_not_configured_detail() -> str:
+    """The sentence a refusal carries. Written once: the startup warning and
+    the 503 must say the same thing (#4396)."""
+    return (
+        f"API token is not configured: set {_TOKEN_ENV}, or set "
+        f"{_ANONYMOUS_ENV}=1 to serve anonymously (development only)."
+    )
+
+
+def refuses_every_request() -> bool:
+    """Whether the guard would turn away every request it guards.
+
+    Read at the moment of the question, so that a token set after the
+    startup is seen as it is (#2800 reads it per request too).
+    """
+    if os.environ.get(_TOKEN_ENV):
+        return False
+    return (os.environ.get(_ANONYMOUS_ENV) or "").strip().lower() not in _TRUTHY
+
+
+def warn_when_refusing_every_request(logger: Optional[logging.Logger] = None) -> bool:
+    """Say, at startup, what the first request would say.
+
+    Returns whether the warning was emitted. The operator learns of the
+    refusal from the log, not from a visitor's first click (#4396).
+    """
+    if not refuses_every_request():
+        return False
+    target = logger or logging.getLogger(__name__)
+    target.warning(
+        "Every model-backed request will be refused: %s",
+        token_not_configured_detail(),
+    )
+    return True
+
+
 def require_api_token(
     x_shield_token: Optional[str] = Header(None, alias="X-Shield-Token"),
 ) -> None:
@@ -29,10 +72,7 @@ def require_api_token(
             return
         raise HTTPException(
             status_code=503,
-            detail=(
-                f"API token is not configured: set {_TOKEN_ENV}, or set "
-                f"{_ANONYMOUS_ENV}=1 to serve anonymously (development only)."
-            ),
+            detail=token_not_configured_detail(),
         )
     if x_shield_token is None or not hmac.compare_digest(x_shield_token, token):
         raise HTTPException(
