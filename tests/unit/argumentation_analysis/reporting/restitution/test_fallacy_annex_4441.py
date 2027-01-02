@@ -95,6 +95,78 @@ def test_reason_removes_navigation_but_keeps_document_children_and_reason():
     )
 
 
+def test_coverage_review_findings_are_included_even_without_main_findings():
+    passage = "Une phrase inventée pour la revue."
+    item = {
+        "offset": 0,
+        "quote": passage,
+        "routed": {
+            "finding": {
+                "fallacies": [
+                    {
+                        "fallacy_type": "Fausse cause",
+                        "explanation": "Le lien causal n'est pas établi.",
+                    }
+                ]
+            }
+        },
+    }
+    state = {"raw_text": passage, "coverage_review": {"items": [item]}}
+    result = render_fallacy_annex(state, [], {}, set())
+    assert "**Fausse cause**" in result
+    assert "Le lien causal n'est pas établi." in result
+    assert passage in result
+
+
+def test_coverage_review_refers_to_the_exact_selected_map_entry():
+    from argumentation_analysis.reporting.restitution.reference_map import (
+        review_fallacies,
+    )
+
+    passage = "Une phrase inventée pour la revue."
+    item = {
+        "offset": 0,
+        "quote": passage,
+        "routed": {
+            "finding": {
+                "fallacies": [
+                    {
+                        "fallacy_type": "Fausse cause",
+                        "explanation": "Le lien causal n'est pas établi.",
+                    }
+                ]
+            }
+        },
+    }
+    state = {"raw_text": passage, "coverage_review": {"items": [item]}}
+    movements = [{"start": 0, "fallacies": review_fallacies(item)}]
+    result = render_fallacy_annex(state, movements, {}, {("fal", 0, 0)})
+    assert "**Fausse cause**" in result
+    assert "raison présentée dans la carte (mouvement 1)" in result
+    assert "Le lien causal n'est pas établi." not in result
+
+
+def test_reason_keeps_ambiguous_substantive_sentences():
+    from argumentation_analysis.reporting.restitution.reference_map import (
+        reader_fallacy_reason,
+    )
+
+    for reason in (
+        "Les enfants du quartier confirment le récit.",
+        "La taxonomie n'est pas le problème, c'est l'absence de source.",
+        "La sous-catégorie listée ne suffit pas car la preuve est contredite.",
+        "La preuve manque, sans que ses enfants ne décrivent mieux ce cas, et cela invalide la conclusion.",
+        "Aucun des enfants plus spécifiques ne décrit ce cas ; alors que la preuve est absente.",
+    ):
+        assert reader_fallacy_reason(reason) == reason
+    assert (
+        reader_fallacy_reason(
+            "Les enfants du village sont témoins directs, sans que ses enfants ne décrivent mieux ce cas."
+        )
+        == "Les enfants du village sont témoins directs."
+    )
+
+
 def test_judge_and_report_include_the_inventory_without_a_map():
     from argumentation_analysis.reporting.restitution.pipeline_adapter import (
         render_spectacular_restitution,

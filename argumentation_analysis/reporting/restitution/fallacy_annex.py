@@ -13,6 +13,7 @@ from .reference_map import (
     head_sentences,
     one_line,
     reader_fallacy_reason,
+    review_fallacies,
     whose_move,
 )
 
@@ -36,7 +37,18 @@ def render_fallacy_annex(
     unknown positions are not inferred from the finding's language.
     """
     findings = state.get("identified_fallacies") or {}
-    if not isinstance(findings, dict) or not findings:
+    findings = findings if isinstance(findings, dict) else {}
+    review = state.get("coverage_review") or {}
+    review = review if isinstance(review, dict) else {}
+    review_items = review.get("items") or []
+    review_items = review_items if isinstance(review_items, list) else []
+    records: list[tuple[Any, Any, Any]] = [
+        (fid, finding, None) for fid, finding in findings.items()
+    ]
+    for item in review_items:
+        if isinstance(item, dict):
+            records.extend((None, finding, item) for finding in review_fallacies(item))
+    if not records:
         return ""
     doc = state.get("raw_text")
     doc = doc if isinstance(doc, str) else ""
@@ -66,22 +78,64 @@ def render_fallacy_annex(
     }
 
     grouped: dict[tuple[int, str, int, int], list[str]] = {}
-    for sequence, (fid, finding) in enumerate(findings.items()):
+    for sequence, (fid, finding, review_item) in enumerate(records):
         if not isinstance(finding, dict):
             continue
-        placement = placements.get(fid)
+        placement = placements.get(fid) if review_item is None else None
         movement = placement[0] if placement else -1
         detailed = placement[1] if placement else id(finding) in unplaced_shown
-        target = provenance.get(finding.get("target_argument_id"))
+        target_id = finding.get("target_argument_id")
+        target = provenance.get(target_id) if isinstance(target_id, str) else None
         target = target if isinstance(target, dict) else {}
         position, passage = -1, ""
-        for candidate in (finding.get("problematic_quote"), target.get("source_quote")):
+        review_quote = review_item.get("quote") if review_item else None
+        for candidate in (
+            review_quote,
+            finding.get("problematic_quote"),
+            target.get("source_quote"),
+        ):
             if not isinstance(candidate, str) or not candidate.strip():
                 continue
-            at = doc.find(candidate)
+            offset = review_item.get("offset") if review_item else None
+            at = (
+                offset
+                if isinstance(offset, int)
+                and not isinstance(offset, bool)
+                and offset >= 0
+                and doc.startswith(candidate, offset)
+                else doc.find(candidate)
+            )
             if at >= 0:
                 position, passage = at, candidate
                 break
+        if review_item is not None:
+            offset = review_item.get("offset")
+            if isinstance(offset, int) and not isinstance(offset, bool):
+                midpoint = offset + len(str(review_quote or "")) // 2
+                possible = []
+                last_start = -1
+                for i, record in enumerate(movements):
+                    start = record.get("start")
+                    if (
+                        isinstance(start, int)
+                        and not isinstance(start, bool)
+                        and start > last_start
+                    ):
+                        last_start = start
+                        if start <= midpoint:
+                            possible.append(i)
+                if possible:
+                    index = possible[-1]
+                    matches = [
+                        rank
+                        for rank, record in enumerate(
+                            sorted(movements[index]["fallacies"], key=conf_key)
+                        )
+                        if "id" not in record and record == finding
+                    ]
+                    if len(matches) == 1:
+                        movement = index
+                        detailed = ("fal", index, matches[0]) in selected
         where = (
             f"mouvement {movement + 1}" if movement >= 0 else "emplacement non établi"
         )
@@ -97,7 +151,7 @@ def render_fallacy_annex(
                 )
             )
             label += f" — {reason}" if reason else " — raison non enregistrée."
-        verdict = outcomes.get(finding.get("target_argument_id"))
+        verdict = outcomes.get(target_id) if isinstance(target_id, str) else None
         if isinstance(verdict, int) and not isinstance(verdict, bool) and verdict == 0:
             label += " Une autre lecture de ce passage n'a retenu aucun procédé."
         # The map may place a finding from a different cue than this quotation.

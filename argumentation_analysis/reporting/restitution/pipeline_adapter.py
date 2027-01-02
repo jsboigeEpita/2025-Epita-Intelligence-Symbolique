@@ -382,7 +382,7 @@ def render_spectacular_restitution(
                 reading, movements, unplaced, map_budget(budget + 1)
             )
             selected.update(chosen)
-            if raw_state.get("identified_fallacies"):
+            if render_fallacy_annex(raw_state, movements, unplaced, selected):
                 part += "Les sophismes enregistrés figurent dans l'annexe repliée.\n\n"
             return part.replace(
                 "### Le document, mouvement par mouvement",

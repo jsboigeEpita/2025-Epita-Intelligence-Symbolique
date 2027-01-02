@@ -660,33 +660,46 @@ def reader_fallacy_reason(value: Any) -> str:
     text = reason_of(value)
     kept = []
     for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if re.search(r"sous.catégorie listée", sentence, re.I):
-            prefix = re.split(r",\s*non\s+d['’]", sentence, maxsplit=1, flags=re.I)[0]
-            if prefix != sentence:
-                kept.append(prefix.rstrip(" ,;") + ".")
+        trailing_category = re.search(
+            r",\s*non\s+d['’]une autre sous.catégorie listée[.!?]?$",
+            sentence,
+            re.I,
+        )
+        if trailing_category:
+            kept.append(sentence[: trailing_category.start()].rstrip(" ,;") + ".")
             continue
         child_navigation = _TREE_CHILD_CONTEXT.search(sentence) and re.search(
-            r"décri|préci|s.appli|sous.cas|niveau|spécifi|instanci|confirm|"
-            r"arrêt|en cause|mieux|non de|convi|évoqu",
+            r"plus sp[ée]cifi|plus pr[ée]cis|sous.cas|niveau|taxonomie|"
+            r"n[œo]ud|instanci|ne d[ée]cri|ne s.appli|ne pr[ée]cise",
             sentence,
             re.I,
         )
         if not child_navigation:
-            if not re.search(
-                r"\b(?:nœud|noeud|node|taxonomie|taxonomy)\b", sentence, re.I
-            ):
-                kept.append(sentence)
+            # A word such as « taxonomie » or « nœud » can also belong to the
+            # argument itself; it is not sufficient evidence for deletion.
+            kept.append(sentence)
             continue
         # When navigation is only a trailing subordinate clause, retain the
         # finding that precedes it rather than discarding the whole sentence.
-        prefix = re.split(
+        parts = re.split(
             r"[,;]\s*(?:sans que|alors que|et aucun|et non de|que ses)\b",
             sentence,
             maxsplit=1,
             flags=re.I,
-        )[0]
-        if prefix != sentence and not _TREE_CHILD_CONTEXT.search(prefix):
-            kept.append(prefix.rstrip(" ,;") + ".")
+        )
+        if len(parts) == 2:
+            prefix, suffix = parts
+            if re.search(r"[,;:]", suffix) or re.match(
+                r"\s*aucun(?:e|s)?\b.*\benfants?\b", prefix, re.I
+            ):
+                # A later clause may carry the actual argument. Do not silently
+                # discard it just because the intervening words mention a tree.
+                kept.append(sentence)
+            elif prefix.strip():
+                kept.append(prefix.rstrip(" ,;") + ".")
+        elif re.search(r"[;:]", sentence):
+            # The clause following the navigation may be the finding itself.
+            kept.append(sentence)
     return " ".join(kept)
 
 

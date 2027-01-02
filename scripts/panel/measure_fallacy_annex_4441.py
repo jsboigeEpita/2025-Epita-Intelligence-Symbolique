@@ -47,8 +47,15 @@ def marker_coverage(state):
     """Use unique names to check every record's own rendered entry, including duplicates."""
     probe = copy.deepcopy(state)
     findings = probe.get("identified_fallacies") or {}
-    for index, finding in enumerate(findings.values()):
-        finding["type"] = f"FINDINGMARKER{index:04d}"
+    records = list(findings.values())
+    for item in (probe.get("coverage_review") or {}).get("items") or []:
+        found = ((item.get("routed") or {}).get("finding") or {}).get("fallacies") or []
+        for finding in found:
+            if isinstance(finding, dict) and finding.get("fallacy_type"):
+                records.append(finding)
+    for index, finding in enumerate(records):
+        key = "fallacy_type" if "fallacy_type" in finding else "type"
+        finding[key] = f"FINDINGMARKER{index:04d}"
     notes = {}
     blocks = []
     for heading, key in (
@@ -68,14 +75,17 @@ def marker_coverage(state):
     acts = "\n".join(blocks)
     card, annex = current.argument_map_and_fallacy_annex(probe, acts)
     entries = reasons = 0
-    for index, finding in enumerate(findings.values()):
+    for index, finding in enumerate(records):
         marker = f"FINDINGMARKER{index:04d}"
         lines = [line for line in annex.splitlines() if f"**{marker}**" in line]
         if len(lines) != 1:
             continue
         entries += 1
         reason = head_sentences(
-            reader_fallacy_reason(finding.get("justification")), REASON_CAP
+            reader_fallacy_reason(
+                finding.get("justification") or finding.get("explanation")
+            ),
+            REASON_CAP,
         )
         if not reason:
             continue
@@ -84,7 +94,7 @@ def marker_coverage(state):
             reasons += len(map_lines) == 1 and reason in map_lines[0]
         else:
             reasons += _reader_text(reason) in lines[0]
-    return len(findings), entries, reasons
+    return len(records), entries, reasons
 
 
 def main(directory):
