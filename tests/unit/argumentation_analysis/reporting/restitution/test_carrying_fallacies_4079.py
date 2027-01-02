@@ -20,9 +20,6 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
-from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
-    restore_former_wording,
-)
 
 
 def _state(
@@ -234,8 +231,8 @@ async def test_a_run_records_the_arm_it_was_set_to(monkeypatch, arm, recorded):
     assert cf.carrying_fallacies_armed(state) is (arm == "on")
 
 
-def _main_prompt_state() -> SimpleNamespace:
-    """The exact synthetic state whose main prompts were hashed before the change."""
+def _two_fallacies_state() -> SimpleNamespace:
+    """Two flagged passages, one of them stating the thesis; the arm unset."""
     return SimpleNamespace(
         raw_text="alpha beta gamma delta epsilon zeta eta theta iota kappa.",
         identified_arguments={
@@ -308,38 +305,24 @@ def _main_prompt_state() -> SimpleNamespace:
 
 
 @pytest.mark.parametrize(
-    ("act", "builder", "digest"),
+    "build",
     [
-        (
-            "act2",
-            (build_act2_evidence, build_act2_prompt),
-            "8d62247d73ef88775e1ee28477fd759d03f19d456ea6dc7c8211896d64244346",
-        ),
-        (
-            "act3",
-            (build_act3_evidence, build_act3_prompt),
-            "e82e9b0e893fb1e56f501b538e2f671c6995fa389be93a1bc34cbee7b589d8c4",
-        ),
+        lambda state: build_act2_prompt(build_act2_evidence(state)),
+        lambda state: build_act3_prompt(build_act3_evidence(state)),
     ],
+    ids=["act2", "act3"],
 )
-def test_off_keeps_each_prompt_byte_identical_to_main(
-    act: str, builder: Any, digest: str, monkeypatch: Any
+def test_off_never_runs_the_reader_and_prints_nothing(
+    build: Any, monkeypatch: Any
 ) -> None:
-    # SHA-256 of the prompt built on main a7580ccea for this exact state,
-    # before the act files were touched.
-    state = _main_prompt_state()
     monkeypatch.setattr(
         cf,
         "read_carrying_fallacies",
-        lambda *_args, **_kwargs: pytest.fail(f"{act}: off ran the reader"),
+        lambda *_args, **_kwargs: pytest.fail("off ran the reader"),
     )
-
-    prompt = builder[1](builder[0](state))
-    prompt = restore_former_wording(prompt, act)
-
-    import hashlib
-
-    assert hashlib.sha256(prompt.encode("utf-8")).hexdigest() == digest
+    prompt = build(_two_fallacies_state())
+    assert cf.BLOCK_HEAD not in prompt
+    assert "Ce passage énonce" not in prompt
 
 
 def test_the_ordinary_block_orders_the_two_groups_and_binds_the_writer():

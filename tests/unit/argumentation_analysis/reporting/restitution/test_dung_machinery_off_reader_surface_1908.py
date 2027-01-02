@@ -159,17 +159,15 @@ class TestAct2DungDigest:
 
 
 class TestSharedHelperDivergence:
-    def test_act2_and_act3_import_the_same_meanings(self):
+    def test_act2_takes_its_meanings_from_the_shared_reader(self):
         from argumentation_analysis.reporting.restitution import (
             act2_narrative_plugin,
-            act3_conclusion_plugin,
             dung_reader,
         )
 
         assert act2_narrative_plugin.EPISTEMIC_CAVEAT is dung_reader.EPISTEMIC_CAVEAT
         assert act2_narrative_plugin.REJECTED_MEANS is dung_reader.REJECTED_MEANS
         assert act2_narrative_plugin.ACCEPTED_MEANS is dung_reader.ACCEPTED_MEANS
-        assert act3_conclusion_plugin.REJECTED_MEANS is dung_reader.REJECTED_MEANS
 
 
 class TestDungAppendixReconstructs:

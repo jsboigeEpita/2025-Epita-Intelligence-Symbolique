@@ -127,8 +127,6 @@ def test_frozen_measured_map_and_two_assembled_forms():
         "- Sophisme relevé — introuvable (confiance du détecteur : 0,9 — lecture "
         "ferme) :"
     ).encode()
-    assert expected_map.count(old_block) == 1
-    expected_map = expected_map.replace(old_block, new_block)
     import copy
 
     reading = copy.deepcopy(sp)
@@ -139,6 +137,18 @@ def test_frozen_measured_map_and_two_assembled_forms():
     assert (rendered, skeleton, kinds) == fill(reading, movements, unplaced, 100000)
     assert ("fal", 0, 0) in selected
     assert "Une justification." in rendered
+    # So does the opening (#4322): it says once, before the first objection,
+    # what the lines of the map no longer say one by one.
+    old_opening = "puis ce que l'analyse y relève.".encode()
+    new_opening = (
+        "puis ce que l'analyse y relève. Les objections sont celles de l'analyse, "
+        "pas des faits établis ; ce que la suite donne comme su « par ailleurs » ne "
+        "vient pas du texte. Aucune source n'a été consultée pour les unes ni pour "
+        "l'autre."
+    ).encode()
+    for old, new in ((old_block, new_block), (old_opening, new_opening)):
+        assert expected_map.count(old) == 1
+        expected_map = expected_map.replace(old, new)
     forms = render_forms(report, state, sp)
     assert (
         forms["short"].encode("utf-8")

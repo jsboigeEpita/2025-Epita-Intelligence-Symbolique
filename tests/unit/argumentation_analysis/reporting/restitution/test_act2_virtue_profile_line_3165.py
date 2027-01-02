@@ -64,10 +64,10 @@ class TestVirtueProfileLineDeleted:
         label that reads as what the unit is."""
         assert "Profil de vertus" not in _prompt()
 
-    def test_the_jugeables_line_is_unchanged(self):
-        """Control: the honest line keeps the evaluated set WITH what holds
-        and what fails — green before and after the deletion."""
-        prompt = _prompt()
-        assert "8 dimensions sur 9 étaient jugeables" in prompt
-        assert "tiennent : clarte, pertinence" in prompt
-        assert "ne tiennent pas" in prompt
+    def test_the_quality_line_says_what_holds_and_what_fails(self):
+        """Control: the honest line names both, and no count of our dimensions
+        (#4322)."""
+        line = next(l for l in _prompt().split("\n") if "Qualités — " in l)
+        assert "tiennent : clarte, pertinence" in line
+        assert "ne tiennent pas" in line
+        assert "dimensions" not in line

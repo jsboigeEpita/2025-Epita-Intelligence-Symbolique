@@ -46,8 +46,6 @@ from .cited_units import (  # #2967: shared cited-unit budget + boundary cut
     OWN_SENTENCE_CAP,  # #4417 — what our instruments wrote is given whole
     cited_unit_ids,
     divergent_winner_texts,
-    render_governance_lead,
-    render_divergence_clause,
     truncate_at_boundary,
     truncate_head_and_tail,  # #3231 — the producer's final sentence survives the cap
 )
@@ -55,10 +53,10 @@ from .unit_labels import (  # #3296 — per-act label table + legend
     LEGEND_REFERENT_CAP,
     RAW_UNIT_ID_RE,
     label_writer_prompt,
+    told,
 )
 from argumentation_analysis.agents.core.context import (
     ABSENCE_IN_THE_TEXT_RULE,
-    ABSENCE_SCOPE_RULE,
 )
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
@@ -90,7 +88,6 @@ from argumentation_analysis.core.detection_placement import (  # #4284
     PASSAGE_ORIGIN_EXAMINED,
     place_from_justification,
     quotation_of_document,
-    unattached_reason_label_fr,
 )
 from argumentation_analysis.core.modal_axis import (  # #4301
     modal_axis_unavailable,
@@ -117,6 +114,10 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     resolve_convergences,
     split_coverage_findings,
     unit_passages,
+)
+from argumentation_analysis.core.document_voices import (  # #4435
+    say_who_speaks,
+    unit_mentions,
 )
 from argumentation_analysis.core.passage_groups import passage_groups
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
@@ -149,20 +150,17 @@ from .arena_record import (  # #3390 — the arena joins the speaker's record
     is_fiction_arena,
 )
 from .reading_record import (
-    READING_BASIS_RULE,
     BoundRemoval,
     bound_removal_motif,
     remove_restated_bounds,
     ReadingRecord,
     build_reading_record,
-    format_reading_block,
 )
 from .global_projection import GlobalFinding, project_global_findings
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .act_refusal import is_act_refusal
 from .movement_render_contract import (  # #3560
     MOVEMENT_BEAT_RULE,
-    MOVEMENT_COUNT_RULE,
     apply_render_contract,
 )
 from .printed_letters import name_printed_letters  # #4082 — shared with act3
@@ -184,8 +182,6 @@ from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mod
 from .writer_record import (  # #4322 — what the writer receives of the record
     SCOPE_IS_SAID_ELSEWHERE,
     act2_document_record,
-    act2_without_vote,
-    writers_document_only_enabled,
 )
 from argumentation_analysis.agents.core.governance.coalition_play import (
     coalition_note,  # #3386
@@ -413,6 +409,10 @@ _TOTAL_VIRTUES = 9
 #: reframings too, and a label that said « affirmation factuelle » would tell
 #: the writer something false about most of the lines it marks. The
 #: attribution instruction lives once, in the consigne.
+#: #4322 — this label is the one that still names our controls. Two softer ones
+#: were measured on the nine reports: with each, more objections were written as
+#: facts of the report (15 on one draw, 8 then 12 on two) than with this one
+#: (9, 5, 5 and 1 on four).
 _UNSOURCED_CLAIM_TAG = "[objection d'un générateur — non vérifiée, non sourcée]"
 
 
@@ -690,6 +690,8 @@ class Act2Evidence:
     # letter to its referent (the #2896/#2965 precedent, generalised to the
     # whole act); the ids themselves never reach the writer's prompt.
     unit_texts: Dict[str, str] = field(default_factory=dict)
+    # #4435 — who speaks in each unit, where the document marks it.
+    unit_mentions: Dict[str, str] = field(default_factory=dict)
     # #3180 — the SPEAKER's localised fallacies only. A detection whose
     # ``move_author`` is ``reported`` is carried in ``reported_fallacies`` and
     # never added here: the count is read as "what this discourse commits".
@@ -1905,6 +1907,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             str(arg_id): truncate_at_boundary(str(text), LEGEND_REFERENT_CAP)
             for arg_id, text in args.items()
         },
+        unit_mentions=unit_mentions(state),
         fallacies_total=fallacies_total,
         fallacy_sample_recorded=fallacy_sample is not None,
         fallacy_sample_size=(
@@ -2492,27 +2495,6 @@ _WEAVING_RULE = (
 )
 
 
-def _quality_scope_note(a: ArgEvidence, evidence: Act2Evidence) -> str:
-    """Le motif d'absence de score, DIT à sa portée (#2966, Expected 3).
-
-    « indisponible sur ce run » était imprimé pour toute unité sans score — y
-    compris les 86 unités simplement hors de l'échantillon des 8 évaluées : la
-    ligne imputait au run l'absence d'une unité. Quatre portées distinctes,
-    jamais confondues, et la formulation de run reste RÉSERVÉE au cas où le run
-    n'a réellement produit aucun score utilisable.
-    """
-    if not evidence.quality_axis_available:
-        return "non concluable ici (argument_quality_scores indisponible dans cette analyse)."
-    if a.quality_examined is False:
-        return "non scorée ici (unité hors de l'échantillon évalué)."
-    if a.quality_examined is None:
-        return (
-            "non concluable ici (l'ensemble des unités évaluées n'a pas été "
-            "enregistré dans cette analyse)."
-        )
-    return "non scorée ici (unité soumise à l'évaluation, aucun score rendu)."
-
-
 def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     """Build the §4-compliant LLM-conducted prompt for the Acte II narrative.
 
@@ -2520,15 +2502,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     static template (#1108/#405). It instructs the LLM to weave each movement
     and to cite only the verified formal verdicts provided.
 
-    #4322 — under ``ARGUMENTATION_WRITERS_DOCUMENT_ONLY=on`` the evidence is
-    first reduced to what says something about the document, and a block with
-    nothing left takes its heading and its consigne with it. Off, the prompt is
-    byte-identical to the one before the setting.
+    #4322 — the evidence is first reduced to what says something about the
+    document, and a block with nothing left takes its heading and its consigne
+    with it. What the analysis did not do is said by the code, after the writer.
     """
-    document_only = writers_document_only_enabled()
-    evidence = act2_without_vote(evidence)
-    if document_only:
-        evidence = act2_document_record(evidence)
+    evidence = act2_document_record(evidence)
     # --- Mode vertueux (spec §5) — le récit mène avec pourquoi ça tient ---
     vm = evidence.virtuous_mode
     carrying = evidence.carrying_fallacies
@@ -2549,24 +2527,13 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
 
     # --- movement data blocks (truncated, opaque) ---
     blocks: List[str] = []
-    unexamined_total = 0
     for mvt in evidence.movements:
-        is_soutiens = mvt.theme == _SOUTIENS_THEME
-        if is_soutiens:
-            # #2966 — vrai seulement depuis que ce mouvement ne contient que
-            # des unités EXAMINÉES : la phrase était fausse pour les 84 unités
-            # que le détecteur n'avait jamais vues.
+        if mvt.theme == _SOUTIENS_THEME:
             header = (
-                f"MOUVEMENT « {mvt.theme} » — les soutiens qui tiennent "
-                "(sophismes cherchés sur chacune, aucun localisé)"
-                if not document_only
-                else f"MOUVEMENT « {mvt.theme} » — les arguments sur lesquels "
+                f"MOUVEMENT « {mvt.theme} » — les arguments sur lesquels "
                 "aucun procédé n'est relevé"
             )
-        elif document_only and mvt.theme in (
-            _NON_EXAMINE_THEME,
-            _ECHANTILLON_NON_ENREGISTRE,
-        ):
+        elif mvt.theme in (_NON_EXAMINE_THEME, _ECHANTILLON_NON_ENREGISTRE):
             # #4322 — the passages stay (they are the text), the story of what
             # our detector reached goes: the code tells it once, after the
             # writer. What the writer must not do with them is said here.
@@ -2575,71 +2542,20 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 "du récit les demande ; n'écris d'eux ni qu'ils tiennent ni "
                 "qu'ils dérapent"
             )
-        elif mvt.theme == _NON_EXAMINE_THEME:
-            unexamined_total += len(mvt.arguments)
-            header = (
-                f"MOUVEMENT « {mvt.theme} » — unités JAMAIS soumises à la "
-                "détection de sophismes : aucun verdict n'a été rendu sur "
-                "elles, ni « tient » ni « dérape »"
-            )
-        elif mvt.theme == _ECHANTILLON_NON_ENREGISTRE:
-            unexamined_total += len(mvt.arguments)
-            header = (
-                f"MOUVEMENT « {mvt.theme} » — l'ensemble des unités examinées "
-                "n'a pas été enregistré dans cette analyse : aucune de ces unités ne "
-                "peut être dite « qui tient »"
-            )
         else:
             header = (
                 f"MOUVEMENT « {mvt.theme} » — "
                 f"les arguments attaqués par la famille « {mvt.theme} »"
             )
         lines: List[str] = [header]
-        if is_soutiens and not document_only:
-            # #3558 ask 3 — le mouvement DIT ce qu'il tient, dans la forme
-            # comptée de la note de lecture première (« N gestes nommés, M
-            # montrés ici ») : un soutien que la prose ne traite pas est un
-            # choix ÉNONCÉ, pas un silence. La ligne n'existe que si au
-            # moins un soutien porte le verdict enregistré — sur un état
-            # d'avant #3558 le rendu reste byte-identique.
-            movement_ids = {a.arg_id for a in mvt.arguments}
-            verdict_ids = {
-                a.arg_id for a in mvt.arguments if a.per_argument_retained == 0
-            }
-            groups = evidence.passage_groups or [[unit] for unit in movement_ids]
-            verdict_n = sum(bool(set(group) & verdict_ids) for group in groups)
-            if verdict_n:
-                total_n = sum(bool(set(group) & movement_ids) for group in groups)
-                count_line = (
-                    f"  {accord(total_n, 'argument', 'arguments')} : "
-                    f"{verdict_n} au verdict enregistré "
-                    "« examiné, aucun procédé retenu »"
-                )
-                if total_n > verdict_n:
-                    count_line += (
-                        f", {total_n - verdict_n} sans verdict enregistré "
-                        "dans cette analyse."
-                    )
-                else:
-                    count_line += "."
-                lines.append(count_line)
         for a in mvt.arguments:
             # #3590 — une unité que le document déclare non établie rend la
             # déclaration, jamais la paraphrase déterminée.
             if a.indeterminate:
                 lines.append(indeterminate_beat_line(a.arg_id, a.indeterminate))
             else:
-                lines.append(f"  • {a.arg_id} : {a.description}")
-            if is_soutiens and a.per_argument_retained == 0 and not document_only:
-                # #3558 ask 2 — le verdict enregistré CHEVAUCHE la ligne qui
-                # nomme l'argument : un lecteur ne peut plus prendre un
-                # passage examiné pour un passage jamais examiné (la note du
-                # juge c7 sur doc_E). Le cap de 220 caractères tient : le
-                # verdict vit à côté de la description, pas dedans.
-                lines.append(
-                    "      Examen par argument : procédé cherché, aucun retenu "
-                    "(verdict enregistré)."
-                )
+                who = told(evidence.unit_mentions, a.arg_id)
+                lines.append(f"  • {a.arg_id}{who} : {a.description}")
             if a.quality_available:
                 # #1907 — no grade in the reader narrative. ``a.virtues`` now
                 # holds ONLY the dimensions that were actually evaluable on this
@@ -2654,36 +2570,14 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 # #1907 ``a.virtues`` holds the EVALUABLE dimensions, and that
                 # list under a "what the unit is" label was identical on 7 of
                 # 8 scored units (the instrument's reach, not the unit's
-                # character). The observation line below carries the evaluated
-                # set together with what holds and what fails.
-                if document_only:
-                    verdicts = []
-                    if tiennent:
-                        verdicts.append(f"tiennent : {', '.join(tiennent)}")
-                    if faiblissent:
-                        verdicts.append(f"ne tiennent pas : {', '.join(faiblissent)}")
-                    if verdicts:
-                        lines.append(f"      Qualités — {' ; '.join(verdicts)}")
-                elif evaluated:
-                    n_eval = len(evaluated)
-                    observation = (
-                        f"      {accord(n_eval, 'dimension', 'dimensions')} sur "
-                        f"{_TOTAL_VIRTUES} "
-                        f"{'était jugeable' if n_eval == 1 else 'étaient jugeables'} "
-                        f"sur cet extrait"
-                    )
-                    if tiennent:
-                        observation += f" — tiennent : {', '.join(tiennent)}"
-                    if faiblissent:
-                        observation += f" ; ne tiennent pas : {', '.join(faiblissent)}"
-                    observation += (
-                        ". Les autres ne sont pas évaluables sur une unité de "
-                        "cette taille et ne sont donc pas comptées contre "
-                        "l'argument."
-                    )
-                    lines.append(observation)
-            elif not document_only:
-                lines.append(f"      Axe qualité : {_quality_scope_note(a, evidence)}")
+                # character). The line below carries what holds and what fails.
+                verdicts = []
+                if tiennent:
+                    verdicts.append(f"tiennent : {', '.join(tiennent)}")
+                if faiblissent:
+                    verdicts.append(f"ne tiennent pas : {', '.join(faiblissent)}")
+                if verdicts:
+                    lines.append(f"      Qualités — {' ; '.join(verdicts)}")
             claim_note = (
                 claim_suffix(carrying.claims_by_unit.get(a.arg_id, ()))
                 if carrying is not None
@@ -2753,11 +2647,6 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                     f"« {a.dung_target_quote} » et « {a.dung_attacker_quote} »."
                     + (f" {a.dung_attacker_ref}" if a.dung_attacker_ref else "")
                 )
-            for cov_line in a.coverage_lines:
-                # #3505 — the review's finding on the argument it was named
-                # for: the beat carries it, the attribution rides the line
-                # (the review's own wording — « pas une lentille »).
-                lines.append(f"      Examen de couverture : {cov_line}")
         blocks.append("\n".join(lines))
 
     # --- #1621: detections the movement enumeration structurally cannot carry ---
@@ -2775,10 +2664,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # uncapped) and is therefore deliberately left unwired: transport where the
     # information already flows is #1019 read backwards.
     unattributed_block = ""
-    if evidence.unattributed_fallacies:
-        n_unattr = evidence.unattributed_fallacies
-        il_fig = "Il ne figure" if n_unattr == 1 else "Ils ne figurent"
-        est_compte = "n'est pas compté" if n_unattr == 1 else "ne sont pas comptés"
+    if evidence.unattached_findings:
         # #4284 — the findings themselves, named: the writer used to receive
         # the count alone, so it could not say what was found whatever its
         # goodwill. Type, family, the passage when one was located, and the
@@ -2788,21 +2674,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             line = f"- {finding.type}"
             if finding.family:
                 line += f" (famille : {finding.family})"
-            if finding.passage:
-                kind = "passage examiné" if finding.examined else "passage du texte"
-                line += f" — {kind} : « {finding.passage} »"
-            else:
-                # no passage: say why, in the vocabulary's own sentence.
-                line += f" — {unattached_reason_label_fr(finding.reason)}"
+            kind = "passage examiné" if finding.examined else "passage du texte"
+            line += f" — {kind} : « {finding.passage} »"
             if finding.justification:
                 line += f" — raison du détecteur : {finding.justification}"
             named_lines.append(line)
-        unnamed = n_unattr - len(named_lines)
-        if unnamed > 0 and not document_only:
-            named_lines.append(
-                f"- … et {accord(unnamed, 'autre détection', 'autres détections')} "
-                "non nommée ici (liste bornée)."
-            )
         named_block = "\n".join(named_lines)
         examined_note = (
             "Un « passage examiné » est l'endroit du texte que le détecteur "
@@ -2815,23 +2691,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             else ""
         )
         unattributed_block = (
-            f"DÉTECTIONS NON RATTACHÉES : "
-            f"{accord(n_unattr, 'sophisme détecté', 'sophismes détectés')} "
-            f"sans argument cible résolvable. {il_fig} "
-            f"dans AUCUN mouvement ci-dessus et {est_compte} "
-            f"dans les dérapages localisés. Les voici, nommés — type, "
-            f"passage du texte quand il a pu être localisé, raison du "
-            f"détecteur :\n{named_block}\n{examined_note}"
+            "PROCÉDÉS RELEVÉS SUR UN PASSAGE QU'AUCUN MOUVEMENT CI-DESSUS "
+            f"NE PORTE :\n{named_block}\n{examined_note}"
             "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement "
-            "pour ces détections.\n\n"
+            "pour ces procédés.\n\n"
         )
-        if document_only:
-            unattributed_block = (
-                "PROCÉDÉS RELEVÉS SUR UN PASSAGE QU'AUCUN MOUVEMENT CI-DESSUS "
-                f"NE PORTE :\n{named_block}\n{examined_note}"
-                "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement "
-                "pour ces procédés.\n\n"
-            )
 
     # --- #3180: the moves the text REPORTS, not the ones the speaker commits ---
     # A text that denounces a sophism commits no sophism by denouncing it. The
@@ -2934,27 +2798,12 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # badge — the reader cannot tell WHAT was tested. Each line now carries
     # the derivation material (or its honest absence); the consigne below
     # binds the conductor to weave testé → établi → conséquence.
-    formal_block = "AUCUN verdict formel vérifié dans le state."
     writer_findings = [
         f
         for f in evidence.formal_findings
         if not (evidence.dung_rejection_in_trace and f.kind == "dung")
     ]
-    writer_coverage = [
-        f
-        for f in evidence.lens_coverage
-        if not (evidence.dung_rejection_in_trace and f.kind == "dung")
-    ]
-    if writer_findings:
-        formal_block = "\n".join(_formal_finding_line(f) for f in writer_findings)
-    elif writer_coverage:
-        # #3884 — every finding this state carried is a coverage: the act has
-        # no finding to weave, and the honest sentence says so — without
-        # denying the coverage below.
-        formal_block = (
-            "AUCUN verdict formel discriminant vérifié dans le state — ce qui "
-            "a été examiné sans rien distinguer est sous COUVERTURE DES AXES."
-        )
+    formal_block = "\n".join(_formal_finding_line(f) for f in writer_findings)
 
     # #1914 résidu b — the citation contract. The refs already ride the
     # anchor lines, but the anti-recopy rule dominated and no consigne ever
@@ -2966,7 +2815,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # stub — or a reader — scans).
     annex_ref_rule = ""
     _formal_refs = appendix_refs_in(formal_block + "\n" + "\n".join(blocks))
-    if _formal_refs and document_only:
+    if _formal_refs:
         annex_ref_rule = (
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ligne ci-dessus "
             "porte une référence d'annexe Dung (entre crochets), tu PEUX la citer "
@@ -2974,79 +2823,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             f"ligne : « … (voir {_formal_refs[0]}) ». Jamais ailleurs, jamais "
             "inventée ni modifiée.\n\n"
         )
-    elif _formal_refs:
-        annex_ref_rule = (
-            "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ancre TENUE "
-            "FORMELLE porte une référence d'annexe Dung (entre crochets) :\n"
-            f"- Tu PEUX citer cette référence TELLE QUELLE, entre "
-            f"parenthèses, sur le paragraphe qui mobilise cette ancre : "
-            f"« … (voir {_formal_refs[0]}) ».\n"
-            "- La référence est la SEULE partie de la ligne d'ancrage qui "
-            "puisse être recopiée : le reste (solveur, composition, "
-            "protocole) reste interdit de recopie — la preuve se tisse en "
-            "prose, la référence ouvre le pli de l'annexe.\n"
-            "- Cite une référence SEULEMENT sur le paragraphe qui mobilise "
-            "l'évidence correspondante ; jamais sans elle, jamais inventée "
-            "ni modifiée : copie-la exactement depuis TENUE FORMELLE.\n"
-            "- Une référence ne change PAS le rôle d'un résultat (décisif / "
-            "corroborant / contradictoire / non discriminant) : la hiérarchie "
-            "RÔLES gouverne ; la référence n'indique qu'où la preuve est "
-            "repliée.\n\n"
-        )
-
-    # --- SV (#1182): délibération collective (governance + debate) ---
-    # Both capabilities were completing in the 40 phases but invisible in the
-    # report. We surface what exists — honestly sparse when the schemes-engine
-    # gap (β G8) left debate thin. Each citation must bind to a narrative beat
-    # (spec §4 anti-énumération); never a bare score/label line.
-    # #2965 / R1077 — frame the verdict on its ORIGIN (`winner_provenance`,
-    # #2969), never on `extraction_method`. An LLM assessment that ran is not
-    # the verdict: on the R1077 paid pass (`doc_A`: llm + vote_aggregate) the
-    # old rule told the reader a vote was a model ranking — false.
-    # R1078 — the GOUVERNANCE line is ONE shared renderer (cited_units): the
-    # fallback producers write a STRATEGY (`compromise`) and a MEDIATION TYPE
-    # (`collaborative`) into `winner`, not a ranked unit — presenting those as
-    # « l'argument arrivé en tête » was the R1078 blocker on this PR.
+    # --- SV (#1182): the debate's exchanges ---
+    # Each citation must bind to a narrative beat (spec §4 anti-énumération);
+    # never a bare score/label line. The deliberation's vote is not here: it is
+    # told in the appendix (#4322).
     deliberation_lines: List[str] = []
-    gv = evidence.governance_verdict
-    if gv is not None:
-        gov_warning, gov_lead = render_governance_lead(
-            gv.method,
-            gv.winner,
-            evidence.governance_winner_text,
-            gv.winner_provenance,
-            gv.method_provenance,
-            tail="(noms d'options maintenus opaques — discipline FB-34.)",
-            # #3001 (a′) — the robustness band's inputs (vote only).
-            support_by_option=gv.support_by_option,
-            methods_by_option=gv.methods_by_option,
-            n_methods_decided=gv.n_methods_decided,
-            winner_basis=gv.winner_basis,
-            # #3394 (tranche R1145) — the protocols, named apart from the
-            # vote's fraction.
-            n_consensus_protocols=len(gv.consensus_protocols) or None,
-        )
-        # #2969 / #2989 rework: a divergent vote is part of the verdict —
-        # name every distinct winner by WHAT IT SAYS (an id only when its
-        # text is not localizable), never reduce it to one "leading
-        # argument" the methods never agreed on. #3001: each winner's
-        # qualitative support travels beside its text.
-        divergence = render_divergence_clause(
-            evidence.governance_divergent_texts,
-            support_by_option=gv.support_by_option,
-            methods_by_option=gv.methods_by_option,
-            n_methods_decided=gv.n_methods_decided,
-        )
-        if divergence:
-            gov_lead += divergence
-        if gov_warning:
-            deliberation_lines.append(gov_warning)
-        deliberation_lines.append(gov_lead)
-        # #3386 — the coalition play's facts, beside the verdict they
-        # qualify: who moved their ballot and what it changed, and/or the
-        # declared profile's pivot. Producer-rendered (no prompt rule added).
-        if gv.coalition_note:
-            deliberation_lines.append(f"  {gv.coalition_note}")
     if evidence.debate_exchanges:
         for i, ex in enumerate(evidence.debate_exchanges, start=1):
             scheme_anchor = ""
@@ -3064,11 +2845,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     quality_note = (
         "L'axe qualité est disponible : tisse les vertus comme CARACTÈRE."
         if evidence.quality_axis_available
-        else "L'axe qualité est INDISPONIBLE dans cette analyse : note-le honnêtement, "
-        "ne fabrique jamais de profil de vertus."
+        else ""
     )
-    if document_only and not evidence.quality_axis_available:
-        quality_note = ""
     if evidence.quality_ranking:
         # #3159 — the ranking and its base travel with the note, so the writer
         # never has to derive « le mieux tenu » from a vote verdict.
@@ -3078,7 +2856,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
 
     # #1914 (Acte II slice) — the evidential-role hierarchy. The structure
     # carries the classification; the consigne below binds how each role may
-    # be cited. Renders in both states so a silence is never read as a verdict.
+    # be cited.
     role_lines: List[str] = []
     for _role in ROLE_ORDER:
         for assignment in evidence.role_assignments:
@@ -3087,49 +2865,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                     f"  - {ROLE_LABELS[_role]} — {assignment.statement} "
                     f"(ancres : {', '.join(assignment.cites)})"
                 )
-    roles_block = (
-        "\n".join(role_lines)
-        if role_lines
-        else (
-            "  (aucun résultat de spécialiste ne change le jugement, ne le "
-            "corrobore ni ne le contredit sur ce corpus — n'invente aucun rôle)"
-        )
-    )
-
-    # #1911 — the global synthesis channel; renders in both states so a silence
-    # is never read as a verdict.
-    global_block = (
-        "\n".join(
-            f"  - {_KIND_READABLE.get(f.kind, f.kind)} — {f.statement} "
-            f"(ancres : {', '.join(f.cites)})"
-            for f in evidence.global_findings
-        )
-        if evidence.global_findings
-        else ("  (aucune convergence inter-axes ne se dégage — n'en fabrique aucune)")
-    )
-
-    # #3884 — the axes that discriminate nothing are a coverage, and the
-    # consigne says so. The named convergence of the lenses has NO block and
-    # NO consigne here: the paired increment measured the block on the prompt
-    # 3/3 draws and nothing of it in the prose (one named lens out of three
-    # per passage), and a harder consigne is not the repair — the sentence is
-    # written by the code after the writer (``apply_convergence_sentences``).
-    # So the JARGON rule below keeps no exception: the prompt carries no
-    # method name for the writer to print.
-    lens_coverage_consigne = ""
-    if writer_coverage:
-        lens_coverage_consigne = (
-            "- Le bloc COUVERTURE DES AXES dit ce qu'une lecture a examiné "
-            "sans rien distinguer : relate-le comme une couverture, jamais "
-            "comme un constat sur le texte.\n"
-        )
 
     # #2295 — the text sequence: the order the TEXT brings the moves,
     # restored from anchors (the execution clock cannot give it — it
-    # orders by phase DAG). Renders in both orders' states so the verdict
-    # is said, never implied by silence.
+    # orders by phase DAG).
     seq_lines: List[str] = []
-    seq_verdict = ""
     if evidence.text_sequence is not None:
         _seq = evidence.text_sequence
         # #2848 — SELECTION SPANS THE TEXT: the k moves handed to the narrated
@@ -3196,75 +2936,19 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 f"  ({_k} coups montrés sur {_n} ancrés, couvrant les "
                 f"positions {_a}–{_b} sur {_l} caractères)"
             )
-        if _seq.order_differs is True:
-            seq_verdict = (
-                "  L'ordre du TEXTE diffère de l'ordre d'analyse : le récit "
-                "suit l'ordre du texte, pas l'ordre des phases."
-            )
-        elif _seq.order_differs is False:
-            seq_verdict = "  L'ordre d'analyse suit ici l'ordre du texte."
-        else:
-            seq_verdict = "  Un seul coup ancré — pas d'ordre à comparer."
-        if document_only:
-            seq_verdict = "  Le récit suit l'ordre du texte."
     sequence_block = ""
     if seq_lines:
         sequence_block = (
             "SÉQUENCE DU TEXTE (coups argumentatifs ancrés, ordonnés par leur "
             "position dans le texte — à tisser comme fil chronologique du "
-            "récit) :\n" + "\n".join(seq_lines) + "\n" + seq_verdict + "\n\n"
+            "récit) :\n"
+            + "\n".join(seq_lines)
+            + "\n  Le récit suit l'ordre du texte.\n\n"
         )
 
-    # #2966 — le FAIT de couverture, dit comme un fait : combien d'unités n'ont
-    # pas été soumises. Sans lui, le lecteur du prompt voit un mouvement
-    # « non examinés » sans savoir s'il tient à un échantillon ou à un défaut
-    # d'enregistrement, et le writer doit savoir laquelle des deux raconter.
-    coverage_note = ""
-    if evidence.passage_groups is not None and evidence.fallacy_sample_recorded:
-        unexamined_total = evidence.args_total - evidence.fallacy_sample_size
-    if unexamined_total and not document_only:
-        if evidence.fallacy_sample_recorded:
-            seen = accord(
-                evidence.fallacy_sample_size, "passage examiné", "passages examinés"
-            )
-            coverage_note = (
-                f"COUVERTURE — {accord(unexamined_total, 'passage', 'passages')} "
-                f"sans examen de détection de sophismes dans cette analyse "
-                f"({seen} sur {accord(evidence.args_total, 'passage extrait', 'passages extraits')}) : "
-                "leur absence de sophisme est une absence d'examen, jamais une "
-                "tenue démontrée.\n\n"
-            )
-        else:
-            coverage_note = (
-                "COUVERTURE — l'ensemble des unités soumises à la détection de "
-                "sophismes n'a pas été enregistré dans cette analyse : aucune unité ne "
-                "peut être présentée comme tenant, faute de savoir lesquelles "
-                "ont été examinées.\n\n"
-            )
-
-    # #3884 — the axes that discriminate nothing: their « consistent » output
-    # left TENUE FORMELLE, where it read as a finding, and it comes back here
-    # as what it is — a coverage. Empty when every finding discriminates: the
-    # prompt is then byte-identical to the pre-#3884 one on that document.
-    lens_coverage_block = ""
-    if writer_coverage:
-        lens_coverage_block = (
-            "COUVERTURE DES AXES (ce qu'ont examiné les lectures qui ne "
-            "distinguent rien — à dire comme une couverture, jamais comme un "
-            "constat) :\n"
-            + "\n".join(_formal_finding_line(f) for f in writer_coverage)
-            + "\n\n"
-        )
-
-    # #2850 lot 6 — the recorded reading bounds (empty when nothing was
-    # recorded: the rule's absent case then forbids inventing one).
-    reading_block = format_reading_block(evidence.readings)
-    if reading_block:
-        reading_block += "\n\n"
-
-    # #3395 (acts slice) — the first reading's block, beside the reading
-    # bounds: what the one whole-document read found the TEXT doing, before
-    # any lens ran. Empty on a state that carries no record (omitted whole).
+    # #3395 (acts slice) — the first reading's block: what the one
+    # whole-document read found the TEXT doing, before any lens ran. Empty on a
+    # state that carries no record (omitted whole).
     first_reading_block = (
         f"{evidence.first_reading}\n\n" if evidence.first_reading else ""
     )
@@ -3273,14 +2957,6 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # inventory line. Empty when the state carries no record.
     cross_passage_block = (
         f"{evidence.cross_passage}\n\n" if evidence.cross_passage else ""
-    )
-    # #3492 — the coverage review's block: the supports or qualifiers of the
-    # thesis no lens examined, and what the routed lens answered (or the honest
-    # "nommé, non examiné" of a class with no wired lens). Empty when the
-    # review named nothing: the prompt is then byte-identical to the pre-#3492
-    # one.
-    coverage_review_block = (
-        f"{evidence.coverage_review}\n\n" if evidence.coverage_review else ""
     )
     # #3590 rework (R1170) — the document's own declarations about its
     # matter, right after the document-level reads: the sentences themselves,
@@ -3291,128 +2967,71 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         if evidence.document_declarations
         else ""
     )
-    # #3505 — the binding rule rides the consigne ONLY when the review named
-    # something (a line on a movement or a passage in the block): an empty
-    # review leaves the prompt byte-identical to the pre-#3492 one — the
-    # issue's control.
-    coverage_active = bool(evidence.coverage_review) or any(
-        a.coverage_lines for mvt in evidence.movements for a in mvt.arguments
-    )
-    coverage_consigne = (
-        # #3505 — a finding is matter for the BEAT it serves, never an
-        # inventory line: the binding the consigne lacked (0 of 33
-        # coverage-only labels reached the prose while about half of the
-        # deep-phase ones did). The wording keeps each finding what it is:
-        # a consistency verdict stays one, a named absence stays one.
-        "- Un verdict de cohérence reste un verdict de cohérence, "
-        "sans conclusion déduite ; une absence nommée reste « nommé, non "
-        "examiné ». Les constats qu'aucun mouvement ne porte figurent dans "
-        "le bloc [ARGUMENTS QU'AUCUNE LENTILLE…]. Rattache chaque constat "
-        "à son mouvement ; regroupe les autres dans une seule phrase finale.\n"
-        if coverage_active
-        else ""
-    )
-
-    # --- #4322: the sections and consignes the setting reduces ---
-    # Off, each one is the text the prompt has always carried. On, a section
-    # with nothing left goes with its heading and its consigne: an empty
-    # heading was itself matter for a sentence about our instruments.
-    formal_section = (
-        "TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un paragraphe) :\n"
-        f"{formal_block}\n\n"
-    )
-    formal_consigne = (
-        "- Le verdict formel (Tweety/Dung) appuie le paragraphe. Le MOT du "
-        "verdict se cite EXACTEMENT tel que fourni (si le verdict dit "
-        "'consistantes', écris 'cohérent/consistant', JAMAIS 'inconsistant' ; "
-        "INTERDIT de prétendre que Tweety confirme une 'inconsistance' si "
-        "TENUE FORMELLE ne contient pas le mot 'inconsistant') — mais la "
-        "LIGNE d'ancrage ne se recopie JAMAIS telle quelle dans le récit : "
-        "pas de guillemets-recopie de « … — ancrage : solveur … », la preuve "
-        "se tisse en prose.\n"
-        "- Un verdict formel cité dans le récit est une DÉRIVATION, pas un "
-        "badge : le lecteur doit recevoir CE QUI A ÉTÉ TESTÉ (le fragment "
-        "« testé : … » de TENUE FORMELLE, traduit dans tes mots en français "
-        "courant — jamais la formule brute ni les prédicats recopiés), "
-        "CE QUI A ÉTÉ ÉTABLI (la tenue ou l'échec), et CE QUE ÇA CHANGE "
-        "pour le jugement du mouvement concerné. "
-        "Si l'ancrage porte « contenu testé non disponible », dis-le tel quel : "
-        "un compteur sans contenu est une preuve procédurale, pas une "
-        "dérivation — INTERDIT de lui inventer une formule ou un contenu. "
-        "Si l'ancrage dit au contraire que le contenu est PRÉSENT mais que le "
-        "conflit n'est pas localisé, dis le nombre de formules testées et "
-        "l'absence de conflit localisé — et ne désigne AUCUNE inférence "
-        "précise : le verdict porte sur la théorie entière.\n"
-        "  Pour Dung : si tu cites la volumétrie du graphe, reprends le pont "
-        "fourni dans TENUE FORMELLE (« N retenus sur M unités "
-        "argumentatives identifiées ») ; n'écris JAMAIS « N arguments "
-        "extraits » pour la population du graphe — ce syntagme désigne "
-        "l'inventaire complet de l'Acte I.\n"
-    )
-    # #4322 — the vote is told in the appendix. This writer is asked to tell a
-    # decision only when one is handed to it; the debate has its own heading.
-    if gv is not None:
-        deliberation_section = (
-            "DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
-            "le verdict de gouvernance ou un échange de débat peut appuyer un "
-            "paragraphe, jamais une sous-section isolée) :\n"
-            f"{deliberation_block}\n\n"
-        )
-        role_examples = (
-            "(« l'argument arrivé en tête », « la méthode de vote employée »). "
-        )
-    else:
-        deliberation_section = (
-            "OBJECTIONS ET RÉPLIQUES (échanges de débat, à tisser dans le récit — "
-            "un échange peut appuyer un paragraphe, jamais une sous-section "
-            "isolée) :\n"
-            f"{deliberation_block}\n\n"
-            if deliberation_lines
-            else ""
-        )
-        role_examples = "(« l'objection opposée à ce passage »). "
-    roles_section = (
-        "RÔLES DES RÉSULTATS DE SPÉCIALISTES (hiérarchie de preuve dérivée de "
-        "l'état — ce que chaque résultat peut changer dans le jugement) :\n"
-        f"{roles_block}\n\n"
-    )
-    roles_consigne = (
-        "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
-        "spécialiste : un résultat décisif doit changer ce que le récit "
-        "conclut sur sa cible ; un résultat corroborant appuie sans rien "
-        "changer à lui seul ; un résultat contradictoire se dit comme une "
-        "tension non résolue, jamais tranchée en silence ; un résultat non "
-        "discriminant ne peut JAMAIS être cité comme une force ni une "
-        "faiblesse — il a tourné sans rien distinguer.\n"
-    )
-    global_section = (
-        "CONVERGENCES GLOBALES (synthèse inter-axes, ancrées — à tisser comme "
-        "DEGRÉ DE CONFIANCE d'un paragraphe : quand plusieurs méthodes "
-        "indépendantes s'accordent sur un même argument, le récit le pèse en "
-        "français courant, sans énumérer les méthodes par leur nom technique) :\n"
-        f"{global_block}\n\n"
-    )
-    quality_section = f"{quality_note}\n\n"
-    first_consigne = (
-        "- Raconte les lectures comme provisoires, attribue les objections non "
-        "vérifiées et nomme les parties non examinées de l'analyse.\n"
-    )
+    # --- #4322: a section with nothing left goes with its heading and its
+    # consigne: an empty heading was itself matter for a sentence about our
+    # instruments.
+    formal_section = formal_consigne = ""
     beat_consigne = (
         "- Pour chaque mouvement, écris un paragraphe qui tisse : "
-        "l'argument, son caractère (vertus) si l'axe est disponible, ses procédés "
-        "relevés (procédé + examen approfondi + contre-argument), et sa tenue "
-        "formelle citée comme preuve.\n"
+        "l'argument, son caractère (vertus) s'il est donné, et "
+        "ses procédés relevés (procédé + examen approfondi + "
+        "contre-argument).\n"
     )
-    movement_rule = MOVEMENT_COUNT_RULE
-    reading_rule = f"{READING_BASIS_RULE}\n"
-    held_consigne = (
-        "- Si un mouvement n'a ni sophisme ni verdict formel (les soutiens), "
-        "dis ce qui le tient (le caractère, la cohérence).\n"
+    if writer_findings:
+        formal_section = (
+            "TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un paragraphe) :\n"
+            f"{formal_block}\n\n"
+        )
+        beat_consigne = (
+            "- Pour chaque mouvement, écris un paragraphe qui tisse : "
+            "l'argument, son caractère (vertus) si l'axe est disponible, ses procédés "
+            "relevés (procédé + examen approfondi + contre-argument), et sa tenue "
+            "formelle citée comme preuve.\n"
+        )
+        formal_consigne = (
+            "- Le verdict formel (Tweety/Dung) appuie le paragraphe. Le MOT du "
+            "verdict se cite EXACTEMENT tel que fourni (si le verdict dit "
+            "'consistantes', écris 'cohérent/consistant', JAMAIS 'inconsistant' ; "
+            "INTERDIT de prétendre que Tweety confirme une 'inconsistance' si "
+            "TENUE FORMELLE ne contient pas le mot 'inconsistant') — mais la "
+            "LIGNE d'ancrage ne se recopie JAMAIS telle quelle dans le récit : "
+            "pas de guillemets-recopie de « … — ancrage : solveur … », la preuve "
+            "se tisse en prose.\n"
+            "- Un verdict formel cité dans le récit est une DÉRIVATION, pas un "
+            "badge : le lecteur doit recevoir CE QUI A ÉTÉ TESTÉ (le fragment "
+            "« testé : … » de TENUE FORMELLE, traduit dans tes mots en français "
+            "courant — jamais la formule brute ni les prédicats recopiés), "
+            "CE QUI A ÉTÉ ÉTABLI (la tenue ou l'échec), et CE QUE ÇA CHANGE "
+            "pour le jugement du mouvement concerné. "
+            "Si l'ancrage porte « contenu testé non disponible », dis-le tel quel : "
+            "un compteur sans contenu est une preuve procédurale, pas une "
+            "dérivation — INTERDIT de lui inventer une formule ou un contenu. "
+            "Si l'ancrage dit au contraire que le contenu est PRÉSENT mais que le "
+            "conflit n'est pas localisé, dis le nombre de formules testées et "
+            "l'absence de conflit localisé — et ne désigne AUCUNE inférence "
+            "précise : le verdict porte sur la théorie entière.\n"
+            "  Pour Dung : si tu cites la volumétrie du graphe, reprends le pont "
+            "fourni dans TENUE FORMELLE (« N retenus sur M unités "
+            "argumentatives identifiées ») ; n'écris JAMAIS « N arguments "
+            "extraits » pour la population du graphe — ce syntagme désigne "
+            "l'inventaire complet de l'Acte I.\n"
+        )
+    deliberation_section = (
+        "OBJECTIONS ET RÉPLIQUES (échanges de débat, à tisser dans le récit — "
+        "un échange peut appuyer un paragraphe, jamais une sous-section "
+        "isolée) :\n"
+        f"{deliberation_block}\n\n"
+        if deliberation_lines
+        else ""
     )
-    absence_rule = ABSENCE_SCOPE_RULE
-    if document_only:
-        if not writer_findings:
-            formal_section = formal_consigne = ""
+    roles_section = roles_consigne = ""
+    if role_lines:
+        roles_block = "\n".join(role_lines)
+        roles_section = (
+            "RÔLES DES RÉSULTATS DE SPÉCIALISTES (hiérarchie de preuve dérivée de "
+            "l'état — ce que chaque résultat peut changer dans le jugement) :\n"
+            f"{roles_block}\n\n"
+        )
         roles_consigne = (
             "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
             "spécialiste : un résultat décisif doit changer ce que le récit "
@@ -3420,30 +3039,25 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             "changer à lui seul ; un résultat contradictoire se dit comme une "
             "tension non résolue, jamais tranchée en silence.\n"
         )
-        if not role_lines:
-            roles_section = roles_consigne = ""
-        if not evidence.global_findings:
-            global_section = ""
-        if not quality_note:
-            quality_section = ""
-        first_consigne = (
-            "- Raconte les lectures comme provisoires et attribue les objections "
-            f"non vérifiées. {SCOPE_IS_SAID_ELSEWHERE}\n"
+    # #1911 — the global synthesis channel. #3884 — the named convergence of
+    # the lenses has NO block here: measured in the prompt, it reached nothing
+    # of the prose, so its sentence is written by the code after the writer
+    # (``apply_convergence_sentences``).
+    global_section = ""
+    if evidence.global_findings:
+        global_block = "\n".join(
+            f"  - {_KIND_READABLE.get(f.kind, f.kind)} — {f.statement} "
+            f"(ancres : {', '.join(f.cites)})"
+            for f in evidence.global_findings
         )
-        if not writer_findings:
-            beat_consigne = (
-                "- Pour chaque mouvement, écris un paragraphe qui tisse : "
-                "l'argument, son caractère (vertus) s'il est donné, et "
-                "ses procédés relevés (procédé + examen approfondi + "
-                "contre-argument).\n"
-            )
-        movement_rule = MOVEMENT_BEAT_RULE
-        reading_rule = ""
-        held_consigne = (
-            "- Si un mouvement n'a pas de sophisme (les soutiens), dis ce qui le "
-            "tient.\n"
+        global_section = (
+            "CONVERGENCES GLOBALES (synthèse inter-axes, ancrées — à tisser comme "
+            "DEGRÉ DE CONFIANCE d'un paragraphe : quand plusieurs méthodes "
+            "indépendantes s'accordent sur un même argument, le récit le pèse en "
+            "français courant, sans énumérer les méthodes par leur nom technique) :\n"
+            f"{global_block}\n\n"
         )
-        absence_rule = ABSENCE_IN_THE_TEXT_RULE
+    quality_section = f"{quality_note}\n\n" if quality_note else ""
 
     prompt = (
         "Tu es l'auteur de l'ACTE II d'un rapport de restitution argumentative.\n"
@@ -3483,11 +3097,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         + f"\n{first_reading_block}"
         + f"{cross_passage_block}"
         + f"{document_declarations_block}"
-        + f"{coverage_review_block}"
-        f"{reading_block}"
-        f"{coverage_note}"
-        f"{lens_coverage_block}"
-        f"{unattributed_block}"
+        + f"{unattributed_block}"
         f"{reported_block}"
         f"{other_voice_block}"
         f"{carrying_block}"
@@ -3499,14 +3109,15 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         f"{global_section}"
         f"{quality_section}"
         "CONSIGNE DE RÉDACTION :\n"
-        f"{first_consigne}"
+        "- Raconte les lectures comme provisoires et écris chaque objection "
+        f"comme une objection. {SCOPE_IS_SAID_ELSEWHERE}\n"
         f"{beat_consigne}"
         # #3560 — le contrat de rendu : ce que le récit ne traite pas se
         # compte, dans la forme dénombrée que la lecture première utilise
         # déjà. La relance ne s'ouvre pas ici : le compte manquant est
         # énoncé par le producteur après le tissage (le compte EST le
         # contrat), et le contrôle ne fait que mesurer.
-        f"{movement_rule}"
+        f"{MOVEMENT_BEAT_RULE}"
         # #3082 — la règle de nommage que l'Acte III porte déjà, mot pour mot :
         # un seul contrat, une seule constante. L'Acte II récitait « le
         # locuteur » sans jamais lire la donnée qui dit qui il est.
@@ -3514,9 +3125,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         # constante : un locuteur documenté ne reçoit jamais la phrase du cas
         # absent, et une ligne à deux noms a la branche du conflit.
         f"{speaker_naming_rule(evidence.speaker)}\n"
-        f"{reading_rule}"
         # #3748 — an analysis gap is not proof of absence from the text.
-        f"{absence_rule}"
+        f"{ABSENCE_IN_THE_TEXT_RULE}"
         # #3231 — le standing du verdict pèse ce que le détecteur a pesé : sa
         # confiance est imprimée sur chaque ligne Procédé et sa justification
         # va jusqu'à sa dernière phrase (c'est là qu'un détecteur écrit sa
@@ -3546,10 +3156,9 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "fonction que la justification ne porte pas : si elle ne dit que la "
         "faute, dis la faute.\n"
         f"{formal_consigne}"
-        f"{lens_coverage_consigne}"
         f"{roles_consigne}"
-        f"{held_consigne}"
-        f"{coverage_consigne}"
+        "- Si un mouvement n'a pas de sophisme (les soutiens), dis ce qui le "
+        "tient.\n"
         # #3158 — le contre-argument est le canal de l'objection ; CHAQUE
         # ligne en porte la provenance (option (b), R1109).
         "- Toute ligne de contre-argument porte "
@@ -3563,7 +3172,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "modal_kb…), nom d'agent numéroté, ou nom de méthode/modèle interne. "
         "Ils sont opaques et illisibles pour le lecteur non-technicien à qui ce "
         "récit s'adresse. Décris-les par leur RÔLE en français courant "
-        f"{role_examples}"
+        "(« l'objection opposée à ce passage »). "
         "L'opacité des sources (FB-34) reste préservée : décrire par rôle ne "
         "déanonymise aucune source.\n"
         "- Le récit doit VARIER selon le contenu réel ci-dessus : pas de prose\n"
@@ -3580,8 +3189,17 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
 
 def build_act2_prompt(evidence: Act2Evidence) -> str:
     """The Acte II prompt as the writer receives it: assembled, then relabelled
-    at the #3296 seam — one letter per unit, one legend for every block."""
-    return label_writer_prompt(_assemble_act2_prompt(evidence), evidence.unit_texts)
+    at the #3296 seam — one letter per unit, one legend for every block. Then
+    every passage it quotes is given to its voice, where the document marks who
+    speaks (#4435)."""
+    return say_who_speaks(
+        label_writer_prompt(
+            _assemble_act2_prompt(evidence),
+            evidence.unit_texts,
+            mentions=evidence.unit_mentions,
+        ),
+        evidence.speaker.document,
+    )
 
 
 # --- LLM-conducted weaving (fail-loud) ---------------------------------------
@@ -3962,20 +3580,15 @@ async def build_act2_narrative(
         else ""
     )
     # #3560 — the render contract, on the FINAL prose: every movement and
-    # every review item the prompt carried is treated in the prose or
-    # counted in a stated drop count. The check measures what is missing: a
-    # wrong count of the writer is rewritten where it stands, a missing one
-    # gets the producer's count line (the counted form the first-reading note
-    # uses), and the motif is filed below. No retry opens here: the contract
-    # is repaired deterministically — a counted drop is a measured choice,
-    # only the silent one is the defect.
-    # #4322 — under the setting the writer was asked for no count and received
-    # no review item: the drop is filed in the motif, nothing is printed.
+    # every review item of the record is looked for in the prose, and what is
+    # missing is counted in the motif filed below. No retry opens here.
+    # #4322 — the writer is asked for no count and receives no review item:
+    # the act prints nothing of this, the motif keeps it.
     narrative, _render_contract_motif = apply_render_contract(
         narrative,
         evidence,
         state,
-        counts_in_the_act=not writers_document_only_enabled(),
+        counts_in_the_act=False,
     )
     # #3884 — the named convergence is WRITTEN BY THE CODE, after the writer.
     # Measured on the panel (c23b, d0): the convergence block reached the

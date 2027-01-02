@@ -1,8 +1,8 @@
 """#3545 (item 109) — the free replay of Acte III's DeLP coverage block.
 
-The replay is the block's one consumer: it reads recorded states, builds the
-Acte III prompt twice — with and without the coverage projector — and prints
-counts and opaque labels. Two things it must not do: pass a directory that
+It reads recorded states, builds the Acte III prompt twice — with and without
+the coverage projector — and prints counts and opaque labels. Since #4322 the
+coverage goes to the annex: the prompt states none of it. Two things it must not do: pass a directory that
 holds no state off as a panel of zeroes (it exits 2), and print a unit's text,
 a formula or a document name (the states are hand-written here, and the
 statement carries counts only).
@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict
 
@@ -88,10 +89,24 @@ def _state() -> Dict[str, Any]:
 
 
 class TestMeasure:
-    def test_one_line_stated_per_rule_and_none_before(self) -> None:
+    def test_the_rules_are_counted_and_the_writer_is_told_none(self) -> None:
+        """#4322 — the coverage of our own formulas is the annex's."""
         counts = replay.measure(_state())
         assert counts["rule_lines"] == 2
         assert counts["stated_before"] == 0
+        assert counts["stated"] == 0
+        assert counts["growth"] == 0
+
+    def test_a_block_back_in_the_prompt_is_seen(self, monkeypatch: Any) -> None:
+        """The control of the zeros above: the finding handed to the writer
+        again, the replay counts its two rules and the growth."""
+        collect = replay._ORIGINAL_COLLECTOR
+
+        def _handed(state: Any) -> list:
+            return [replace(f, reader_statement=None) for f in collect(state)]
+
+        monkeypatch.setattr(replay, "_ORIGINAL_COLLECTOR", _handed)
+        counts = replay.measure(_state())
         assert counts["stated"] == 2
         assert counts["growth"] > 0
 
@@ -129,7 +144,7 @@ class TestExitCodes:
         assert replay.main([str(tmp_path)]) == 0
         out = capsys.readouterr().out
         assert "model calls: 0" in out
-        assert "TOTAL rule_lines=2 stated=2 stated_before=0" in out
+        assert "TOTAL rule_lines=2 stated=0 stated_before=0" in out
 
 
 class TestTheHeaderNamesTheCodeThatRan:

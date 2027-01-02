@@ -724,11 +724,41 @@ def arbitration_note(
             if isinstance(argument, dict)
             else argument if isinstance(argument, str) else ""
         )
+        if appendix and not raw_text:
+            resolved = getattr(state, "arbitration_passages", None)
+            if isinstance(resolved, dict):
+                raw_text = str(resolved.get(unit) or "")
+        if appendix and not raw_text:
+            from argumentation_analysis.agents.core.reading import defining_moves
+            from argumentation_analysis.orchestration.selection import (
+                _read_first_passages,
+            )
+
+            prefix, separator, index = unit.rpartition("_")
+            if separator and index.isdecimal():
+                passage_index = int(index)
+                if prefix == "reading":
+                    moves = defining_moves(state)
+                    if passage_index < len(moves):
+                        raw_text = str(moves[passage_index].get("quote") or "")
+                elif prefix == "warned":
+                    raw_text = next(
+                        (
+                            words
+                            for i, _, words in _read_first_passages(state)
+                            if i == passage_index
+                        ),
+                        "",
+                    )
         text = " ".join(raw_text.split())
         where = (
             f"passage « {text[:160]}{'…' if len(text) > 160 else ''} »"
             if text
-            else (f"unité {unit}" if unit else "une même unité")
+            else (
+                "passage non retrouvé"
+                if appendix
+                else (f"unité {unit}" if unit else "une même unité")
+            )
         )
         details: List[str] = []
         if decided_only and not text:

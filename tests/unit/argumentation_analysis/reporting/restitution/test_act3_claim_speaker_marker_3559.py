@@ -5,15 +5,13 @@ another: the claims block named no party per line, and the descent's own
 tag rule mis-read a turn whose tag a stage direction precedes. This
 witness pins, with invented texts only:
 
-* ``own_sentence_speaker_tag`` reads the tag of the unit's OWN sentence —
-  including when leading bracketed stage directions precede it — and
-  never scans backward into an earlier turn;
+* ``voice_of_unit`` (#4435) reads the label of the unit's turn — including
+  when leading bracketed stage directions precede it — and gives no voice
+  to a passage inside a bracketed note;
 * the descent's frame (#3557) reads that stage-direction-led tag too;
-* the assembled Act III prompt marks a speaker's own claim line, never a
-  reported move's line, and carries the TOUR MARQUÉ rule only when a
-  marker rides — on a document no tag fires on, the assembled bytes
-  EQUAL the base implementation's actual output (#3416), pinned by the
-  digest measured at the fixed base SHA below.
+* the assembled Act III prompt marks a speaker's or a character's claim
+  line, never a reported move's line, and carries the QUI DIT QUOI rule only
+  when the document marks who speaks.
 
 Enforcement is marker + conditional instruction alone: the review of the
 first cut showed a quotation/rebuttal trigger cannot discriminate a
@@ -25,45 +23,16 @@ Privacy: invented parties, invented text, no corpus sentence.
 
 from __future__ import annotations
 
-import hashlib
 from types import SimpleNamespace
 
 from argumentation_analysis.agents.core.reading.first_reading import (
     document_frame_for_unit,
 )
+from argumentation_analysis.core.document_voices import voice_of_unit
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
     build_act3_prompt,
 )
-from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
-    NO_WEAKNESS_4125,
-    restore_former_wording,
-)
-
-# Born-red at the ASSERTIONS, not at collection: on main the reader symbol
-# does not exist yet — its import fails here and every assertion below
-# then fails on behaviour, never on ImportError.
-try:
-    from argumentation_analysis.agents.core.reading.first_reading import (
-        own_sentence_speaker_tag,
-    )
-except ImportError:  # main: the symbol does not exist yet
-
-    def own_sentence_speaker_tag(state, offset):  # type: ignore[no-redef]
-        return ""
-
-
-# #3416 — the byte-for-byte proof compares the HEAD's actual assembled
-# prompt against the BASE implementation's actual output for the SAME
-# no-tag synthetic state. The base digest below was measured at the FIXED
-# base SHA (the branch point), never ``origin/main`` (which moves):
-# worktree at that commit, editable finder bypassed, module path proven.
-_BASE_SHA = "2c4b82fd5"
-_BASE_NO_TAG_PROMPT_SHA256 = (
-    "6c535abd3170395195b85de350cfc0582eb17335627b283ca90d683dc7d914f1"
-)
-_BASE_NO_TAG_PROMPT_LEN = 16851
-
 
 DOC = (
     "[Setting note, invented. The moderator opens with a stage direction.] "
@@ -132,26 +101,24 @@ def _two_party_state() -> SimpleNamespace:
     )
 
 
-class TestTheOwnSentenceTag:
-    def test_tag_opening_the_units_own_sentence(self):
-        st = _two_party_state()
-        off = st.argument_provenance["arg_1"]["offset"]
-        assert own_sentence_speaker_tag(st, off) == "PREMIER ORATEUR:"
+class TestTheVoiceOfAUnit:
+    def test_label_opening_the_units_own_sentence(self):
+        assert voice_of_unit(_two_party_state(), "arg_1") == "PREMIER ORATEUR"
 
-    def test_tag_a_stage_direction_precedes_reads(self):
-        st = _two_party_state()
-        off = st.argument_provenance["arg_2"]["offset"]
-        assert own_sentence_speaker_tag(st, off) == "SECOND ORATEUR:"
+    def test_label_a_stage_direction_precedes_reads(self):
+        assert voice_of_unit(_two_party_state(), "arg_2") == "SECOND ORATEUR"
 
-    def test_no_backward_scan_into_an_earlier_turn(self):
-        """A slogan inside the bracketed annex inherits NO turn's tag."""
-        st = _two_party_state()
-        off = st.argument_provenance["arg_3"]["offset"]
-        assert own_sentence_speaker_tag(st, off) == ""
+    def test_a_slogan_inside_a_note_inherits_no_voice(self):
+        """The bracketed annex is not what the voice of the turn says."""
+        assert voice_of_unit(_two_party_state(), "arg_3") == ""
 
     def test_missing_offset_or_raw_text_reads_nothing(self):
-        assert own_sentence_speaker_tag(_state(raw_text=""), 0) == ""
-        assert own_sentence_speaker_tag(_two_party_state(), None) == ""
+        state = _two_party_state()
+        state.argument_provenance["arg_1"]["offset"] = None
+        assert voice_of_unit(state, "arg_1") == ""
+        state = _two_party_state()
+        state.raw_text = ""
+        assert voice_of_unit(state, "arg_1") == ""
 
 
 class TestTheDescentFrameReadsTheStageDirectionLedTag:
@@ -164,7 +131,7 @@ class TestTheDescentFrameReadsTheStageDirectionLedTag:
             offset=p["offset"],
             source_quote=p["source_quote"],
         )
-        assert frame.get("speaker") == "SECOND ORATEUR:"
+        assert frame.get("speaker") == "SECOND ORATEUR"
 
     def test_frame_without_directions_unchanged(self):
         st = _two_party_state()
@@ -175,16 +142,23 @@ class TestTheDescentFrameReadsTheStageDirectionLedTag:
             offset=p["offset"],
             source_quote=p["source_quote"],
         )
-        assert frame.get("speaker") == "PREMIER ORATEUR:"
+        assert frame.get("speaker") == "PREMIER ORATEUR"
 
 
 class TestTheAct3PromptCarriesTheMarker:
     def test_speakers_own_claim_line_is_marked(self):
         ev = build_act3_evidence(_two_party_state())
-        assert ev.claim_speakers.get("arg_1") == "PREMIER ORATEUR:"
+        assert ev.claim_speakers.get("arg_1") == "PREMIER ORATEUR"
         prompt = build_act3_prompt(ev)
-        assert "[tour : PREMIER ORATEUR:]" in prompt
-        assert "TOUR MARQUÉ" in prompt
+        assert "  - α (dit par Premier Orateur) : " in prompt
+        assert "QUI DIT QUOI" in prompt
+
+    def test_a_characters_claim_line_is_marked(self):
+        """#4435 — in a play every unit is a character's."""
+        state = _two_party_state()
+        state.argument_provenance["arg_1"]["move_author"] = "character"
+        ev = build_act3_evidence(state)
+        assert ev.claim_speakers.get("arg_1") == "PREMIER ORATEUR"
 
     def test_reported_move_line_is_never_marked(self):
         ev = build_act3_evidence(_two_party_state())
@@ -194,10 +168,7 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(_two_party_state())
         assert "arg_3" not in ev.claim_speakers
 
-    def test_no_tag_document_keeps_prompt_byte_for_byte(self):
-        """#3416: on a document no tag fires on, the head's assembled
-        prompt EQUALS the base implementation's actual output — same
-        synthetic state, base pinned at the fixed SHA (not origin/main)."""
+    def test_no_tag_document_has_neither_marker_nor_rule(self):
         st = _state(
             raw_text="Une seule voix tient un propos suivi, sans étiquette. "
             "Elle avance une raison puis une autre.",
@@ -211,21 +182,5 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(st)
         assert ev.claim_speakers == {}
         prompt = build_act3_prompt(ev)
-        prompt = restore_former_wording(prompt, "act3", NO_WEAKNESS_4125)
-        # #4036 deliberately adds this general instruction for every document;
-        # remove exactly that addition when comparing the historical baseline.
-        refusal_instruction = (
-            "- Présente les lectures comme provisoires, attribue les objections non "
-            "vérifiées et nomme les parties non examinées de l'analyse.\n"
-        )
-        assert prompt.count(refusal_instruction) == 1
-        baseline_prompt = prompt.replace(refusal_instruction, "", 1)
-        assert len(baseline_prompt) == _BASE_NO_TAG_PROMPT_LEN
-        digest = hashlib.sha256(baseline_prompt.encode("utf-8")).hexdigest()
-        assert digest == _BASE_NO_TAG_PROMPT_SHA256, (
-            "the no-tag prompt drifted from the pinned base output "
-            f"(base {_BASE_SHA}): the marker path must be additive only"
-        )
-        # Secondary, the same claim read directly.
-        assert "[tour :" not in prompt
-        assert "TOUR MARQUÉ" not in prompt
+        assert "(dit par" not in prompt
+        assert "QUI DIT QUOI" not in prompt

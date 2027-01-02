@@ -16,7 +16,6 @@ What these tests pin (#1911 DoD):
 
 from __future__ import annotations
 
-import re
 from types import SimpleNamespace
 
 import pytest
@@ -212,15 +211,14 @@ class TestActsConsumeTheProjection:
 
         The flagged-state prompt carries the anchored convergence line (the
         argument, named by its per-act letter, + the independent methods) and
-        the honest-absence variant does not; the clean prompt instead carries
-        the explicit absence line. That is a difference in what the conclusion
-        can CLAIM, not a decorative « a synthesis exists » sentence.
+        the clean prompt holds no such line, nor its heading (#4322). That is a
+        difference in what the conclusion can CLAIM, not a decorative « a
+        synthesis exists » sentence.
 
         #3296 note: no prompt prints ``arg_N`` any more (the letter table
         relabels the writer's whole view), so the id is measured at the
         evidence layer where it lives, and the prompt halves assert the
-        finding's line and the absence of a FINDING — the convergence block
-        of the clean prompt carries no anchor at all.
+        finding's line and its absence.
         """
         flagged_ev = build_act3_evidence(_flagged_state())
         flagged = build_act3_prompt(flagged_ev)
@@ -228,10 +226,8 @@ class TestActsConsumeTheProjection:
         assert "arg_7" in "\n".join(f.statement for f in flagged_ev.global_findings)
         assert "méthodes indépendantes convergent" in flagged
         assert "méthodes indépendantes convergent" not in clean
-        # the clean prompt's convergence block names no anchor
-        conv_block = clean.split("CONVERGENCES GLOBALES")[1].split("[")[0]
-        assert not re.search(r"arg_\d+", conv_block)
-        assert "aucune convergence inter-axes" in clean
+        assert "[CONVERGENCES GLOBALES" in flagged
+        assert "[CONVERGENCES GLOBALES" not in clean
 
     def test_prompt_section_stays_bounded(self):
         evidence = build_act3_evidence(_flagged_state())

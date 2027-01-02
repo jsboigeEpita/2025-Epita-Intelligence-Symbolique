@@ -54,10 +54,18 @@ _LEAK_KEYS = (
 # better informed than it is. Each rendered dimension declares here whether the
 # prose reads its state key, and by which act.
 #
-# Three kinds, giving the three states of #1624 once composed with the value
+# Five kinds, giving the three states of #1624 once composed with the value
 # column (absent / present-and-mobilised / present-not-mobilised):
 #
 # * ``prose`` — the conclusion reads this key when it carries something.
+# * ``separating`` — the lens reaches the writers only when its result tells one
+#   passage of the document from another (#4322). Measured on ten recorded
+#   states: Dung in five of the nine that hold it, the bipolar lens in seven,
+#   FOL, ASPIC+ and belief revision in none. The cell states the condition; it
+#   does not promise that this run met it.
+# * ``checks`` — our own controls read the key (the verdict band, the scope
+#   note, the choice of the passages that are cited) and no writer receives it
+#   (#4322): a verdict that separates nothing in the text is not told.
 # * ``failure_only`` — the key reaches the prose through ONE branch, the one that
 #   reports the axis as lost. A run where the axis works is mute in the
 #   conclusion; a run where it degrades gains a sentence. Attesting that as plain
@@ -77,13 +85,13 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
     "sophismes_localises": (("identified_fallacies",), "prose", "actes II–III"),
     "contre_arguments": (("counter_arguments",), "prose", "actes II–III"),
     "scores_qualite": (("argument_quality_scores",), "prose", "actes II–III"),
-    "axe_fol": (("fol_analysis_results",), "prose", "actes II–III"),
-    "axe_pl": (("propositional_analysis_results",), "prose", "actes II–III"),
-    "axe_modale": (("modal_analysis_results",), "prose", "acte II"),
-    "axe_dung": (("dung_frameworks",), "prose", "actes II–III"),
-    "axe_aspic": (("aspic_results",), "prose", "acte III"),
-    "axe_bipolaire": (("bipolar_results",), "prose", "acte III"),
-    "axe_revision": (("belief_revision_results",), "prose", "acte III"),
+    "axe_fol": (("fol_analysis_results",), "separating", "acte III"),
+    "axe_pl": (("propositional_analysis_results",), "checks", ""),
+    "axe_modale": (("modal_analysis_results",), "checks", ""),
+    "axe_dung": (("dung_frameworks",), "separating", "actes II–III"),
+    "axe_aspic": (("aspic_results",), "separating", "acte III"),
+    "axe_bipolaire": (("bipolar_results",), "separating", "acte III"),
+    "axe_revision": (("belief_revision_results",), "separating", "acte III"),
     # #4420 — the semantic lens (Arg_Semantic_Index) steers the selection
     # (#3548); what the conclusion reads of it are the corpus matches (Acte
     # I). Its own outcome — ran, or skipped with the provider's refusal — is
@@ -98,7 +106,7 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
         "",
     ),
     "deliberation": (("debate_transcripts",), "prose", "actes II–III"),
-    "gouvernance": (("governance_decisions",), "prose", "actes II–III"),
+    "gouvernance": (("governance_decisions",), "checks", ""),
     # #1676 — stakes & stakeholders reach the Acte I framing (the genre/arena
     # derivation in ``act1_framing_plugin`` reads both containers) and have a
     # live writer (``invoke_callables._invoke_stakes_extractor``, measured
@@ -126,6 +134,12 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
 
 _MOBILISATION_LABEL = {
     "prose": "mobilisée ({site})",
+    "separating": (
+        "mobilisée ({site}) seulement si son résultat distingue un passage du texte"
+    ),
+    "checks": (
+        "**non racontée** — lue par nos contrôles ou pour choisir les passages cités"
+    ),
     "failure_only": "mobilisée par l'{site} seulement si l'axe échoue",
     "none": "**non mobilisée** — attestée ici, jamais lue par la conclusion",
 }
@@ -840,9 +854,23 @@ def _dung_machinery_section(
                 "d'admission (#3050)"
             )
         elif accepted is None:
-            lines.append(
-                "- extension acceptée : forme non décodable — aucun rejet " "déductible"
-            )
+            if (
+                all(
+                    native_semantics_label(member) in {"admissible", "conflict_free"}
+                    for member in group
+                )
+                and fw.get("attacks") == []
+                and isinstance(fw.get("arguments"), list)
+                and all(isinstance(arg, str) for arg in fw["arguments"])
+            ):
+                lines.append(
+                    "- graphe sans attaque : tout ensemble de ses arguments est "
+                    "sans conflit et admissible ; résultat enregistré non décodable."
+                )
+            else:
+                lines.append(
+                    "- extension acceptée : forme non décodable — aucun rejet déductible"
+                )
         else:
             lines.append("- extension acceptée : vide (aucun argument accepté)")
         # Absence from the extension is meaningful only if it was decoded.
@@ -958,7 +986,17 @@ def _formal_derivation_section(
         )
         lines.append(f"#### {formal_axis_ref(family)}")
         lines.append("")
-        lines.append(f"- verdict : {_FORMAL_STATUS_READERS[family](records)}")
+        status = _FORMAL_STATUS_READERS[family](records)
+        if isinstance(status, Mapping) and "verdict" in status:
+            verdict = _reader_table_value(status["verdict"])
+            details = _reader_table_value(
+                {k: v for k, v in status.items() if k != "verdict"}
+            )
+            lines.append(
+                f"- verdict : {verdict}" + (f" ; {details}" if details else "")
+            )
+        else:
+            lines.append(f"- verdict : {_reader_table_value(status)}")
         tested = f"- formules testées : {accord(len(real), 'formule', 'formules')}"
         if placeholders:
             tested += (

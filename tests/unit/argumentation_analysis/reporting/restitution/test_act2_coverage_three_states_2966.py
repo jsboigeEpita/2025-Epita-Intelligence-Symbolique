@@ -29,6 +29,8 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
 _SOUTIENS = "soutiens"
 _NON_EXAMINE = "non examinés"
 _SANS_ECHANTILLON = "échantillon non enregistré"
+#: What heads those units on the prompt (#4322).
+_AUTRES_PASSAGES = "AUTRES PASSAGES DU TEXTE"
 
 _FILLER = (
     "Une revendication soutenue par un raisonnement explicite, développée sur "
@@ -203,82 +205,43 @@ class TestAct2ThreeStates:
         ]
 
 
-class TestQualityLineNamesItsScope:
-    """Expected 3 — the quality line stops imputing a unit's absence to the run."""
+class TestTheWriterIsGivenThePassageNotTheSample:
+    """#4322 — the third state orders the record; the prompt names no sample."""
 
-    def _state_with_quality(self, scored: List[str], **fields: Any) -> SimpleNamespace:
-        quality = {
-            f"arg_{i}": {"overall": 7.0 + i, "scores": {"clarte": 7.0}} for i in (1, 2)
-        }
-        for k in scored:
-            quality.setdefault(k, {"overall": 6.0, "scores": {"clarte": 6.0}})
-        cov = _coverage(["arg_1", "arg_2"])
-        cov["quality"] = {
-            "k": len(scored),
-            "N": 6,
-            "bands_covered": 1,
-            "bands_total": 3,
-            "unit_ids": list(scored),
-        }
-        return _state(coverage=cov, argument_quality_scores=quality, **fields)
-
-    def test_unit_outside_the_sample_is_named_as_such(self) -> None:
-        prompt = build_act2_prompt(
-            build_act2_evidence(self._state_with_quality(["arg_1", "arg_2"]))
-        )
-        assert "unité hors de l'échantillon évalué" in prompt
-        assert "lignes évaluées" not in prompt
-
-    def test_run_level_wording_is_reserved_for_an_empty_axis(self) -> None:
-        """'indisponible dans cette analyse' must survive ONLY where the run really
-        produced no usable score — that is the sentence's honest home."""
-        prompt = build_act2_prompt(
-            build_act2_evidence(
-                _state(coverage=_coverage(["arg_1"]), argument_quality_scores={})
-            )
-        )
-        assert "indisponible dans cette analyse" in prompt
-        assert "hors des" not in prompt
-
-    def test_in_sample_without_a_score_says_so(self) -> None:
-        state = self._state_with_quality(["arg_1", "arg_2"])
-        state.argument_quality_scores.pop("arg_2", None)
-        prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "soumise à l'évaluation, aucun score rendu" in prompt
-
-    def test_unrecorded_quality_sample_degrades_honestly(self) -> None:
-        state = _state(
-            argument_quality_scores={
-                "arg_1": {"overall": 7.0, "scores": {"clarte": 7.0}}
-            }
-        )
-        prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "l'ensemble des unités évaluées n'a pas été enregistré" in prompt
-
-
-class TestPromptStatesTheCoverageFact:
-    """Expected 2 — the third state is reported as a COVERAGE FACT."""
-
-    def test_prompt_counts_the_units_nothing_was_asked_about(self) -> None:
+    def test_unexamined_units_are_never_presented_as_holding(self) -> None:
         prompt = build_act2_prompt(
             build_act2_evidence(_state(coverage=_coverage(["arg_1", "arg_2"])))
         )
-        assert "4 passages sans examen de détection de sophismes" in prompt
-        assert "2 passages examinés" in prompt
-        assert "leur absence de sophisme est une absence d'examen" in prompt
-        assert "Nomme ce fait" not in prompt
+        others_start = prompt.index(_AUTRES_PASSAGES)
+        held = prompt[prompt.index("MOUVEMENT « soutiens »") : others_start]
+        others = prompt[others_start:].split("\n\n")[0]
+        assert "(unité 2)" in held
+        for unit in ("(unité 3)", "(unité 4)", "(unité 5)", "(unité 6)"):
+            assert unit in others
+            assert unit not in held
 
-    def test_unexamined_movement_is_never_presented_as_holding(self) -> None:
-        prompt = build_act2_prompt(
-            build_act2_evidence(_state(coverage=_coverage(["arg_1", "arg_2"])))
-        )
-        # the never-examined units are NOT in the soutiens block
-        soutiens_start = prompt.index("MOUVEMENT « soutiens »")
-        non_examine_start = prompt.index(f"MOUVEMENT « {_NON_EXAMINE} »")
-        south = prompt[soutiens_start:non_examine_start]
-        assert "arg_3" not in south
-        assert "arg_4" not in south
-
-    def test_prompt_says_why_no_unit_can_hold_on_an_unrecorded_run(self) -> None:
+    def test_an_unrecorded_sample_lets_no_unit_hold(self) -> None:
         prompt = build_act2_prompt(build_act2_evidence(_state()))
-        assert "aucune unité ne peut être présentée comme tenant" in prompt
+        assert "MOUVEMENT « soutiens »" not in prompt
+        others = prompt[prompt.index(_AUTRES_PASSAGES) :].split("\n\n")[0]
+        assert "(unité 2)" in others
+
+    def test_the_prompt_names_neither_the_search_nor_the_scored_sample(self) -> None:
+        cov = _coverage(["arg_1", "arg_2"])
+        cov["quality"] = {"k": 1, "N": 6, "unit_ids": ["arg_1"]}
+        quality = {"arg_1": {"overall": 7.0, "scores": {"clarte": 7.0}}}
+        for state in (
+            _state(coverage=cov, argument_quality_scores=quality),
+            _state(argument_quality_scores=quality),
+            _state(coverage=_coverage(["arg_1"])),
+        ):
+            prompt = build_act2_prompt(build_act2_evidence(state))
+            for words in (
+                _NON_EXAMINE,
+                _SANS_ECHANTILLON,
+                "échantillon évalué",
+                "aucun score rendu",
+                "indisponible dans cette analyse",
+                "sans examen de détection",
+            ):
+                assert words not in prompt, words

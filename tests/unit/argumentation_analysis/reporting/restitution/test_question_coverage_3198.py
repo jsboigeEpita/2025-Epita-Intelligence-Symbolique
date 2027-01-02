@@ -16,9 +16,9 @@ language boundary, and any producer weaker than exact mints false licences.
 So the producer is dropped (R1109 re-review) and the two halves that survive
 are the ones that do not depend on a match:
 
-* **writer** — an absence is ALWAYS scoped to what the analysis carried
-  (« les unités analysées ici n'en portent pas la trace »), never to the text;
-  the obligation to answer the Act I question is untouched;
+* **writer** — no absence is stated of the text: the writer received passages,
+  never the whole of it (``ABSENCE_IN_THE_TEXT_RULE``); the obligation to
+  answer the Act I question is untouched;
 * **check** — a new ``reading_license`` flag reads the step itself, on the
   report's own wording: a sentence that puts the absence in the text.
 
@@ -33,6 +33,7 @@ Synthetic vocabulary only (phare, fournil — no corpus content, privacy HARD).
 
 from types import SimpleNamespace
 
+from argumentation_analysis.agents.core.context import ABSENCE_IN_THE_TEXT_RULE
 from argumentation_analysis.agents.core.synthesis.reading_license import (
     check_reading_license,
 )
@@ -130,13 +131,12 @@ class TestTheProducerIsGone:
         assert "y répond EXPLICITEMENT" in prompt
         assert _QUESTION in prompt
 
-    def test_the_writer_is_bound_to_scope_every_absence(self):
-        """Witness — the consigne now states the scope rule in one sentence,
-        on every absence, not only on the terms of the question."""
+    def test_the_writer_states_no_absence_in_the_text(self):
+        """Witness — one rule, on every absence and not only on the terms of the
+        question: the writer received passages, so it says nothing of what the
+        whole text lacks (#4322)."""
         prompt = build_act3_prompt(build_act3_evidence(_state()))
-        assert "PORTÉE D'UNE ABSENCE" in prompt
-        assert "une absence dans l'analyse n'est pas une absence" in prompt
-        assert "jamais que le texte ne le montre" in prompt
+        assert ABSENCE_IN_THE_TEXT_RULE in prompt
 
     def test_a_state_with_no_question_still_renders_the_honest_absence(self):
         """Control — the pre-existing silence for a state where Act I posed

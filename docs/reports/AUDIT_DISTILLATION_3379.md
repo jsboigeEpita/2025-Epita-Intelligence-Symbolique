@@ -334,4 +334,8 @@ La carte, imprimée par code avant les actes, est une surface que ce census ne l
 elle porte les sophismes, les objections et les notes de qualité sur les neuf documents
 argumentatifs, et ne dit rien du débat, du vote ni du JTMS.
 
+**Depuis le 02/01 (#4322)**, le vote de la délibération n'est plus donné aux rédacteurs des
+actes II et III : il se lit dans l'annexe. La ligne 2.1.6 rend donc « aucun projecteur »,
+comme le JTMS, et sa classe ne change pas.
+
 Épic : #3374. Issue : #3379.

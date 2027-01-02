@@ -194,7 +194,7 @@ def test_the_absent_record_keeps_its_contract_byte_for_byte():
     with the reader-facing sentence."""
     assert SPEAKER_NAMING_RULE == (
         "- LE LOCUTEUR SE NOMME UNIQUEMENT D'APRÈS LA LIGNE LOCUTEUR ci-dessus :\n"
-        "  « métadonnée enregistrée » → nomme-le comme un fait enregistré ;\n"
+        "  un nom sans autre mention → nomme-le, sans dire d'où vient ce nom ;\n"
         "  « INFÉRÉE du texte » → nomme-le en disant l'inférence (« le texte\n"
         "  présente le locuteur comme … », avec la prudence deux-voix de la\n"
         "  ligne) ; « non documenté » → n'invente aucun nom et écris au lecteur, tel quel :\n"

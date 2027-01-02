@@ -30,7 +30,6 @@ from argumentation_analysis.agents.core.synthesis.reading_license import (
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
-    build_act3_prompt,
 )
 
 _WINNER = "arg_27"
@@ -95,13 +94,6 @@ class TestTheEvidenceCarriesTheExaminationStatus:
             "never left to read as 'no defect': " + label
         )
         assert _OTHER_DIVERGENT in evidence.examination_by_unit
-
-        # and the line the writer reads carries it
-        prompt = build_act3_prompt(evidence)
-        assert label in prompt, (
-            "the examination status must reach the Act III prompt, not only "
-            "the evidence object"
-        )
 
     def test_positive_control_an_examined_winner_keeps_its_findings(self):
         """Anti-pendulum: the repair must not mark an examined unit as a

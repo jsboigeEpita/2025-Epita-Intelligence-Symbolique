@@ -37,16 +37,11 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_conclusion,
-    build_act3_evidence,
-    build_act3_prompt,
 )
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
 from argumentation_analysis.reporting.restitution.pipeline_adapter import (
     build_restitution_acts,
     render_spectacular_restitution,
-)
-from argumentation_analysis.reporting.restitution.readability_gate import (
-    ReadabilityGate,
 )
 from argumentation_analysis.reporting.restitution.renderer import (
     render_restitution_report,
@@ -149,12 +144,6 @@ class TestDefectABracketTags:
         prompt = build_act2_prompt(build_act2_evidence(_act2_state()))
         assert not _BRACKET_TAG.search(prompt), _BRACKET_TAG.findall(prompt)
 
-    def test_readable_axis_names_carry_instead_of_tags(self):
-        prompt = build_act2_prompt(build_act2_evidence(_act2_state()))
-        assert "logique propositionnelle" in prompt
-        assert "logique du premier ordre" in prompt
-        assert "logique modale" in prompt
-
     def test_role_lines_carry_readable_leads_not_labels(self):
         st = _act2_state()
         st.raw_text = "première position seconde position"
@@ -170,15 +159,18 @@ class TestDefectABracketTags:
                 "extensions": {"all_members": ["arg_2"]},
             }
         }
-        prompt = build_act2_prompt(build_act2_evidence(st))
+        evidence = build_act2_evidence(st)
+        prompt = build_act2_prompt(evidence)
         assert "Décisif" in prompt
-        assert "Non discriminant" in prompt
         # the readable statement the label used to prefix survives untouched
         assert "« première position »" in prompt
         assert "« seconde position »" in prompt
+        # An axis that distinguished nothing keeps its readable line in the record
+        # and is not told to the writer (#4322).
+        assert "Non discriminant" not in prompt
+        (pl,) = [f for f in evidence.formal_findings if f.kind == "pl"]
         # no reader surface calls the PL translation sets « inférences » any more
-        assert "L'axe PL a réfuté" not in prompt
-        assert "1 jeu de phrases PL consistant" in prompt
+        assert pl.verdict == "1 jeu de phrases PL consistant"
 
     def test_global_findings_carry_readable_leads(self):
         st = _act2_state()
@@ -242,29 +234,6 @@ class TestDefectBAgreement:
         ev2 = build_act2_evidence(_act2_state(modal_valid=2))
         assert "2 théories modales consistantes" in _modal_finding(ev2).verdict
 
-    def test_quality_observation_line_agrees(self):
-        # 1 evaluated virtue → singular noun AND singular verb
-        st = _act2_state()
-        st.argument_quality_scores = {
-            "arg_2": {"scores": {"clarte": 0.9}, "overall": 1.0}
-        }
-        prompt = build_act2_prompt(build_act2_evidence(st))
-        assert "1 dimension sur" in prompt and "était jugeable" in prompt
-        st2 = _act2_state()
-        st2.argument_quality_scores = {
-            "arg_2": {"scores": {"clarte": 0.9, "pertinence": 0.2}, "overall": 2.0}
-        }
-        prompt2 = build_act2_prompt(build_act2_evidence(st2))
-        assert "2 dimensions sur" in prompt2 and "étaient jugeables" in prompt2
-
-    def test_unattributed_block_agrees(self):
-        ev = build_act2_evidence(_act2_state(unattributed=1))
-        assert ev.unattributed_fallacies == 1
-        prompt = build_act2_prompt(ev)
-        assert "1 sophisme détecté" in prompt
-        ev2 = build_act2_evidence(_act2_state(unattributed=2))
-        assert "2 sophismes détectés" in build_act2_prompt(ev2)
-
     def test_act3_absent_dimensions_motif_agrees(self):
         # Through the REAL builder: the #1605 motif is filed in
         # build_act3_conclusion's weaving path, so the agreement must be
@@ -320,7 +289,6 @@ class TestDefectBAgreement:
         )
 
     def test_gate_reasons_agree(self):
-        gate = ReadabilityGate()
         body_one = "### Titre\n" + "Le cadre Tweety appuie le récit. " * 8
         body_two = (
             "### Titre\n"

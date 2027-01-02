@@ -1,39 +1,24 @@
-"""#3560 — the render contract: carried or counted, never silently dropped.
+"""#3560 — the render contract: a movement the act leaves aside is recorded.
 
-The panel's tracer measured that every movement and every coverage-review
-item reaches the Act II prompt, and between that prompt and the reader
-stands the writer's discretion alone: no post-weave check verifies that
-what the prompt carried was treated, and no count says how many were not.
+The panel's tracer measured that every movement reaches the Act II prompt, and
+between that prompt and the reader stands the writer's discretion alone: no
+post-weave check verified that what the prompt carried was treated.
 
-This witness pins the contract, per the issue and the coordinator's
-replay finding (14/11):
+The act used to end with a count (« 3 mouvements remis au rédacteur, 1 traité
+ici »), and the writer was asked to state one. Since #4322 the writer receives
+the document only: no review item, no count to give, and the act prints none —
+the reader has no writer to be told about. The measure stays:
 
-* a stubbed writer that treats ONE movement of three, and none of the
-  review items, leaves a STATED DROP COUNT on the act — the counted form
-  the first-reading note already uses — and the check reddens (the motif
-  lands in ``degraded``; the verdict object is FAIL);
-* a WRONG count reddens the same way, and the producer's line states the
-  TRUE count;
-* an EXACT count by the writer needs no pipeline line — the act is
-  byte-identical (the drop is counted, which is the contract);
-* the REVIEW ITEM channel states NO count while its measure is unproven:
-  its 4-word run is language-bound (a quote in English on a French act
-  never fires), so a count would be a false statement to the reader; the
-  motif records the unmeasured channel. The predicate reads a bound item
-  through a treated ATTACK movement's beat — TREATED when its unit's
-  movement is treated, untreated on another movement's beat, and NOT
-  treated through a non-attack movement's beat (« soutiens » names no
-  single unit) — so the reading is not "any overlap";
-* a prose that carries everything is returned byte-identical (positive
-  control: the contract never fires speculatively);
-* the prompt holds all three movement blocks and the item (the issue's
-  positive control — the witness starts from data that is provably
-  present) and teaches the counted form.
-
-Born-red discipline: the module born in this PR
-(``movement_render_contract``) is imported INSIDE its tests, so on ``main``
-each witness fails on its own behaviour (no count line, no motif), not on a
-collection error.
+* a stubbed writer that treats ONE movement of three leaves its text untouched,
+  and the motif in ``degraded`` says how many are missing, in counts only;
+* a prose that carries every movement files nothing (positive control: the
+  contract never fires speculatively);
+* the predicate reads a review item through a treated ATTACK movement's beat —
+  TREATED when its unit's movement is treated, untreated on another movement's
+  beat, and NOT treated through a non-attack movement's beat (« soutiens »
+  names no single unit) — so the reading is not "any overlap";
+* the prompt holds all three movement blocks: the witness starts from data that
+  is provably present.
 
 The document and its passages are made up: no corpus text, no source name.
 """
@@ -266,100 +251,58 @@ _ANCHOR_WORDS = (
 # --- the issue's positive control: the data is provably present ---------------
 
 
-def test_the_prompt_holds_all_three_movements_the_item_and_the_count_rule():
-    """The witness starts from data the prompt provably carries — on main
-    too (the blocks pre-date this PR); the counted-form rule is the branch's
-    own addition."""
+def test_the_prompt_holds_the_three_movements_and_asks_for_no_count():
+    """The witness starts from data the prompt provably carries. A review item
+    stays with the pipeline, and so does the count (#4322)."""
     prompt = build_act2_prompt(build_act2_evidence(_state()))
     assert prompt.count("MOUVEMENT «") == 3
     for family in ("Erreur de raisonnement", "Influence", "Tricherie"):
         assert f"MOUVEMENT « {family} »" in prompt
-    assert QUOTE in prompt, "the review item rides the block"
-    # The counted form is taught for the review items only, in the fixed
-    # parseable shape the post-weave check reads back: the pipeline counts
-    # the movements itself.
-    assert "N mouvements non traités" not in prompt
-    assert "« N constats de couverture non repris sur M »" in prompt
+    for absent in (QUOTE, "non traité", "non repris", "constats de couverture"):
+        assert absent not in prompt, absent
 
 
-# --- ask 1: each movement treated or counted ----------------------------------
+# --- ask 1: a movement left aside is recorded ---------------------------------
 
 
-def test_a_writer_that_treats_one_movement_leaves_a_stated_drop_count():
-    """Born red on main: the woven act carries no count there, and no check
-    exists. On the branch the count line states 2 drops of 3 movements, in
-    the counted form the first-reading note uses."""
+def test_an_act_that_treats_one_movement_keeps_the_writers_text():
+    """Two movements of three are missing: the act says nothing of it, the
+    reader has no writer to be told about."""
     result = _run(build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ONE)))
 
     assert result.status == "woven"
-    assert "3 mouvements remis au rédacteur, 1 traité ici" in result.narrative
-    assert "Compte du récit" in result.narrative
+    assert result.narrative == _TREAT_ONE
 
 
-def test_the_check_reddens_when_the_count_is_missing():
-    """The issue's redden condition: an item is missing AND the stated count
-    is missing. The motif lands in ``degraded`` with counts only."""
+def test_the_missing_movements_are_recorded_in_counts_only():
+    """The drop is filed in ``degraded``: how many, of how many, and never a
+    word of the act."""
     result = _run(build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ONE)))
 
     assert "act2_render_contract" in result.degraded
     motif = result.degraded["act2_render_contract"]
-    assert "2" in motif and "3" in motif, "2 movements absent of 3 handed"
+    assert "2 mouvements absents du récit sur 3 remis" in motif
     for anchor in _ANCHOR_WORDS:
         assert anchor not in motif, f"the motif quotes the act: {anchor!r}"
 
 
-def test_the_check_reddens_when_the_count_is_wrong():
-    """A stated count that disagrees with the measure reddens the same way,
-    and it is rewritten to the TRUE count where it stands."""
-    result = _run(
-        build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ONE_WRONG_COUNT))
-    )
-
-    assert "act2_render_contract" in result.degraded
-    assert "2 mouvements non traités sur 3" in result.narrative
-    assert "1 mouvement non traité" not in result.narrative
-    assert "Compte du récit" not in result.narrative
+# --- ask 2: the reading of the review's items ----------------------------------
 
 
-def test_an_exact_count_by_the_writer_needs_no_pipeline_line():
-    """A counted drop is a measured choice, not a defect: the writer's exact
-    movement count satisfies the contract and the act is byte-identical. The
-    review-item channel is unmeasured (ask 2), so its note rides
-    ``degraded`` — counts only, no movement defect, no pipeline count line."""
-    result = _run(build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ONE_COUNTED)))
-
-    assert result.narrative == _TREAT_ONE_COUNTED
-    assert "Compte du récit" not in result.narrative
-    motif = result.degraded["act2_render_contract"]
-    assert "mouvement absent" not in motif
-    assert "mesure non éprouvée" in motif
-
-
-# --- ask 2: the same contract for the review's items ---------------------------
-
-
-def test_the_item_channel_states_no_count_until_its_measure_is_proven():
-    """Coordinator finding (14/11), ask 2: a count the measure cannot witness
-    is a false statement to the reader. The item channel is unmeasured, so the
-    pipeline states NO item count (the movements' count still renders) and the
-    motif records the unmeasured channel, counts only. The untreated item is
-    still MEASURED as untreated — the tracer reads it, the reader is not told
-    a number the measure cannot back."""
+def test_an_item_no_beat_carries_reads_untreated_and_unproven():
+    """Coordinator finding (14/11), ask 2: the item channel is measured, and its
+    measure is not proven. No count of it is told to anybody."""
     from argumentation_analysis.reporting.restitution.movement_render_contract import (
         read_render_contract,
     )
 
-    result = _run(build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ONE)))
-
-    assert "Compte du récit" in result.narrative, "the movements' count renders"
-    assert "constat de couverture remis au rédacteur" not in result.narrative
-    motif = result.degraded["act2_render_contract"]
-    assert "1 constat de couverture remis au rédacteur" in motif
-    assert "mesure non éprouvée" in motif, "the channel is recorded, not counted"
     reading = read_render_contract(_TREAT_ONE, build_act2_evidence(_state()), _state())
     assert reading.items_total == 1
     assert reading.items_treated == 0
     assert reading.items_measured is False
+
+    result = _run(build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ONE)))
+    assert "constat de couverture" not in result.degraded["act2_render_contract"]
 
 
 def test_a_bound_item_reads_treated_through_its_movements_beat():
@@ -405,29 +348,15 @@ def test_an_item_in_a_non_attack_movement_is_not_treated_by_binding():
     assert reading.items_treated == 0, "the non-attack binding is not a witness"
 
 
-def test_a_beat_that_carries_the_items_quote_counts_as_treated():
-    """The tracer's own measure: a 4-word run shared with the passage. The
-    item channel is still unmeasured for COUNTING (ask 2), so the motif
-    records that — but no movement drop and no count line are stated."""
-    result = _run(build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ALL)))
-
-    assert "Compte du récit" not in result.narrative
-    motif = result.degraded["act2_render_contract"]
-    assert "mouvement absent" not in motif
-    assert "mesure non éprouvée" in motif
-
-
 # --- the positive control: the contract never fires speculatively --------------
 
 
-def test_a_prose_that_carries_everything_is_returned_byte_identical():
+def test_a_prose_that_carries_everything_files_nothing():
     result = _run(build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ALL)))
 
     assert result.status == "woven"
     assert result.narrative == _TREAT_ALL
-    motif = result.degraded["act2_render_contract"]
-    assert "mouvement absent" not in motif
-    assert "mesure non éprouvée" in motif, "the channel is recorded, not counted"
+    assert "act2_render_contract" not in result.degraded
 
 
 # --- the verdict object, on the measure itself --------------------------------

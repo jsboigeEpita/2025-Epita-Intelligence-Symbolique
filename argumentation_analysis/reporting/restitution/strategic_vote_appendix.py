@@ -134,14 +134,82 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
         for player in players:
             pref = preferences.get(player) if isinstance(preferences, dict) else None
             match = matches.get(player) if isinstance(matches, dict) else None
-            lines.append(f"| {cell(player)} | {describe(pref)} | {describe(match)} |")
+            if isinstance(match, list):
+                exceptions = [
+                    entry
+                    for entry in match
+                    if not (
+                        isinstance(entry, dict)
+                        and set(entry) == {"declared", "matched_option"}
+                        and entry["matched_option"] is not None
+                        and entry["declared"] == entry["matched_option"]
+                    )
+                ]
+                matching = len(match) - len(exceptions)
+                match_text = (
+                    f"{matching} correspondance(s) identique(s)" if matching else ""
+                )
+                if exceptions:
+                    match_text += (" ; " if match_text else "") + describe(exceptions)
+                match_text = match_text or "aucune correspondance enregistrée"
+            else:
+                match_text = describe(match)
+            lines.append(f"| {cell(player)} | {describe(pref)} | {match_text} |")
         lines.append("")
     # Unknown fields remain visible instead of being silently dropped.
     for key, value in vote.items():
         if key in ("preferences", "ballot_matches") and isinstance(value, dict):
             continue
-        if key == "game" and isinstance(value, dict) and options:
-            value = {k: v for k, v in value.items() if k != "options"}
+        if key == "game" and isinstance(value, dict):
+            lines.extend(["**Résultat du calcul**", ""])
+            for field in ("winner", "engine"):
+                if field in value:
+                    lines.append(
+                        f"- {cell(_LABELS[field])} : {describe(value[field], field)}"
+                    )
+            borda = value.get("borda")
+            if isinstance(borda, dict) and "winner" in borda:
+                lines.append(
+                    f"- Borda — option retenue : {describe(borda['winner'], 'winner')}"
+                )
+            if "dropped_against_interest" in value:
+                lines.append(
+                    "- déplacements écartés contraires aux intérêts : "
+                    + describe(
+                        value["dropped_against_interest"], "dropped_against_interest"
+                    )
+                )
+            details = []
+            for field, result in value.items():
+                if field in {"winner", "engine", "dropped_against_interest"} or (
+                    field == "options" and options
+                ):
+                    continue
+                if field == "borda" and isinstance(result, dict):
+                    for subfield, detail in result.items():
+                        if subfield == "winner":
+                            continue
+                        label = _LABELS.get(str(subfield), str(subfield))
+                        details.append(
+                            f"- Borda — {cell(label)} : {describe(detail, str(subfield))}"
+                        )
+                else:
+                    label = _LABELS.get(str(field), str(field))
+                    details.append(f"- {cell(label)} : {describe(result, str(field))}")
+            if details:
+                lines.extend(
+                    [
+                        "",
+                        "<details>",
+                        "<summary>Détails du calcul</summary>",
+                        "",
+                        *details,
+                        "",
+                        "</details>",
+                    ]
+                )
+            lines.append("")
+            continue
         lines.extend(
             [f"**{cell(_LABELS.get(str(key), str(key)))}** : {describe(value)}.", ""]
         )

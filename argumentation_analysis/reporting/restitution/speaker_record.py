@@ -35,8 +35,15 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, FrozenSet, Optional, Tuple
+
+from argumentation_analysis.core.document_voices import (
+    EXCHANGE,
+    SAID_BY,
+    document_voices,
+    spoken_name,
+)
 
 from .arena_record import (
     PROVENANCE_INFERRED,
@@ -80,6 +87,10 @@ _TWO_VOICE_CAUTION = (
 )
 
 _LABEL_METADATA = "métadonnée enregistrée"
+# #4322 — the recorded name, stated. The narrative synthesis receives this line
+# with no rule on how to say it, and wrote « X (provenance : métadonnée
+# enregistrée) » to the reader in five reports of nine: a name that is
+# recorded and that nothing disputes carries no label.
 # #3556 — copied into the report by the writers: no stage of ours is named.
 _LABEL_INFERRED = "INFÉRÉE du texte"
 
@@ -92,6 +103,17 @@ _TWO_NAMES = "DEUX NOMS"
 # #3556 — what the line says of a name the document gives to a character of
 # the work: the words are the character's, the work is the recorded speaker's.
 _CHARACTERS = "PERSONNAGE que le document fait parler"
+
+# #4435 — what the line says when the document marks who says each line (a
+# play, a debate): every voice, by its number of turns, and not the one name a
+# reading kept. Measured on the play of the panel: the line named one character
+# out of sixteen, and seven sentences of nine reports presented that one as
+# the only person who speaks.
+_VOICES = "VOIX que le document fait parler, de la plus présente à la moins présente"
+_CHARACTER_VOICES = (
+    "PERSONNAGES que le document fait parler, du plus présent au moins présent"
+)
+_VOICES_SHOWN = 8
 
 # #3572 — how many of the producers' other names the line lists before it
 # counts the rest. Measured: 6 on the c25 state of one document (a play whose
@@ -106,7 +128,7 @@ _OTHER_NAMES_SHOWN = 6
 # instruction.
 _RULE_HEAD = (
     "- LE LOCUTEUR SE NOMME UNIQUEMENT D'APRÈS LA LIGNE LOCUTEUR ci-dessus :\n"
-    "  « métadonnée enregistrée » → nomme-le comme un fait enregistré ;\n"
+    "  un nom sans autre mention → nomme-le, sans dire d'où vient ce nom ;\n"
     "  « INFÉRÉE du texte » → nomme-le en disant l'inférence (« le texte\n"
     "  présente le locuteur comme … », avec la prudence deux-voix de la\n"
     "  ligne)"
@@ -169,6 +191,11 @@ class SpeakerRecord:
     # second name of the speaker).
     document_quote: str = ""
     characters: Tuple[str, ...] = ()
+    # #4435 — the voices the document itself marks, the most present first,
+    # and its text, which the acts read again to give each passage they quote
+    # to its voice. Both empty on a document that marks no voices.
+    voices: Tuple[str, ...] = ()
+    document: str = field(default="", repr=False, compare=False)
 
 
 def _second_voice_in(stakes: Any, speaker_value: str) -> bool:
@@ -275,6 +302,8 @@ def build_speaker_record(state: Any) -> SpeakerRecord:
     """
     metadata = getattr(state, "source_metadata", {}) or {}
     stakes = getattr(state, "stakes_and_stakeholders", {}) or {}
+    voices = tuple(spoken_name(label) for label, _turns in document_voices(state))
+    document = str(getattr(state, "raw_text", "") or "") if voices else ""
     recorded: Optional[SpeakerVoice] = None
     if isinstance(metadata, dict):
         for key in _SPEAKER_METADATA_KEYS:
@@ -289,7 +318,7 @@ def build_speaker_record(state: Any) -> SpeakerRecord:
     readings = _speaker_readings(stakes)
     if recorded is None:
         if not readings:
-            return SpeakerRecord()
+            return SpeakerRecord(voices=voices, document=document)
         recorded, readings = readings[0], readings[1:]
     others = [v for v in readings if not _same_speaker(v.value, recorded.value)]
     played = {
@@ -312,6 +341,8 @@ def build_speaker_record(state: Any) -> SpeakerRecord:
             ),
             "",
         ),
+        voices=voices,
+        document=document,
     )
 
 
@@ -370,9 +401,24 @@ def _other_voices_clause(voices: Tuple[SpeakerVoice, ...]) -> str:
             clauses.append(
                 "la lecture du texte en nomme "
                 f"{'un autre' if len(names) == 1 else 'd’autres'} : {shown} "
-                "(provenance : INFÉRÉE du texte — jamais une donnée vérifiée)"
+                f"(provenance : {_LABEL_INFERRED})"
             )
     return " ; ".join(clauses)
+
+
+def _voices_clause(record: SpeakerRecord) -> str:
+    """#4435 — the voices the document marks, else the characters a reading
+    named (#3556), else nothing."""
+    if record.voices:
+        shown = ", ".join(record.voices[:_VOICES_SHOWN])
+        if len(record.voices) > _VOICES_SHOWN:
+            shown += " et d'autres, moins présents"
+        return f" ; {_CHARACTER_VOICES if record.characters else _VOICES} : {shown}"
+    if record.characters:
+        return f" ; {_CHARACTERS} : " + ", ".join(
+            record.characters[:_OTHER_NAMES_SHOWN]
+        )
+    return ""
 
 
 def format_speaker_line(record: SpeakerRecord) -> str:
@@ -383,7 +429,10 @@ def format_speaker_line(record: SpeakerRecord) -> str:
     binds to.
     """
     if not record.value:
-        return "Locuteur : (non documenté — ni en métadonnée, ni inféré du texte)"
+        return (
+            "Locuteur : (non documenté — ni en métadonnée, ni inféré du texte)"
+            f"{_voices_clause(record)}"
+        )
     if record.document_quote:
         head = (
             f"Locuteur : {record.value} (nommé par le document lui-même : "
@@ -393,7 +442,9 @@ def format_speaker_line(record: SpeakerRecord) -> str:
         # #3311 — the writer reads the provenance CLASS (enregistrée vs
         # inférée), never the internal dotted path that carried it;
         # ``source_key`` stays on the record for tests and debugging.
-        head = f"Locuteur : {record.value} (provenance : {_LABEL_METADATA})"
+        head = f"Locuteur : {record.value}"
+        if record.other_voices:
+            head += f" (provenance : {_LABEL_METADATA})"
     else:
         # #3390 — the #2845 caution names a real second voice or stays silent:
         # an audience interjection is not one, and an unearned caution read as
@@ -401,16 +452,28 @@ def format_speaker_line(record: SpeakerRecord) -> str:
         caution = f" ; {_TWO_VOICE_CAUTION}" if record.second_voice else ""
         head = (
             f"Locuteur : {record.value} "
-            f"(provenance : {_LABEL_INFERRED} — jamais une donnée vérifiée"
-            f"{caution})"
+            f"(provenance : {_LABEL_INFERRED}{caution})"
         )
-    if record.characters:
-        names = ", ".join(record.characters[:_OTHER_NAMES_SHOWN])
-        head += f" ; {_CHARACTERS} : {names}"
+    head += _voices_clause(record)
     if not record.other_voices:
         return head
     others = _other_voices_clause(record.other_voices)
     return f"{head} ; {_TWO_NAMES} — {others}"
+
+
+def _voices_rule(record: SpeakerRecord) -> str:
+    """#4435 — the rule of a document that marks who says each line."""
+    if not record.voices:
+        return ""
+    return (
+        "\n- QUI DIT QUOI : ce document marque qui parle. Un passage suivi de\n"
+        f"  « ({SAID_BY} …) » est la parole de cette voix : donne-le à elle,\n"
+        "  jamais à une autre, ni au document entier. Un passage sans cette\n"
+        "  mention n'a pas de voix connue : ne lui en prête aucune. Un passage\n"
+        f"  marqué « ({EXCHANGE} …) » fait parler plusieurs voix : ne le donne\n"
+        "  à aucune d'elles seule. N'écris jamais que le document ne fait parler\n"
+        "  qu'une personne."
+    )
 
 
 def speaker_naming_rule(record: SpeakerRecord) -> str:
@@ -427,7 +490,7 @@ def speaker_naming_rule(record: SpeakerRecord) -> str:
       record holds a disagreement, and nothing else says what to write.
     """
     if not record.value:
-        return SPEAKER_NAMING_RULE
+        return SPEAKER_NAMING_RULE + _voices_rule(record)
     if record.other_voices:
         rule = _RULE_CONFLICT
     else:
@@ -438,9 +501,10 @@ def speaker_naming_rule(record: SpeakerRecord) -> str:
             "du document, sans réserve."
         )
     if record.characters:
+        named = _CHARACTER_VOICES.split(",")[0] if record.voices else _CHARACTERS
         rule += (
-            f"\n  « {_CHARACTERS} » → dis-le comme un fait du document : les "
+            f"\n  « {named} » → dis-le comme un fait du document : les "
             "paroles\n  sont celles du personnage, l'œuvre est celle du "
             "locuteur enregistré."
         )
-    return rule
+    return rule + _voices_rule(record)

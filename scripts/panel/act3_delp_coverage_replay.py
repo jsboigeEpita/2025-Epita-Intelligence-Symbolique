@@ -7,6 +7,10 @@ many DeLP rule lines the prompt states the FOL coverage of, and the prompt's
 growth in characters. No LLM call, no JVM, no network; counts and opaque
 labels only.
 
+Since #4322 the coverage goes to the annex and no longer to the writer: the
+expected answer is ``stated=0 growth=0``. Any other figure says the block is
+back in the prompt.
+
 What "before" means, exactly
 ----------------------------
 Before is the same code with ONE projector missing: the collector is wrapped

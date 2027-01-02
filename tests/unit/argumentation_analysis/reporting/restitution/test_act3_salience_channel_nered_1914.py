@@ -60,19 +60,17 @@ def test_act3_evidence_carries_the_salience_channel():
     ), "a sourced Dung rejection is established zero-shot surplus"
 
 
-def test_act3_prompt_renders_hierarchy_and_surplus_sections():
-    """#1914 criterion 5 — anchor each section on a line only the *data* emits.
+def test_act3_prompt_renders_the_hierarchy():
+    """#1914 criterion 5 — anchor the section on a line only the *data* emits.
 
-    Measured on ``main`` (2026-09-29): deleting either data f-string from
+    Measured on ``main`` (2026-09-29): deleting the data f-string from
     ``build_act3_prompt`` left this test **green**, because ``HIÉRARCHIE DU
-    VERDICT`` and ``SURPLUS MULTI-AGENTS`` also appear in the consigne below the
-    data, and ``QUATRE ORDRES DE JUGEMENT`` occurs only there. Naming a section
-    asserted a constant, not its presence — so this file, named for the salience
-    channel, could not detect the channel leaving the prompt. The anchors below
-    are emitted by the blocks themselves.
+    VERDICT`` also appears in the consigne below the data. Naming a section
+    asserted a constant, not its presence. The anchor below is emitted by the
+    block itself. What the run adds over a plain reading stays in the evidence
+    (#4322): the writer is asked nothing about us.
     """
     prompt = build_act3_prompt(build_act3_evidence(_state()))
     assert "  - P1 [" in prompt, "the ranking itself must reach the Act III prompt"
-    assert "ÉTABLI (ce qu'une lecture simple ne peut pas produire)" in prompt
-    assert "PUREMENT PROCÉDURAL (contexte, jamais un surplus)" in prompt
-    assert "QUATRE ORDRES DE JUGEMENT" in prompt  # the consigne pin, named as such
+    assert "SURPLUS" not in prompt
+    assert "TROIS ORDRES DE JUGEMENT" in prompt  # the consigne pin, named as such
