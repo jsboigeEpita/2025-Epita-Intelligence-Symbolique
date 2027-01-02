@@ -215,6 +215,7 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
         "identified_arguments": {
             "a": {"text": "First option"},
             "b": {"text": "Other option"},
+            "c": {"text": "Third option"},
         },
         "governance_decisions": [
             {
@@ -223,9 +224,9 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
                 "winner_provenance": "vote_aggregate",
                 "vote_population": {"k": 2, "N": 8},
                 "n_methods_decided": 3,
-                "support_by_option": {"a": 2, "b": 1},
+                "support_by_option": {"a": 2, "b": 1, "c": 1},
                 "methods_by_option": {"a": ["majority"], "b": ["borda"]},
-                "consensus_protocols": {"raft": "b"},
+                "consensus_protocols": {"raft": "b", "byzantine": "a"},
                 "manipulability": {"players": ["p"], "winner": "b"},
             }
         ],
@@ -236,6 +237,15 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
     assert "3 méthodes ont décidé" in rendered
     assert "2 des 3 scrutins" in rendered
     assert "1 des 3 scrutins" in rendered
+    support_lines = [
+        line for line in rendered.splitlines() if line.startswith("Soutien de")
+    ]
+    assert len(support_lines) == 3
+    assert all("plus un protocole de consensus" in line for line in support_lines[:2])
+    assert "protocole" not in support_lines[2]
+    assert all("deux protocoles" not in line for line in support_lines)
+    assert "Protocole de consensus byzantin : « First option »" in rendered
+    assert "Protocole de consensus consensus" not in rendered
     assert "Other option (borda)" not in rendered  # passage is quoted
     assert "« Other option » (Borda)" in rendered
     assert "Méthodes pour le passage en tête : « First option » (majorité)" in rendered
