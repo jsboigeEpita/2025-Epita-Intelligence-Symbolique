@@ -799,13 +799,15 @@ def _dung_machinery_section(
             )
         alternatives = distinct_extensions(fw.get("extensions"))
         if alternatives and not unavailable:
+            members_used = sorted({member for alt in alternatives for member in alt})
+            labels = {member: number for number, member in enumerate(members_used, 1)}
+            lines.append("- passages des extensions :")
+            for member in members_used:
+                lines.append(f"  - passage {labels[member]} : {argument_words(member)}")
             lines.append("- plusieurs extensions distinctes ont été calculées :")
             for alternative in alternatives:
-                members = (
-                    ", ".join(argument_words(m) for m in alternative)
-                    or "aucun argument"
-                )
-                lines.append(f"  - {members}")
+                members = ", ".join(str(labels[m]) for m in alternative) or "aucun"
+                lines.append(f"  - passages {members}")
         elif accepted:
             if set(map(str, fw_args)) == set(map(str, accepted)):
                 lines.append(f"- les {len(accepted)} arguments du graphe sont acceptés")

@@ -50,8 +50,10 @@ def test_distinct_extensions_with_same_union_are_not_merged():
     text = "\n".join(_dung_machinery_section(state, include_full=False))
     assert text.count("#### ") == 2
     assert "plusieurs extensions distinctes" in text
-    assert "  - « First »" in text
-    assert "  - « Second »" in text
+    assert "passage 1 : « First »" in text
+    assert "passage 2 : « Second »" in text
+    assert "  - passages 1\n" in text
+    assert "  - passages 2\n" in text
 
 
 def test_argument_text_cannot_inject_markup():
