@@ -29,6 +29,23 @@ def test_scalar_field_control_detects_changed_value(monkeypatch):
     assert replay.vote_value_coverage(vote)["missing_vote_scalar_associations"] == 1
 
 
+def test_list_field_control_detects_changed_order(monkeypatch):
+    vote = {"game": {"players": ["Alice", "Bob"]}}
+    counts = replay.vote_value_coverage(vote)
+    assert counts["vote_list_associations_checked"] == 1
+    assert counts["missing_vote_list_associations"] == 0
+    original = replay.strategic_vote_section
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace("participants : Alice ; Bob", "participants : Bob ; Alice")
+            for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_vote_list_associations"] == 1
+
+
 def test_schema_key_census_excludes_player_names_but_finds_unknown_keys():
     vote = {
         "preferences": {"invented participant": ["Alpha"]},

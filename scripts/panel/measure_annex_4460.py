@@ -209,6 +209,55 @@ def vote_value_coverage(vote):
         actual = len(re.findall(re.escape(association) + r"(?=;|\)|\.)", text))
         counts["missing_vote_scalar_associations"] += max(0, expected - actual)
 
+    # Check lists of scalar values as ordered field/value associations too.
+    # Options have their own numbered table, and nested records are checked below.
+    list_associations = collections.Counter()
+
+    def list_fields(value, field=""):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if (
+                    field not in {"completed", "unmatched", "ballots"}
+                    and key != "options"
+                    and key in _LABELS
+                    and isinstance(item, list)
+                    and all(not isinstance(v, (dict, list)) for v in item)
+                ):
+                    parts = []
+                    for v in item:
+                        if v is None:
+                            rendered = "non enregistré"
+                        elif isinstance(v, bool):
+                            rendered = "oui" if v else "non"
+                        elif (
+                            isinstance(v, str)
+                            and key not in {"player", "players"}
+                            and v in options
+                        ):
+                            rendered = f"option {options.index(v) + 1}"
+                        else:
+                            rendered = str(v)
+                        parts.append(
+                            html.escape(rendered)
+                            .replace("|", "&#124;")
+                            .replace("\n", " ")
+                        )
+                    list_associations[
+                        f"{_LABELS[key]} : " + (" ; ".join(parts) or "aucun")
+                    ] += 1
+                elif isinstance(item, (dict, list)):
+                    list_fields(item, str(key))
+        elif isinstance(value, list):
+            for item in value:
+                list_fields(item, field)
+
+    if isinstance(game, dict):
+        list_fields(game)
+    for association, expected in list_associations.items():
+        counts["vote_list_associations_checked"] += expected
+        actual = len(re.findall(re.escape(association) + r"(?=;|\)|\.)", text))
+        counts["missing_vote_list_associations"] += max(0, expected - actual)
+
     # Independently check complete Borda move records, not just their leaves.
     # The producer's documented schemas use positional players/ballots.
     def escape(value):
