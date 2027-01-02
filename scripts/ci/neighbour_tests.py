@@ -14,9 +14,21 @@ From the files a change touches it builds three groups of test files:
 ``mentions``
     the test files whose source names a touched module or file: a ``.py``
     file by its module name, any other file by its file name. A name that
-    more than ``GENERIC_THRESHOLD`` test files carry is narrowed to its
-    qualified forms (``parent.name``, ``parent/name``), and the output says
-    so.
+    more than ``GENERIC_THRESHOLD`` test files carry is narrowed, and the
+    output says so. The narrowing keeps three things: the tests that name a
+    qualified form (``parent.name``, ``parent/name``); — #4467 — the tests
+    that import the module out of its package
+    (``from argumentation_analysis.orchestration import invoke_callables``),
+    read on the syntax tree, so several names on the line and the
+    parenthesised form count as much as one; — #4479 — the tests that
+    reach the file through its path
+    (``ROOT / "orchestration" / "invoke_callables.py"``,
+    ``"invoke_callables.py"`` as a key or a frame's name), forms where the
+    quotes and the slashes come between the two words of the qualified form.
+    A module of the same name imported from another package stays out: that
+    is what the narrowing is for. A module the tests reach through an alias
+    or a helper of their own, or name only in a comment or a docstring, is
+    not seen.
 ``population``
     the test files that walk the tree instead of importing one module (they
     call ``git ls-files``, ``rglob``, ``os.walk``, ``glob``, ``iterdir`` or
@@ -60,6 +72,7 @@ Exit code: 0, or pytest's with ``--run``; 2 when git cannot answer.
 from __future__ import annotations
 
 import argparse
+import ast
 import configparser
 import fnmatch
 import re
@@ -69,7 +82,17 @@ import tempfile
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, TextIO, Tuple
+from typing import (
+    Dict,
+    FrozenSet,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    TextIO,
+    Tuple,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_YML = REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -195,6 +218,26 @@ class Token:
     name: str
     qualified: Tuple[str, ...]
     word: bool  # a module name is matched as a word, a file name as written
+    module: Optional[str]  # the dotted name a Python file is imported by
+
+
+def dotted_module(path: str) -> Optional[str]:
+    """The dotted name a Python file is imported by, or ``None``.
+
+    ``argumentation_analysis/orchestration/invoke_callables.py`` gives
+    ``argumentation_analysis.orchestration.invoke_callables``; the
+    ``__init__`` of a package gives the package. Any other file, or a file
+    under a directory whose name is not an identifier, gives ``None``.
+    """
+    pure = PurePosixPath(path)
+    if pure.suffix != ".py" or not pure.name:
+        return None
+    parts = list(pure.parts[:-1])
+    if pure.stem != "__init__":
+        parts.append(pure.stem)
+    if not parts or not all(part.isidentifier() for part in parts):
+        return None
+    return ".".join(parts)
 
 
 def token_for(path: str) -> Optional[Token]:
@@ -209,17 +252,19 @@ def token_for(path: str) -> Optional[Token]:
     if is_test_file(path) or not pure.name:
         return None
     parent = pure.parent.name
+    module = dotted_module(path)
+    qualified: Tuple[str, ...]
     if pure.suffix == ".py":
         if pure.stem == "__init__":
             if not parent:
                 return None
             grand = pure.parent.parent.name
             qualified = (f"{grand}.{parent}", f"{grand}/{parent}") if grand else ()
-            return Token(path, parent, qualified, True)
+            return Token(path, parent, qualified, True, module)
         qualified = (f"{parent}.{pure.stem}", f"{parent}/{pure.stem}") if parent else ()
-        return Token(path, pure.stem, qualified, True)
+        return Token(path, pure.stem, qualified, True, module)
     qualified = (f"{parent}/{pure.name}",) if parent else ()
-    return Token(path, pure.name, qualified, False)
+    return Token(path, pure.name, qualified, False, module)
 
 
 def _mentions(token: Token, sources: Mapping[str, str]) -> List[str]:
@@ -239,6 +284,148 @@ def _qualified_mentions(token: Token, sources: Mapping[str, str]) -> List[str]:
     )
 
 
+@lru_cache(maxsize=64)
+def _statement_from(last: str) -> "re.Pattern[str]":
+    """The start of an absolute ``from …last import`` statement, on any line.
+
+    A cheap reading that decides which files are worth parsing; the syntax
+    tree then says whether the statement is really there.
+    """
+    return re.compile(
+        r"(?:^|;)[ \t]*from[ \t]+[\w.]*\b" + re.escape(last) + r"\b[ \t]+import\b", re.M
+    )
+
+
+def _names_the_same_package(written: str, package: str) -> bool:
+    """One of the two dotted names is a suffix of the other, on a dot.
+
+    The package may be written shorter (``from orchestration import …``) or
+    under a namespace above it; ``other.orchestration`` is another package.
+    """
+    return (
+        written == package
+        or written.endswith("." + package)
+        or package.endswith("." + written)
+    )
+
+
+def imports_out_of_its_package(source: str, token: Token) -> bool:
+    """``source`` imports the module out of its package (#4467).
+
+    ``from argumentation_analysis.orchestration import invoke_callables``
+    binds the module as surely as ``import
+    argumentation_analysis.orchestration.invoke_callables`` does, and names
+    neither qualified form: narrowed, the name dropped 46 test files that
+    write it, among them one the gate then failed on. The statement is read
+    on the syntax tree, so the way it is written does not matter — several
+    names on the line, a renaming, the parenthesised form over several
+    lines — and a comment does not count.
+
+    The statement must name the package of the touched file: a module of the
+    same name imported from another package is another module, and stays
+    out. A relative statement resolves against the test's own package, where
+    no touched module lives: it does not count.
+    """
+    if token.module is None or "." not in token.module:
+        return False
+    package = token.module.rsplit(".", 1)[0]
+    if _statement_from(package.rsplit(".", 1)[-1]).search(source) is None:
+        return False
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
+            continue
+        if not _names_the_same_package(node.module, package):
+            continue
+        if any(alias.name == token.name for alias in node.names):
+            return True
+    return False
+
+
+def _literal_runs(node: ast.AST) -> List[str]:
+    """The runs of string literals of a ``/`` expression, each joined by ``/``.
+
+    ``ROOT / "a" / "b.py"`` gives ``["a/b.py"]``; ``"a" / NAME / "b.py"``
+    gives ``["a", "b.py"]``; a name or a call gives ``[]``.
+    """
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        left, right = _literal_runs(node.left), _literal_runs(node.right)
+        if left and right:
+            return left[:-1] + [left[-1] + "/" + right[0]] + right[1:]
+        return left + right
+    return []
+
+
+@lru_cache(maxsize=64)
+def _path_parts(source: str) -> Tuple[FrozenSet[str], FrozenSet[str]]:
+    """What ``source`` writes as a path (#4479).
+
+    Its string literals that are not docstrings, and the runs of literals of
+    its ``/`` expressions. An f-string counts by its constant parts; a
+    comment is not in the tree.
+    """
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return frozenset(), frozenset()
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        )
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+        and isinstance(node.body[0].value.value, str)
+    }
+    literals = frozenset(
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+    )
+    runs = frozenset(
+        run
+        for node in ast.walk(tree)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)
+        for run in _literal_runs(node)
+    )
+    return literals, runs
+
+
+def reaches_by_path(source: str, token: Token) -> bool:
+    """``source`` reaches the touched file through its path (#4479).
+
+    ``ROOT / "argumentation_analysis" / "orchestration" / "invoke_callables.py"``
+    names neither qualified form — the quotes and the slashes come between
+    the two words — and imports nothing: narrowed, the name left the file
+    out. Of 29 files left out for ``invoke_callables`` after #4467, four
+    open it this way.
+
+    Read on the syntax tree, as the ways a test writes a path: a string
+    literal that is the file's name (``"invoke_callables.py"``, also as the
+    key of a table or the name of a frame), or a literal — or the run of
+    literals of a ``/`` expression — that ends with ``parent/name``
+    (``"orchestration/invoke_callables.py"``). The name alone is kept on
+    purpose: a test that writes it may open the file without naming its
+    parent, and the narrowing exists to drop a bare word, not a file name.
+    A docstring does not count, a comment does not count.
+    """
+    pure = PurePosixPath(token.path)
+    literals, runs = _path_parts(source)
+    if pure.name in literals:
+        return True
+    tail = f"{pure.parent.name}/{pure.name}"
+    return any(part.rstrip("/").endswith(tail) for part in literals | runs)
+
+
 @dataclass
 class Neighbours:
     """The three groups, and what was left out and why."""
@@ -247,6 +434,8 @@ class Neighbours:
     mentions: Dict[str, List[str]] = field(default_factory=dict)
     population: List[str] = field(default_factory=list)
     narrowed: Dict[str, int] = field(default_factory=dict)
+    imported: Dict[str, int] = field(default_factory=dict)
+    opened: Dict[str, int] = field(default_factory=dict)
     outside_gate: List[str] = field(default_factory=list)
     conftest_roots: List[str] = field(default_factory=list)
 
@@ -306,8 +495,30 @@ def select(
             continue
         found = _mentions(token, sources)
         if len(found) > threshold and token.qualified:
+            named = _qualified_mentions(token, sources)
+            # #4467 — a test that imports the module out of its package names
+            # no qualified form; the narrowing was dropping it.
+            already_kept = set(named)
+            imported = [
+                other
+                for other in found
+                if other not in already_kept
+                and imports_out_of_its_package(sources[other], token)
+            ]
+            # #4479 — a test that reaches the file through its path names no
+            # qualified form either.
+            bound = already_kept | set(imported)
+            opened = [
+                other
+                for other in found
+                if other not in bound and reaches_by_path(sources[other], token)
+            ]
             result.narrowed[path] = len(found)
-            found = _qualified_mentions(token, sources)
+            if imported:
+                result.imported[path] = len(imported)
+            if opened:
+                result.opened[path] = len(opened)
+            found = sorted(bound | set(opened))
         result.mentions[path] = keep(found)
 
     result.population = keep(
@@ -432,9 +643,17 @@ def report(
     for path, count in sorted(found.narrowed.items()):
         token = token_for(path)
         forms = " or ".join(token.qualified) if token else ""
+        imported = found.imported.get(path, 0)
+        opened = found.opened.get(path, 0)
         lines.append(
             f"narrowed: {count} test files name `{token.name if token else path}` "
             f"— kept only those naming {forms}"
+            + (
+                f", and {imported} that import it out of its package"
+                if imported
+                else ""
+            )
+            + (f", and {opened} that reach it through its path" if opened else "")
         )
     silent = [path for path, group in sorted(found.mentions.items()) if not group]
     if silent:

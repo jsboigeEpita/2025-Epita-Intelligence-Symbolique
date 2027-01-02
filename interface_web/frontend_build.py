@@ -13,6 +13,14 @@ Two defects, one place:
 
 The rule lives here so that the e2e fixture (which refuses to start on such a
 build) and the web app (which serves it, and warns) say the same thing.
+
+What makes a build old is a source the build is made of. The files that only
+the test runner reads are not among them: nothing reaches them from the
+entry of the app. On 02/01 (row 458) the app's nine ``*.test.js`` carried 95
+test titles, and none of the titles was in the built bundles. The check read
+every file of the tree, so a test file written after the build made it call
+the build old, and the e2e fixture refuse to start. Test files are left out
+of the comparison.
 """
 
 import re
@@ -28,17 +36,30 @@ _ABSOLUTE_LOCAL_ADDRESS = re.compile(
 # The files a build is made of: the page, and the bundles it loads.
 _BUILT_SUFFIXES = (".html", ".js", ".css", ".json", ".map")
 
+# The files that only the test runner reads: Jest's own patterns (a
+# ``*.test.*`` or ``*.spec.*`` file, anything under ``__tests__``, the
+# ``setupTests`` file).
+_TEST_ONLY_NAME = re.compile(r"(\.(test|spec)|^setupTests)\.[cm]?[jt]sx?$")
+
 REPAIR_COMMAND = "npm ci && npm run build"
 
 
+def _test_only(path: Path) -> bool:
+    """A file that only the test runner reads: never in a build."""
+    if "__tests__" in path.parts:
+        return True
+    return _TEST_ONLY_NAME.search(path.name) is not None
+
+
 def _newest_file(directory: Path) -> Optional[Path]:
-    """The newest file of a directory tree, or ``None`` when there is none."""
+    """The newest file of a directory tree that a build is made of, or
+    ``None`` when there is none."""
     if not directory.is_dir():
         return None
     newest: Optional[Path] = None
     newest_time = 0.0
     for path in directory.rglob("*"):
-        if not path.is_file():
+        if not path.is_file() or _test_only(path):
             continue
         mtime = path.stat().st_mtime
         if mtime > newest_time:
