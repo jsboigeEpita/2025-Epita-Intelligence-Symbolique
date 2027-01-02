@@ -101,3 +101,37 @@ def test_both_acts_are_handed_the_whole_exchange(build, render):
     for said in (PASSAGE, *(v for k, v in EXCHANGE.items() if k != "argument_id")):
         assert f"« {said} »" in line
     assert "arg_1" not in line
+
+
+FIRST, ANSWER = "Le moulin tourne depuis hier.", "Il tourne à vide, ma fille."
+PLAY = f"MEUNIER.\n\n{FIRST}\n\nTANTE ROSE.\n\n{ANSWER}\n\n" * 2
+
+
+@pytest.mark.parametrize(
+    "said, mention",
+    [
+        (FIRST, "(dit par Meunier)"),
+        (
+            f"{FIRST}\n\nTANTE ROSE.\n\n{ANSWER}",
+            "(échange entre Meunier et Tante Rose)",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "build, render",
+    [
+        (build_act2_evidence, build_act2_prompt),
+        (build_act3_evidence, build_act3_prompt),
+    ],
+)
+def test_the_debated_passage_of_a_play_says_who_speaks(build, render, said, mention):
+    """#4435 — one voice or several, the line names them once."""
+    state = _state(
+        [EXCHANGE],
+        raw_text=PLAY,
+        argument_provenance={"arg_1": {"offset": PLAY.index(said)}},
+    )
+    state.identified_arguments = {"arg_1": said}
+    prompt = render(build(state))
+    line = next(ln for ln in prompt.splitlines() if "DÉBAT (échange 1)" in ln)
+    assert f"« {' '.join(said.split())} » {mention} : défense" in line
