@@ -33,10 +33,16 @@ class _RecordingState:
     def __init__(self) -> None:
         self.debate_transcripts: List[Dict[str, Any]] = []
 
-    def add_debate_transcript(self, topic: str, exchanges: List[Dict[str, Any]], winner=None) -> str:
+    def add_debate_transcript(
+        self, topic: str, exchanges: List[Dict[str, Any]], winner=None
+    ) -> str:
         self.debate_transcripts.append(
-            {"id": f"debate_{len(self.debate_transcripts)}", "topic": topic,
-             "exchanges": exchanges, "winner": winner}
+            {
+                "id": f"debate_{len(self.debate_transcripts)}",
+                "topic": topic,
+                "exchanges": exchanges,
+                "winner": winner,
+            }
         )
         return self.debate_transcripts[-1]["id"]
 
@@ -54,14 +60,18 @@ def _prompt_shaped_output() -> Dict[str, Any]:
 class TestWriterReadsThePromptSchema:
     def test_point_and_rebuttal_come_from_the_prompt_keys(self):
         state = _RecordingState()
-        _write_debate_to_state(_prompt_shaped_output(), state, {"input_data": "réforme"})
+        _write_debate_to_state(
+            _prompt_shaped_output(), state, {"input_data": "réforme"}
+        )
         stored = state.debate_transcripts[0]["exchanges"][0]
         assert stored["point"] == PROMPT_SHAPED_EXCHANGE["agent_a_point"]
         assert stored["rebuttal"] == PROMPT_SHAPED_EXCHANGE["agent_b_rebuttal"]
 
     def test_scheme_is_grounded_when_the_text_classifies(self):
         state = _RecordingState()
-        _write_debate_to_state(_prompt_shaped_output(), state, {"input_data": "réforme"})
+        _write_debate_to_state(
+            _prompt_shaped_output(), state, {"input_data": "réforme"}
+        )
         stored = state.debate_transcripts[0]["exchanges"][0]
         # classify_scheme fires on "expert ... domaine" (expert_opinion).
         assert stored.get("scheme") is not None
@@ -74,9 +84,7 @@ class TestWriterReadsThePromptSchema:
         state = _RecordingState()
         output = {
             "llm_debate_assessment": {
-                "key_exchanges": [
-                    {"point": "fabricated by a test", "rebuttal": "same"}
-                ]
+                "key_exchanges": [{"point": "fabricated by a test", "rebuttal": "same"}]
             }
         }
         _write_debate_to_state(output, state, {"input_data": "x"})
@@ -92,7 +100,9 @@ class TestAct2ReceivesTheExchange:
         )
 
         state = _RecordingState()
-        _write_debate_to_state(_prompt_shaped_output(), state, {"input_data": "réforme"})
+        _write_debate_to_state(
+            _prompt_shaped_output(), state, {"input_data": "réforme"}
+        )
         collected = _collect_debate(state)
         assert len(collected) == 1
         assert collected[0].point == PROMPT_SHAPED_EXCHANGE["agent_a_point"]
@@ -107,8 +117,6 @@ class TestAct2ReceivesTheExchange:
         )
 
         state = SimpleNamespace(
-            debate_transcripts=[
-                {"exchanges": [{"point": "", "rebuttal": ""}]}
-            ]
+            debate_transcripts=[{"exchanges": [{"point": "", "rebuttal": ""}]}]
         )
         assert _collect_debate(state) == []
