@@ -149,6 +149,20 @@ def test_writer_boundary_tracks_real_speaker_attribution(monkeypatch):
     assert counts["act2_role_contradictoire_recorded_target_false"] == 0
 
 
+def test_delp_reader_passages_check_document_not_interpretation():
+    statement = "un passage dit « first passage », un autre « second passage »."
+    state = {"raw_text": "first passage\n\nsecond passage"}
+    assert census.delp_reader_passages_verdict(state, statement) == "true"
+    assert (
+        census.delp_reader_passages_verdict({"raw_text": "first passage"}, statement)
+        == "false"
+    )
+    assert census.delp_reader_passages_verdict({}, statement) == "unknown"
+    assert census.delp_reader_passages_verdict(state, "« first passage »") == "unknown"
+    truncated = "« first passage » et « second […] »"
+    assert census.delp_reader_passages_verdict(state, truncated) == "unknown"
+
+
 def _state(applied):
     return {
         "identified_arguments": {"a": "first", "b": "second"},

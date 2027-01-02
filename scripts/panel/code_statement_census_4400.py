@@ -437,6 +437,27 @@ def delp_strict_exclusion_verdict(state: Mapping[str, Any], statement: str) -> s
     return "unknown" if incomplete else "true"
 
 
+def delp_reader_passages_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check quoted reader passages against text, not their DeLP interpretation."""
+    document = state.get("raw_text")
+    quotes = re.findall(r"«\s*(.*?)\s*»", statement, flags=re.DOTALL)
+    if not isinstance(document, str) or not document.strip() or len(quotes) < 2:
+        return "unknown"
+    normalized = " ".join(document.split())
+    verdicts = []
+    for quote in quotes:
+        words = " ".join(quote.split())
+        if not words or "[…]" in words or "..." in words or "…" in words:
+            verdicts.append("unknown")
+        else:
+            verdicts.append("true" if words in normalized else "false")
+    return (
+        "false"
+        if "false" in verdicts
+        else "unknown" if "unknown" in verdicts else "true"
+    )
+
+
 def delp_recorded_answers_verdict(state: Mapping[str, Any], statement: str) -> str:
     """Check named YES/NO answers only, not strict exclusion or dialectic."""
     markers = re.findall(
@@ -1725,6 +1746,8 @@ def writer_boundary_screen(
             elif capability == "delp_reasoning":
                 verdict = delp_recorded_answers_verdict(state, finding.statement)
                 counts[f"{prefix}_recorded_answers_{verdict}"] += 1
+                verdict = delp_reader_passages_verdict(state, finding.statement)
+                counts[f"{prefix}_document_passages_{verdict}"] += 1
     return counts
 
 
