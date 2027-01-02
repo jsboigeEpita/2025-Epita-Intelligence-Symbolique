@@ -169,6 +169,39 @@ def vote_value_coverage(vote):
             f"option {options.index(value) + 1}" if value in options else escape(value)
         )
 
+    if isinstance(game, dict):
+        for entry in game.get("single_player", []):
+            counts["condorcet_moves_seen"] += 1
+            if not isinstance(entry, dict) or set(entry) != {
+                "player",
+                "reports",
+                "winner",
+            }:
+                continue
+            expected = (
+                f"(participant : {escape(entry['player'])}; "
+                f"option déclarée : {option(entry['reports'])}; "
+                f"option retenue : {option(entry['winner'])})"
+            )
+            counts["condorcet_moves_checked"] += 1
+            counts["missing_condorcet_moves"] += expected not in text
+        for entry in game.get("coalitions", []):
+            counts["condorcet_coalitions_seen"] += 1
+            if (
+                not isinstance(entry, dict)
+                or set(entry) != {"players", "report", "winner"}
+                or not isinstance(entry["players"], list)
+            ):
+                continue
+            expected = (
+                "(participants : "
+                + " ; ".join(escape(p) for p in entry["players"])
+                + f"; option déclarée : {option(entry['report'])}; "
+                + f"option retenue : {option(entry['winner'])})"
+            )
+            counts["condorcet_coalitions_checked"] += 1
+            counts["missing_condorcet_coalitions"] += expected not in text
+
     borda = game.get("borda") if isinstance(game, dict) else None
     if isinstance(borda, dict):
         for entry in borda.get("single_player", []):

@@ -3,6 +3,38 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
+def test_condorcet_association_control_detects_changed_winner(monkeypatch):
+    vote = {
+        "game": {
+            "options": ["Alpha", "Beta"],
+            "single_player": [{"player": "A", "reports": "Alpha", "winner": "Beta"}],
+            "coalitions": [
+                {"players": ["A", "B"], "report": "Beta", "winner": "Alpha"}
+            ],
+        }
+    }
+    counts = replay.vote_value_coverage(vote)
+    assert counts["condorcet_moves_seen"] == counts["condorcet_moves_checked"] == 1
+    assert (
+        counts["condorcet_coalitions_seen"]
+        == counts["condorcet_coalitions_checked"]
+        == 1
+    )
+    assert (
+        counts["missing_condorcet_moves"] == counts["missing_condorcet_coalitions"] == 0
+    )
+    original = replay.strategic_vote_section
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace("option retenue : option 2", "option retenue : option 1")
+            for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_condorcet_moves"] == 1
+
+
 def test_vote_coverage_detects_swapped_coalition_ballots(monkeypatch):
     vote = {
         "game": {
