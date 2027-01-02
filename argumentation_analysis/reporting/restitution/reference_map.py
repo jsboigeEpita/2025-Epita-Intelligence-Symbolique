@@ -688,9 +688,14 @@ def reader_fallacy_reason(value: Any) -> str:
             sentence,
             re.I,
         )
-        if not child_navigation:
-            # A word such as « taxonomie » or « nœud » can also belong to the
-            # argument itself; it is not sufficient evidence for deletion.
+        if not child_navigation or not re.search(
+            r"\b(?:ne\s+)?(?:décrit|décrivent|précise|s['’]applique(?:nt)?|"
+            r"instanci\w*)\b",
+            sentence,
+            re.I,
+        ):
+            # Child references and taxonomy terms alone do not establish that
+            # the sentence is navigation rather than part of the argument.
             kept.append(sentence)
             continue
         # When navigation is only a trailing subordinate clause, retain the

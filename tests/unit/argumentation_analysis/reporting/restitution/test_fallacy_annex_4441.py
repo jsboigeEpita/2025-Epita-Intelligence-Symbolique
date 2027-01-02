@@ -207,6 +207,10 @@ def test_reason_keeps_ambiguous_substantive_sentences():
         )
         == "Les enfants du village sont témoins directs."
     )
+    reason = "Le témoin est absent. Les enfants plus spécifiques sont exclus du récit."
+    assert reader_fallacy_reason(reason) == reason
+    mixed = "Le témoin est absent, sans que ses enfants plus spécifiques soient entendus."
+    assert reader_fallacy_reason(mixed) == mixed
 
 
 def test_judge_and_report_include_the_inventory_without_a_map():
