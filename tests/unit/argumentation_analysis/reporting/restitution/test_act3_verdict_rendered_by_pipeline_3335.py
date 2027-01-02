@@ -28,6 +28,11 @@ coding instruction.
 Everything here is offline: an injectable async LLM stub, real
 ``UnifiedAnalysisState`` objects, no JVM, no network, no paid call.
 
+Since #4475 the reader and the writer no longer get the same sentence: the
+writer is still handed the verdict (``_VERDICT``), the reader gets the scored
+arguments told in plain words (``_PRINTED``). What is removed from the prose
+has not moved.
+
 Born-red note: every symbol imported at module level already exists on the
 father, so the father COLLECTS and these redden on their assertions (the
 verdict heading and sentence are spelled out as literals here rather than
@@ -54,18 +59,24 @@ _SOURCE_CHARS = 12_000
 #: « pertinent » — never in their display labels.
 _VIRTUES = ("pertinence", "refutation_constructive", "redondance_faible")
 
-#: The sentence the pipeline hands the reader for ``_state()``: the three
-#: crowned virtues, each with its measured base. Spelled out, because this is
-#: what the DoD asks to find byte-for-byte in the render.
+#: The sentence the WRITER is handed for ``_state()``: the three crowned
+#: virtues, each with its measured base.
 _VERDICT = (
     "Le discours tient sur pertinence (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités) ; "
     "réfutation constructive (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités) ; "
     "faible redondance (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités)."
 )
 
-#: The heading the grafted passage carries. « (chiffres du pipeline) » left it
-#: with #4115: the reader has no pipeline to be told about.
+#: The heading the prompt names.
 _VERDICT_HEADING = "Verdict sur les vertus"
+
+#: What the READER gets for the same state (#4475), spelled out: this is what
+#: the DoD asks to find byte-for-byte in the render.
+_PRINTED_HEADING = "**Qualité des arguments notés**"
+_PRINTED = (
+    "Les 8 arguments relevés ont tous été notés : 7 sur 8 restent dans leur "
+    "sujet, répondent à une objection et se répètent peu."
+)
 
 #: R1132a's shape, synthetic (model prose, no corpus sentence): the paraphrase
 #: and the pipeline's own closing clause, in one beat.
@@ -118,7 +129,8 @@ class TestThePipelineRendersTheVerdict:
         """The DoD's preferred branch: the pre-computed sentence reaches the
         reader exactly, base included."""
         result = _act3(_WOVEN_R1132, _state())
-        assert _VERDICT in result.narrative, result.narrative
+        assert _PRINTED in result.narrative, result.narrative
+        assert _VERDICT not in result.narrative
 
     def test_the_paraphrase_and_its_closing_clause_are_removed(self):
         result = _act3(_WOVEN_R1132, _state())
@@ -134,7 +146,7 @@ class TestThePipelineRendersTheVerdict:
         result = _act3(_WOVEN_R1131, _state())
         assert "surtout" not in result.narrative, result.narrative
         assert "souvent" not in result.narrative, result.narrative
-        assert _VERDICT in result.narrative
+        assert _PRINTED in result.narrative
 
     def test_the_statement_is_recorded_with_counts_never_the_sentence(self):
         """#3249 — a motive is a code literal: act, motive, count."""
@@ -153,7 +165,8 @@ class TestThePipelineRendersTheVerdict:
 
     def test_the_grafted_passage_says_whose_figures_they_are(self):
         result = _act3(_WOVEN_R1132, _state())
-        assert f"**{_VERDICT_HEADING}**" in result.narrative
+        assert f"{_PRINTED_HEADING}\n{_PRINTED}" in result.narrative
+        assert _VERDICT_HEADING not in result.narrative
 
 
 class TestThePromptStopsAskingForACopy:
@@ -172,9 +185,8 @@ class TestThePromptStopsAskingForACopy:
         assert "sans guillemets" not in prompt
         assert "VERDICT PRÉ-CALCULÉ" not in prompt
 
-    def test_the_sentence_handed_to_the_writer_is_the_reader_sentence(self):
-        """The producer hands over what the reader will see — bare, no
-        instruction prefix riding the sentence (#3159/#3319 substance)."""
+    def test_the_sentence_handed_to_the_writer_is_bare(self):
+        """No instruction prefix rides the sentence (#3159/#3319 substance)."""
         sentence = discourse_virtue_sentence(
             build_act3_evidence(_state()).quality_strengths
         )
@@ -206,7 +218,8 @@ class TestTheAbsentBranchIsUntouched:
 
     def test_nothing_is_grafted_when_no_virtue_reaches_the_bar(self):
         result = _act3(_WOVEN_R1132, _state(top_holders=2))
-        assert _VERDICT_HEADING not in result.narrative
+        assert _PRINTED_HEADING not in result.narrative
+        assert "arguments relevés" not in result.narrative
         assert "act3_verdict_restatement" not in result.degraded
         # The writer's own prose is left exactly as woven.
         assert "Le discours a de vraies qualités" in result.narrative
@@ -237,7 +250,7 @@ class TestTheDetectionIsBounded:
         result = _act3(woven, _state())
         assert "de vraies qualités" in result.narrative, result.narrative
         assert "Le lecteur préservera ce qui reste pertinent" in result.narrative
-        assert _VERDICT in result.narrative
+        assert _PRINTED in result.narrative
 
     def test_a_recommendation_naming_the_same_virtues_survives(self):
         woven = (

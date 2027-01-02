@@ -6,7 +6,8 @@ Three pieces, ONE rule (``core.detection_placement``):
   characters or more, found exactly once (the rule of #2968);
 * the TARGET — set only when EVERY located passage falls in the same
   argument (#1019: two candidates mean no target);
-* the NAMED block — the writer is told what was found, not only how many.
+* the NAMED finding — the writer is told what was found and where, never a
+  count; what no passage shows stays in the record (#4322).
 
 Invented text throughout: no corpus sentence, opaque ids only.
 """
@@ -217,26 +218,35 @@ class TestAct2NamesTheFindings:
         assert finding.passage == _WIND
         assert finding.reason == UNATTACHED_REASON_OUTSIDE
 
-    def test_the_prompt_carries_the_name_and_the_reason(self):
-        """The writer used to receive a count; it now receives the
-        finding."""
+    def test_the_writer_receives_the_finding_with_its_passage(self):
+        """The writer used to receive a count; it now receives the finding, as
+        long as a passage of the document shows it (#4322)."""
+        state, _, _ = _state()
+        state.add_fallacy(
+            fallacy_type="Appel sans preuve",
+            justification="Le texte invoque « Le vent de la plaine passait "
+            "sans rien demander. » pour decrire un climat.",
+            family="Insuffisance",
+        )
+        prompt = _assemble_act2_prompt(build_act2_evidence(state))
+        assert "Appel sans preuve" in prompt
+        assert "Insuffisance" in prompt
+        assert _WIND in prompt
+        assert "DÉTECTIONS NON RATTACHÉES" not in prompt
+        assert UNATTACHED_REASON_OUTSIDE not in prompt
+
+    def test_a_finding_nothing_in_the_text_shows_stays_in_the_record(self):
+        """Neither argument nor passage: the writer has nothing to point at."""
         state, _, _ = _state()
         state.add_fallacy(
             fallacy_type="Appel sans preuve",
             justification="Une justification sans aucun mot du document.",
             family="Insuffisance",
         )
-        prompt = _assemble_act2_prompt(build_act2_evidence(state))
-        assert "DÉTECTIONS NON RATTACHÉES" in prompt
-        assert "Appel sans preuve" in prompt
-        assert "Insuffisance" in prompt
-        assert "aucune citation du texte n'est donnée" in prompt
-        assert (
-            "Aucun argument cible n'a pu être résolu ni rattaché à un mouvement "
-            "pour ces détections." in prompt
-        )
-        assert "Si tu les évoques, dis-le honnêtement" not in prompt
-        assert "ne leur invente NI cible" not in prompt
+        evidence = build_act2_evidence(state)
+        (finding,) = evidence.unattached_findings
+        assert finding.reason == UNATTACHED_REASON_NO_PASSAGE
+        assert "Appel sans preuve" not in _assemble_act2_prompt(evidence)
 
 
 class TestConversationalLane:

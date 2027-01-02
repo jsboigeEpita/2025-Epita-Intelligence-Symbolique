@@ -4191,6 +4191,18 @@ def _write_external_modal_solver_to_state(
     """
     if not output or not isinstance(output, dict):
         return
+    # #4454: the « not asked » answer is not a verdict — the lane decided
+    # nothing (the base holds no modal operator), so the state gets nothing.
+    # The sibling phase keeps its own record of the question that was not
+    # asked; this writer stays silent and says why it wrote nothing.
+    modal_status = output.get("modal_status")
+    if isinstance(modal_status, str) and modal_status.startswith("not-asked:"):
+        logger.info(
+            "External modal solver: %s — no verdict was decided, nothing is "
+            "written to the state (#4454).",
+            modal_status,
+        )
+        return
     formulas = output.get("formulas", [])
     if not isinstance(formulas, list):
         formulas = []

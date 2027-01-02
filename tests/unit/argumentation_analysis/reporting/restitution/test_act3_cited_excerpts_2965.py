@@ -6,17 +6,17 @@ of them: its only five excerpts were the first five units in insertion
 order — the opening of the document — which it cites nowhere. The writer
 was told to "cite the central claim" and handed the first five units.
 
-The repair has two halves, both measured against the falsified premise
-that a writer joins an id to its unit across a long prompt (it does not —
-4 of 5 samples, R1071):
+The repair: ``claim_excerpts`` follows the citations, in salience order
+(the vote's winner first, then ranked-salience anchors, then the remaining
+citation populations of #2974's ``cited_unit_ids``), keyed by opaque id, each
+text capped at ``CITED_UNIT_TEXT_CAP`` — the same budget Act II allocates its
+cited units. The dict head fills only unused budget. A writer does not join an
+id to its unit across a long prompt (4 of 5 samples, R1071), so the text
+travels with the key.
 
-1. ``claim_excerpts`` follows the citations, in salience order (winner
-   first, then ranked-salience anchors, then the remaining citation
-   populations of #2974's ``cited_unit_ids``), keyed by opaque id, each
-   text capped at ``CITED_UNIT_TEXT_CAP`` — the same budget Act II
-   allocates its cited units. The dict head fills only unused budget.
-2. The governance line carries the winner's referent ITSELF (capped
-   text); the id stays unprinted on that line.
+The second half — the winner's text on the governance line — left with that
+line (#4322): the vote still chooses which passage comes first, and no act
+tells it.
 
 Privacy: invented filler, opaque ids, no corpus sentence. Deterministic:
 no JVM, no LLM.
@@ -105,12 +105,6 @@ def _cited_outside_head() -> SimpleNamespace:
     )
 
 
-def _governance_line(prompt: str) -> str:
-    lines = [ln for ln in prompt.splitlines() if "GOUVERNANCE :" in ln]
-    assert lines, "the prompt carries no governance line"
-    return lines[0]
-
-
 class TestTheExcerptsFollowTheCitations:
     def test_cited_units_outside_the_head_reach_the_prompt(self) -> None:
         """The issue's witness: winner, salience anchor and targets all sit
@@ -192,25 +186,3 @@ class TestTheExcerptsFollowTheCitations:
         not passed); the citation machinery fabricates nothing."""
         prompt = build_act3_prompt(build_act3_evidence(_state()))
         assert "aucune revendication extraite" in prompt
-
-
-class TestTheGovernanceLineCarriesTheReferent:
-    def test_the_line_carries_the_winners_text_not_its_id(self) -> None:
-        """The falsified premise, closed: the referent travels ON the line,
-        the id stays unprinted there — on main the line printed « arg_6 »
-        and no text, and the writer described the winner by role only."""
-        prompt = build_act3_prompt(build_act3_evidence(_cited_outside_head()))
-        line = _governance_line(prompt)
-        assert "doctrine du contrôle local" in line
-        assert "« arg_6 »" not in line
-
-    def test_a_winner_without_joinable_text_keeps_the_role_only_line(self) -> None:
-        """Honest absence: a winner that is not an extracted unit has no
-        text to carry — the line keeps its role-only wording (green on
-        main by construction: the absence guard)."""
-        state = _cited_outside_head()
-        state.governance_decisions[0]["winner"] = "opt_x"
-        prompt = build_act3_prompt(build_act3_evidence(state))
-        line = _governance_line(prompt)
-        assert "« opt_x »" in line
-        assert "DÉCRIS" in line

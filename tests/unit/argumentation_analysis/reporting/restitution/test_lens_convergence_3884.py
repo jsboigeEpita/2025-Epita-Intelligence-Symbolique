@@ -669,11 +669,11 @@ def test_the_beat_that_designates_the_passage_receives_the_sentence(
     assert not paragraph.startswith("#")
 
 
-def test_the_closing_paragraph_comes_after_the_count_line(
+def test_the_closing_paragraph_comes_last(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
-    """The placement is named: one closing paragraph, after the render
-    contract's count line (the #3858 precedent)."""
+    """The placement is named: one closing paragraph, after everything the
+    writer wrote."""
     import asyncio
 
     prompts: list[str] = []
@@ -683,10 +683,9 @@ def test_the_closing_paragraph_comes_after_the_count_line(
         return await _write(prompts, prompt)
 
     act = asyncio.run(build_act2_narrative(_bag(state), llm_callable=llm)).narrative
-    count_at = act.rfind("(Compte du récit")
-    heading_at = act.find("### Lectures convergentes")
-    assert count_at >= 0
-    assert heading_at > count_at
+    written = asyncio.run(_write([], "")).rstrip()
+    assert act.startswith(written)
+    assert act[len(written) :].lstrip().startswith("### Lectures convergentes")
 
 
 def test_the_graft_is_idempotent(lc: Any) -> None:
@@ -761,6 +760,8 @@ def test_the_new_motif_is_archived_with_the_fabrication_notes() -> None:
 def test_the_coverage_of_a_discriminating_nothing_lens_is_not_a_finding(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
+    """A lens that distinguished nothing in the text is a coverage: it stays in
+    the record, and the writer is told nothing of it (#4322)."""
     state = _state(
         # #4301 — a modal base holds a modal operator: without one the
         # entry was never a modal question, and no axis speaks of it.
@@ -769,27 +770,12 @@ def test_the_coverage_of_a_discriminating_nothing_lens_is_not_a_finding(
     evidence = build_act2_evidence(state)
     kinds = [finding.kind for finding in evidence.formal_findings]
     assert "modal" not in kinds
-    assert [finding.kind for finding in evidence.lens_coverage] == ["modal"]
+    (coverage,) = evidence.lens_coverage
+    assert coverage.kind == "modal"
+    assert "consistante" in coverage.verdict
     prompt = build_act2_prompt(evidence)
-    assert "COUVERTURE DES AXES" in prompt
-
-
-def test_the_coverage_line_says_what_the_axis_examined(
-    synthetic_ledger: Dict[str, Any],
-) -> None:
-    """A coverage is not a bare verdict: it carries the derivation, or its
-    honest absence — the reader must know WHAT was examined."""
-    state = _state(
-        # #4301 — a modal base holds a modal operator: without one the
-        # entry was never a modal question, and no axis speaks of it.
-        modal_analysis_results=[{"valid": True, "message": "ok", "formulas": ["<>p"]}],
-    )
-    evidence = build_act2_evidence(state)
-    prompt = build_act2_prompt(evidence)
-    coverage = prompt.split("COUVERTURE DES AXES")[1]
-    assert "logique modale" in coverage
-    assert "testé" in coverage
-    assert "consistante" in coverage
+    for words in ("COUVERTURE DES AXES", "logique modale", "consistante"):
+        assert words not in prompt, words
 
 
 def test_a_discriminating_finding_stays_a_finding(

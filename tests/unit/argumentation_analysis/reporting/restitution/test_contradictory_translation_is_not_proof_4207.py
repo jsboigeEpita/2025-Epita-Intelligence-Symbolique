@@ -363,17 +363,17 @@ class TestSatisfiableOnlyState:
     def _state():
         return _state(pl=_pl_consistent(2), fol=_fol_consistent(1), reading=True)
 
-    def test_act2_tells_the_consistent_sets_with_the_new_word(self):
+    def test_the_record_holds_the_consistent_sets_with_the_new_word(self):
         evidence = build_act2_evidence(self._state())
         pl = [f for f in evidence.formal_findings if f.kind == "pl"]
+        # the wording replaced is the only PL change: no « inférence » left
         assert [f.verdict for f in pl] == ["2 jeux de phrases PL consistants"]
         fol = [f for f in evidence.formal_findings if f.kind == "fol"]
         assert [f.verdict for f in fol] == ["1 théorie FOL consistante"]
+        # A consistent set distinguishes no passage: the writer is told nothing.
         prompt = build_act2_prompt(evidence)
-        assert "2 jeux de phrases PL consistants" in prompt
-        # the wording replaced is the only PL change: no « inférence » left
-        assert "inférence PL" not in prompt and "inférences PL" not in prompt
-        assert "inférence" not in pl[0].verdict
+        assert "jeux de phrases PL" not in prompt
+        assert "théorie FOL" not in prompt
 
     def test_the_pl_role_is_non_discriminant_in_jeux_de_phrases(self):
         assignments = classify_specialist_roles(self._state())

@@ -7,7 +7,8 @@ in the same breath, asserted that the cycle had **no external anchor**
 recorded support coming from OUTSIDE the cycle contradicts it, and the absence
 of a recorded support is not proof that no anchor exists. The sentence went
 into the Act III prompt — the writers were handed a claim the record does not
-support.
+support. They now receive the reader's sentence alone (#4322); the statement
+stays in the annex.
 
 The repair states the cycle and nothing more, and names the recorded external
 support when the record holds one (a recorded fact, read from the edges).
@@ -16,6 +17,8 @@ Synthetic atoms only (privacy HARD): no corpus text, no LLM, no JVM.
 """
 
 from __future__ import annotations
+
+import pytest
 
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
@@ -108,28 +111,6 @@ class TestTheCycleClaimsNoAbsence:
         assert _ABSENCE not in finding.reader_statement
         assert "Premier passage" in finding.reader_statement
 
-    def test_the_prompt_carries_no_absence_claim(self) -> None:
-        """The structured statement reaches the writers: the prompt must not
-        carry the claim the record does not support. Here the cycle is held
-        (prop_gamma supports prop_alpha), so the statement reaches the writers
-        without the figure (review of #4416)."""
-        prompt = build_act3_prompt(
-            build_act3_evidence(
-                _state(
-                    [
-                        ["prop_alpha", "prop_beta"],
-                        ["prop_beta", "prop_alpha"],
-                        ["prop_gamma", "prop_alpha"],
-                    ],
-                    [["prop_alpha", "prop_beta"]],
-                )
-            )
-        )
-        assert _ABSENCE not in prompt
-        assert "autorité circulaire" not in prompt
-        assert "se soutiennent mutuellement" in prompt
-        assert "prop_gamma" in prompt
-
 
 _FIGURE = "autorité circulaire"
 _MUTUAL = "se soutiennent mutuellement"
@@ -170,29 +151,22 @@ class TestAHeldCycleIsNotACircularAuthority:
         finding = _finding([], [["prop_alpha", "prop_beta"]])
         assert _FIGURE in finding.statement
 
-    def test_the_held_form_reaches_the_writers_without_the_words(self) -> None:
-        prompt = build_act3_prompt(
-            build_act3_evidence(
-                _state(
-                    [
-                        ["prop_alpha", "prop_beta"],
-                        ["prop_beta", "prop_alpha"],
-                        ["prop_gamma", "prop_alpha"],
-                    ],
-                    [["prop_alpha", "prop_beta"]],
-                )
+    @pytest.mark.parametrize(
+        "outside", [[], [["prop_gamma", "prop_alpha"]]], ids=["free", "held"]
+    )
+    def test_the_writer_reads_the_two_passages_and_no_figure(self, outside) -> None:
+        """#4322 — the writer receives the sentence kept for a reader: the two
+        passages, quoted. The figure, the names of the units and the claim the
+        record does not support stay out, whether the cycle is held or not."""
+        evidence = build_act3_evidence(
+            _state(
+                [["prop_alpha", "prop_beta"], ["prop_beta", "prop_alpha"], *outside],
+                [["prop_alpha", "prop_beta"]],
             )
         )
-        assert _FIGURE not in prompt
-        assert _MUTUAL in prompt
-
-    def test_the_figure_reaches_the_writers_when_nothing_is_recorded(self) -> None:
-        prompt = build_act3_prompt(
-            build_act3_evidence(
-                _state(
-                    [["prop_alpha", "prop_beta"], ["prop_beta", "prop_alpha"]],
-                    [["prop_alpha", "prop_beta"]],
-                )
-            )
-        )
-        assert _FIGURE in prompt
+        (finding,) = evidence.structured_findings
+        prompt = build_act3_prompt(evidence)
+        assert finding.reader_statement
+        assert finding.reader_statement in prompt
+        for words in (_ABSENCE, _FIGURE, _MUTUAL):
+            assert words not in prompt, words

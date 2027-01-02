@@ -14,6 +14,11 @@ SPASS when registered) on NL-SHAPED formulas — underscored compound atoms,
 ``=>`` connectives, NO declarations — and asserts a DECIDED verdict
 (``valid`` is ``True``/``False``, never ``None``).
 
+Every base that expects a verdict carries a modal operator (#4454): since
+that repair the lane answers ``not-asked:no-modal-operator`` on a base
+without one, and its answer is asked for in
+``test_external_modal_solver_decides_4454.py``, next to this file.
+
 Anti-théâtre #1019: where the JVM is available (ai-01, po-2025, CI) this
 must pass GREEN; the ``jvm_session`` autouse fixture in conftest skips
 cleanly where the JVM cannot start. A skip-everywhere outcome = re-théâtre.
@@ -46,9 +51,15 @@ NL_CONSISTENT_FORMULAS = [
     "[](rain => heavy_rain)",
     "rain",
 ]
+# #4454: an inconsistent probe carries a modal operator — one box, one
+# diamond, no nesting. A base without an operator is no longer a modal
+# question for this lane (it answers ``not-asked:no-modal-operator`` and
+# calls no solver), so ``heavy_rain`` / ``!heavy_rain`` alone decides
+# nothing any more. The first formula still has no ``=``: the discriminant
+# of #2993 is kept.
 NL_INCONSISTENT_FORMULAS = [
-    "heavy_rain",
-    "!heavy_rain",
+    "[](heavy_rain)",
+    "<>(!heavy_rain)",
 ]
 
 
@@ -138,11 +149,13 @@ class TestTweetyFallbackDecidesConsistency:
         monkeypatch.delitem(jvm_setup.EXTERNAL_TOOL_PATHS, "spass", raising=False)
         result = await _invoke_external_modal_solver(
             "ignored raw corpus",
-            {"phase_modal_output": {"formulas": ["p", "!p"]}},
+            # The probe carries an operator (#4454): ``p`` / ``!p`` alone is
+            # not a modal question, and the lane no longer asks the fallback.
+            {"phase_modal_output": {"formulas": ["[](p)", "<>(!p)"]}},
         )
         assert result.get("solver") == "tweety"
         assert result.get("valid") is False, (
-            f"R1076 REGRESSION: the Tweety fallback must DECIDE p/!p "
+            f"R1076 REGRESSION: the Tweety fallback must DECIDE [](p)/<>(!p) "
             f"inconsistent (a real rejection); got "
             f"valid={result.get('valid')!r}, message={result.get('message')!r}."
         )

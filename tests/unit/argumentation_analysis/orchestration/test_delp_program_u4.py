@@ -236,9 +236,9 @@ def _delp_invoke(input_text, context):
 @pytest.mark.jpype
 class TestTranslatedProgramProducesVerdict:
     """Test 2 of the issue's witness: with fake translator replies for the
-    planted text, delp_query_results holds one decided query and the Act III
-    prompt carries the DeLP line. Red on main (no producer existed: the
-    phase returned unavailable, 0 results)."""
+    planted text, delp_query_results holds one decided query and Act III
+    receives it. Red before #3546 (no producer existed: the phase returned
+    unavailable, 0 results)."""
 
     def _invoke(self, program_text):
         with patch(
@@ -261,7 +261,9 @@ class TestTranslatedProgramProducesVerdict:
             f"got {answers!r}"
         )
 
-    def test_the_verdict_reaches_the_act3_prompt(self):
+    def test_the_verdict_reaches_the_annex_and_its_passages_the_writer(self):
+        """The annex states the verdict; the writer receives the two passages
+        behind it, in the document's words, and never the query (#4322)."""
         result = self._invoke(PLANTED_PROGRAM_WITH_SPECIFIC)
         from types import SimpleNamespace
 
@@ -276,7 +278,32 @@ class TestTranslatedProgramProducesVerdict:
 
         real = UnifiedAnalysisState("3546 planted permit probe")
         _write_delp_to_state(result, real, {})
+        for_it, against_it, the_case = (
+            sentence + "." for sentence in PLANTED_TEXT[:-1].split(". ")
+        )
+        for_it = for_it.removeprefix("Note on the building permit: ")
         stub = SimpleNamespace(
+            raw_text=PLANTED_TEXT,
+            formal_synthesis_reports=[
+                {
+                    "phase_results": {
+                        "delp_reasoning": {
+                            "program": PLANTED_PROGRAM_WITH_SPECIFIC,
+                            "query_results": result["query_results"],
+                            # One entry per program line.
+                            "program_sources": [["arg3"]] * 3 + [["arg1"], ["arg2"]],
+                        },
+                        "extract": {
+                            "arguments": [
+                                {"id": f"arg{n}", "text": quote, "source_quote": quote}
+                                for n, quote in enumerate(
+                                    (for_it, against_it, the_case), start=1
+                                )
+                            ]
+                        },
+                    }
+                }
+            ],
             identified_arguments={},
             identified_fallacies={},
             argument_quality_scores={},
@@ -290,14 +317,14 @@ class TestTranslatedProgramProducesVerdict:
             debate_transcripts=[],
         )
         evidence = build_act3_evidence(stub)
-        capabilities = [f.capability for f in evidence.structured_findings]
-        assert (
-            "delp_reasoning" in capabilities
-        ), "the DeLP verdict finding must be part of the Act III evidence"
+        (finding,) = [
+            f for f in evidence.structured_findings if f.capability == "delp_reasoning"
+        ]
+        assert "renversée" in finding.statement and PLANTED_QUERY in finding.statement
         prompt = build_act3_prompt(evidence)
-        assert (
-            "défaisable" in prompt and "renversée" in prompt
-        ), "the Act III prompt must carry the DeLP line (a decided query)"
+        assert f"« {for_it[:-1]} »" in prompt and f"« {against_it[:-1]} »" in prompt
+        assert finding.reader_statement in prompt
+        assert PLANTED_QUERY not in prompt and "renversée" not in prompt
 
 
 @pytest.mark.jpype

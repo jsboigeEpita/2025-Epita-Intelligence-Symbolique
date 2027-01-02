@@ -41,16 +41,11 @@ coordinator's seat (#3243 precedent).
 
 from __future__ import annotations
 
-import ast
 import os
 from pathlib import Path
 
 import pytest
 
-from argumentation_analysis.reporting.restitution import (
-    act2_narrative_plugin,
-    act3_conclusion_plugin,
-)
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.reporting.restitution.cited_units import (
     governance_origin,
@@ -111,8 +106,8 @@ class TestTheVoteOriginLabelSpeaksTheReadersFrench:
         assert origin == "le vote de la délibération"
 
     def test_the_shared_lead_carries_no_hyphenated_english(self) -> None:
-        """The one renderer both acts graft — fixing it fixes both prompts
-        (the R1110c base was 1 + 1 hyphenated tokens)."""
+        """The one renderer of the line (the R1110c base was 1 + 1 hyphenated
+        tokens). No act receives the line any more (#4322)."""
         _warning, lead = render_governance_lead(
             "social_choice",
             "option_a",
@@ -123,22 +118,6 @@ class TestTheVoteOriginLabelSpeaksTheReadersFrench:
         # Anti-pendulum: the vote itself stays spoken, as the deliberation's
         # choice — never hidden.
         assert "vote" in lead.lower()
-
-    def test_both_acts_route_through_the_one_renderer(self) -> None:
-        """The census's structural half: act2 AND act3 call the shared
-        renderer — one label, both prompts, no drift."""
-
-        def _calls_render(module: object) -> bool:
-            tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8-sig"))
-            return any(
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "render_governance_lead"
-                for node in ast.walk(tree)
-            )
-
-        assert _calls_render(act2_narrative_plugin)
-        assert _calls_render(act3_conclusion_plugin)
 
     def test_the_two_other_origin_labels_are_checked_the_same_way(self) -> None:
         """The census's remaining labels: French, no hyphenated English."""
@@ -207,12 +186,36 @@ class TestTheHierarchyInstructionNamesTheP1Role:
             build_act3_prompt,
         )
 
-        state = UnifiedAnalysisState("texte synthétique sans valeur de corpus")
-        prompt = build_act3_prompt(build_act3_evidence(state))
+        def prompt(**fields: object) -> str:
+            state = UnifiedAnalysisState("texte synthétique sans valeur de corpus")
+            for name, value in fields.items():
+                setattr(state, name, value)
+            return build_act3_prompt(build_act3_evidence(state))
+
+        target = "Le pont de la vallée doit être refait avant l'hiver."
+        attacker = "Le rapport ne relève aucun défaut sur le pont de la vallée."
+        ranked = prompt(
+            raw_text=f"{target} {attacker}",
+            identified_arguments={"arg_1": target, "arg_2": attacker},
+            argument_provenance={
+                "arg_1": {"source_quote": target},
+                "arg_2": {"source_quote": attacker},
+            },
+            dung_frameworks={
+                "fw": {
+                    "name": "verification_grounded",
+                    "arguments": ["arg_1", "arg_2"],
+                    "attacks": [["arg_2", "arg_1"]],
+                    "extensions": {"all_members": ["arg_2"]},
+                }
+            },
+        )
         # The HIÉRARCHIE instruction — the ordering site.
-        assert "les P1 (points décisifs) d'abord" in prompt
+        assert "les P1 (points décisifs) d'abord" in ranked
         # The QUESTION instruction — the verdict-derivation site.
-        assert "(les points décisifs, P1, d'abord)" in prompt
+        assert "(les points décisifs, P1, d'abord)" in ranked
+        # #4322 — nothing is ranked: neither site names a role nothing holds.
+        assert "P1" not in prompt()
 
 
 @pytest.mark.skipif(not _STORED_STATES, reason="no stored states on this seat")

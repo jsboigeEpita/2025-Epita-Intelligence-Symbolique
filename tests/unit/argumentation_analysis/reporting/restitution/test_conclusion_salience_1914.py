@@ -473,14 +473,15 @@ class TestReaderChair:
         assert sal.surplus.established == []
         assert sal.surplus.procedural_only
 
-    def test_prompt_carries_the_honest_refusal(self):
+    def test_nothing_of_our_own_accounting_reaches_the_writer(self):
+        """#4322 — what the run adds over a plain reading is a question about us:
+        the assessment stays in the record, the prompt holds none of it."""
         state = self._labels_and_counters_only_state()
-        prompt = build_act3_prompt(build_act3_evidence(state))
-        assert "SURPLUS MULTI-AGENTS" in prompt
-        assert "RIEN au-delà d'une lecture attentive" in prompt
-        assert "NE SONT PAS un surplus" in prompt
-        # the counters line itself must land in the procedural half
-        assert "PUREMENT PROCÉDURAL" in prompt
+        evidence = build_act3_evidence(state)
+        assert evidence.salience.surplus.procedural_only
+        prompt = build_act3_prompt(evidence)
+        for words in ("SURPLUS", "PROCÉDURAL", "lecture attentive"):
+            assert words not in prompt, words
 
 
 class TestBudget:
@@ -505,11 +506,9 @@ class TestActsConsumeTheSalience:
     def test_act3_evidence_and_prompt_carry_the_salience(self):
         """#1914 criterion 5 — the section assertions are anchored on data lines.
 
-        ``HIÉRARCHIE DU VERDICT`` and ``SURPLUS MULTI-AGENTS`` also live in the
-        consigne, and ``ÉTABLI`` is a substring of an unrelated data header
-        (``…ÉTABLISSENT``): all three were measured green with the matching data
-        block deleted (2026-09-29, ``main``). The anchors below are emitted by
-        the blocks themselves.
+        ``HIÉRARCHIE DU VERDICT`` also lives in the consigne: it was measured
+        green with the data block deleted (2026-09-29, ``main``). The anchors
+        below are emitted by the block itself.
         """
         evidence = build_act3_evidence(_violation_state())
         assert evidence.salience is not None
@@ -517,33 +516,30 @@ class TestActsConsumeTheSalience:
         prompt = build_act3_prompt(evidence)
         assert "- P1 [" in prompt
         assert "[tension]" in prompt
-        assert "ÉTABLI (ce qu'une lecture simple ne peut pas produire)" in prompt
-        assert "PUREMENT PROCÉDURAL (contexte, jamais un surplus)" in prompt
         assert "ancres" in prompt
 
-    def test_four_orders_directive_is_rendered(self):
+    def test_three_orders_directive_is_rendered(self):
+        """The fourth order, a solver's preference, left with the verdicts that
+        separate nothing in the text (#4322)."""
         prompt = build_act3_prompt(build_act3_evidence(_ns(_base())))
-        assert "QUATRE ORDRES DE JUGEMENT" in prompt
+        assert "TROIS ORDRES DE JUGEMENT" in prompt
         assert "VÉRITÉ FACTUELLE" in prompt
         assert "ACCEPTABILITÉ ARGUMENTATIVE" in prompt
         assert "EFFICACITÉ RHÉTORIQUE" in prompt
-        assert "PRÉFÉRENCE DE SOLVEUR" in prompt
+        assert "SOLVEUR" not in prompt
 
     def test_difference_is_structural_not_decorative(self):
         """The ± pair: same corpus, only what the axes settled differs.
 
-        The violation prompt can FOUND its verdict on a P1 finding and
-        claims established surplus; the settled prompt structurally cannot —
-        no P1 line, and the surplus block carries the honest refusal.
+        The violation prompt can FOUND its verdict on a P1 finding; the
+        settled prompt structurally cannot: it holds no P1 line.
         """
         violation = build_act3_prompt(build_act3_evidence(_violation_state()))
         settled = build_act3_prompt(build_act3_evidence(_settled_state()))
         # the rendered DATA line (a ranked finding), not the consigne text
         # which legitimately mentions "les P1 d'abord".
         assert "- P1 [" in violation
-        assert "RIEN au-delà d'une lecture attentive" not in violation
         assert "- P1 [" not in settled
-        assert "RIEN au-delà d'une lecture attentive" in settled
         # the Dung-excluded argument keeps its corpus presence in both
         # states — the claim excerpt renders in Acte III, only the ranked
         # line disappears (canary discipline; act3 surfaces the claim TEXT,

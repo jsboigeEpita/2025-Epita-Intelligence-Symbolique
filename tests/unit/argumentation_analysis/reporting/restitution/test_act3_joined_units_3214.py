@@ -257,12 +257,12 @@ class TestTheControlsStayGreen:
         assert "arg_999" not in joined
         assert joined == {"arg_2"}
 
-    def test_no_join_says_so(self):
-        """#1667's rule: an empty section and a missing section read the same
-        to the writer — the block renders its honest absence."""
-        prompt = build_act3_prompt(build_act3_evidence(_joined_state(attacks=())))
-        assert "[REVENDICATIONS PESÉES PAR L'ACTE II" in prompt
-        assert "aucune unité pesée par l'Acte II ne rejoint les citations" in prompt
+    def test_no_join_prints_no_block(self):
+        """#4322 — a section with nothing left goes with its heading: « no unit
+        joins » is a sentence about our map, not about the document."""
+        evidence = build_act3_evidence(_joined_state(attacks=()))
+        assert evidence.joined_excerpts == []
+        assert "REVENDICATIONS PESÉES" not in build_act3_prompt(evidence)
 
     def test_existing_citation_order_is_unchanged(self):
         """DoD box 3: the claims list names the same units, in the same

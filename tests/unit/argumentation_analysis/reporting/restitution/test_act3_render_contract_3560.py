@@ -10,7 +10,7 @@ ASPIC+ 0/5) — a silent loss, with no count beside it.
 The contract, modelled on #3580's Act II contract and bounded by what #3580
 learned:
 
-* the prompt carries ONE clause per lens, teaching the counted form;
+* the prompt asks for no count: it carried one clause per lens until #4322;
 * the producer states the population handed over, per lens — structure ONLY,
   never a « treated » count: no lexical measure of « rendered » is proven on
   this channel (64b's probes read 0 of 10 and were classed an unproven
@@ -49,9 +49,6 @@ from .test_act3_conclusion_plugin import (
 _BIPOLAR_NAME = "les relations de soutien entre arguments"
 _ASPIC_NAME = "l'argumentation défaisable"
 
-#: The clause marker the prompt carries, once per lens.
-_CLAUSE_MARK = "CONSTATS FORMELS"
-
 
 def _two_lens_state() -> SimpleNamespace:
     """A state carrying findings of TWO lenses (bipolar + ASPIC+).
@@ -81,25 +78,15 @@ def _counted_sentence(*clauses: str) -> str:
     return _WOVEN_CONCLUSION + "\n\n" + " ".join(clauses)
 
 
-class TestThePromptContract:
-    """The prompt carries one clause per lens (the decision, point 1)."""
+class TestThePromptAsksForNoCount:
+    """The writer receives the findings and no clause on counting them (#4322):
+    a sentence about what it did not use speaks of us, not of the text."""
 
-    def test_one_clause_per_lens(self) -> None:
-        prompt = build_act3_prompt(build_act3_evidence(_two_lens_state()))
-        assert prompt.count(_CLAUSE_MARK) == 2
-        assert _BIPOLAR_NAME in prompt
-        assert _ASPIC_NAME in prompt
-
-    def test_the_clause_teaches_the_counted_form(self) -> None:
-        prompt = build_act3_prompt(build_act3_evidence(_two_lens_state()))
-        # The form is taught WHOLE — never split across a line break, or the
-        # writer copies the break.
-        assert "non repris sur 1" in prompt
-        assert "non\n  repris" not in prompt
-
-    def test_a_state_without_formal_findings_carries_no_clause(self) -> None:
-        prompt = build_act3_prompt(build_act3_evidence(_rich_state()))
-        assert _CLAUSE_MARK not in prompt
+    @pytest.mark.parametrize("state_of", [_two_lens_state, _rich_state])
+    def test_no_clause_and_no_counted_form(self, state_of) -> None:
+        prompt = build_act3_prompt(build_act3_evidence(state_of()))
+        for words in ("CONSTATS FORMELS", "non repris sur", "constat formel"):
+            assert words not in prompt, words
 
 
 class TestTheProducersCount:

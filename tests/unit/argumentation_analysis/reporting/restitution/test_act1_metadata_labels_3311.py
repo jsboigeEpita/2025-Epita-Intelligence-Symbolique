@@ -15,8 +15,8 @@ The repair, both halves:
 
 * **source** — the metadata blocks (Act I's and Act III's mirror) present
   reader labels (« type de discours », « régime », « époque », « tranche
-  d'années »), humanise unmapped keys, render a placeholder value as
-  « non renseigné » (never the raw English ``unknown``), and the header
+  d'années »), humanise unmapped keys, leave out a field that holds nothing
+  (#4322; never the raw English ``unknown``), and the header
   names its provenance without the field name. The #3073
   recorded-vs-inferred distinction stays — only the field names leave the
   writer's view.
@@ -38,6 +38,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+    _META_PLACEHOLDER,
     build_act1_evidence,
     build_act1_prompt,
 )
@@ -69,6 +70,11 @@ def _state() -> SimpleNamespace:
     )
 
 
+def _metadata_block(prompt: str) -> str:
+    """The recorded-metadata block alone: a label may be said elsewhere."""
+    return prompt.split("[LE TEXTE — métadonnées enregistrées]")[1].split("\n\n[")[0]
+
+
 # -- DoD 1 — what the Act I writer receives ----------------------------------
 
 
@@ -85,14 +91,22 @@ class TestTheAct1WriterSeesLabels:
         ):
             assert key not in prompt, key
 
-    def test_reader_labels_carry_the_fields(self):
-        prompt = build_act1_prompt(build_act1_evidence(_state()))
-        for label in ("type de discours", "tranche d'années", "époque"):
-            assert label in prompt, label
+    def test_reader_labels_carry_the_fields_that_hold_something(self):
+        evidence = build_act1_evidence(_state())
+        block = _metadata_block(build_act1_prompt(evidence))
+        held = {k: v for k, v in evidence.metadata.items() if v != _META_PLACEHOLDER}
+        empty = [k for k, v in evidence.metadata.items() if v == _META_PLACEHOLDER]
+        assert held and empty, "the state must carry both kinds of field"
+        for label, value in held.items():
+            assert f"- {label} : {value}" in block, label
+        # #4322: an empty field was handed over as « non renseigné », and the
+        # first act told the reader which of our fields are empty.
+        for label in empty:
+            assert label not in block, label
+        assert _META_PLACEHOLDER not in block
 
-    def test_a_placeholder_reads_non_renseigne_never_unknown(self):
+    def test_a_placeholder_is_never_read_as_unknown(self):
         prompt = build_act1_prompt(build_act1_evidence(_state()))
-        assert "non renseigné" in prompt
         assert "unknown" not in prompt
 
     def test_an_unmapped_key_is_humanised(self):
@@ -123,10 +137,10 @@ class TestTheAct3MirrorCarriesTheSameLabels:
         ):
             assert key not in prompt, key
 
-    def test_act3_renders_the_placeholder_and_the_recorded_value(self):
+    def test_act3_renders_the_recorded_value_and_no_empty_field(self):
         prompt = build_act3_prompt(build_act3_evidence(_state()))
-        assert "non renseigné" in prompt
         assert "era_A" in prompt
+        assert f" : {_META_PLACEHOLDER}" not in prompt
 
 
 # -- DoD 2 — the readability rule ---------------------------------------------
@@ -219,7 +233,8 @@ class TestTheProvenancePathsStayInternal:
 
     def test_the_speaker_line_keeps_the_class_not_the_path(self):
         prompt = build_act1_prompt(build_act1_evidence(self._recorded_state()))
-        assert "Locuteur : speaker_A (provenance : métadonnée enregistrée)" in prompt
+        # #4322: a recorded name nobody disputes is stated, without a label.
+        assert "Locuteur : speaker_A\n" in prompt
         assert "source_metadata.speaker" not in prompt
 
     def test_the_arena_line_keeps_the_class_not_the_path(self):

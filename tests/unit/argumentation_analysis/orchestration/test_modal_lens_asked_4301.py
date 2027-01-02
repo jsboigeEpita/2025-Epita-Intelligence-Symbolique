@@ -14,7 +14,8 @@ Three contracts are pinned here:
   2. no reader tells a verdict, a consistency or an absence from a modal
      result whose base holds no modal operator — on a recorded state's shape,
      what the writers receive does not mention the modal axis at all;
-  3. the counter-test: a base with one ``<>`` still reaches them.
+  3. the counter-test: a base with one ``<>`` still reaches the record and the
+     synthesis.
 
 The honest unavailability is NOT the not-asked record: an entry that says
 ``unavailable:*`` (the lens ran and could not answer, #1279) is still read and
@@ -337,11 +338,14 @@ class TestWhatTheReadersReceive:
         ]
         assert lines == [], lines
 
-    def test_a_base_with_one_diamond_still_reaches_the_writers(self):
-        """The counter-test: a modal base is still told."""
+    def test_a_base_with_one_diamond_is_still_recorded_and_told(self):
+        """The counter-test: a modal base is still told, by the synthesis. The
+        writer of Act II no longer receives it: a consistent theory separates
+        nothing in the text (#4322)."""
         state = _state([_recorded(MODAL_BASE)])
-        assert _act2_modal_items(state)
-        assert "logique modale" in _act2_prompt(state)
+        (finding,) = _act2_modal_items(state)
+        assert not finding.separates
+        assert "logique modale" not in _act2_prompt(state)
         briefing = _synthesis_briefing(state)
         assert "modal_analysis_results" in briefing
         assert _synthesis_modal_findings(state)

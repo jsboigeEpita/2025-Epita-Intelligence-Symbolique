@@ -64,9 +64,18 @@ from __future__ import annotations
 
 import ast
 import pathlib
+from types import SimpleNamespace
 from typing import Any, Dict
 
 from argumentation_analysis.reporting.restitution import state_adapter as _sa
+from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+    build_act2_evidence,
+    build_act2_prompt,
+)
+from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    build_act3_evidence,
+    build_act3_prompt,
+)
 from argumentation_analysis.reporting.restitution.appendix import (
     _MOBILISATION,
     _mobilisation_notes,
@@ -94,7 +103,7 @@ def _full_state() -> Dict[str, Any]:
         "argument_quality_scores": {"a1": 0.7},
         "fol_analysis_results": [{"consistent": True, "message": "ok"}],
         "propositional_analysis_results": [{"consistent": True}],
-        "modal_analysis_results": [{"consistent": True}],
+        "modal_analysis_results": [{"formulas": ["[](p => q)"], "valid": True}],
         "dung_frameworks": {"dung_1": {"name": "dung_arbitration"}},
         "aspic_results": [{"id": "aspic_1", "extensions": [["a"]]}],
         "belief_revision_results": [{"method": "dalal"}],
@@ -419,7 +428,7 @@ class TestMobilisationDeclarationMatchesTheProse:
         offenders = {
             dim: [k for k in keys if k not in prose]
             for dim, (keys, kind, _site) in _MOBILISATION.items()
-            if kind in ("prose", "failure_only")
+            if kind in ("prose", "separating", "checks", "failure_only")
         }
         offenders = {dim: missing for dim, missing in offenders.items() if missing}
         assert offenders == {}, (
@@ -463,6 +472,50 @@ class TestMobilisationDeclarationMatchesTheProse:
         assert rendered == set(_MOBILISATION)
 
 
+class TestWhatOurChecksReadStaysOutOfThePrompts:
+    """#4322 — the ``checks`` cells are a claim about the prompts: hold them to it.
+
+    The AST sweep cannot see this one: the act modules do read the three keys,
+    for the verdict band, the scope note and the choice of the cited passages.
+    """
+
+    @staticmethod
+    def _prompts(**extra: Any) -> tuple[str, str]:
+        state = SimpleNamespace(
+            identified_arguments={"arg_1": "Le pont doit être refait cette année."},
+            argument_provenance={},
+            raw_text="Le pont doit être refait cette année.",
+            **extra,
+        )
+        return (
+            build_act2_prompt(build_act2_evidence(state)),
+            build_act3_prompt(build_act3_evidence(state)),
+        )
+
+    def test_a_consistent_translation_changes_neither_prompt(self) -> None:
+        bare = self._prompts()
+        assert bare == self._prompts(
+            propositional_analysis_results=[
+                {"formulas": ["p => q", "p"], "satisfiable": True}
+            ]
+        )
+        assert bare == self._prompts(
+            modal_analysis_results=[{"formulas": ["[](p => q)"], "valid": True}]
+        )
+
+    def test_the_vote_reaches_neither_prompt(self) -> None:
+        prompts = self._prompts(
+            governance_decisions=[
+                {
+                    "method": "borda",
+                    "winner": "OPTION_TEMOIN",
+                    "scores": {"OPTION_TEMOIN": 3},
+                }
+            ]
+        )
+        assert all("OPTION_TEMOIN" not in prompt for prompt in prompts)
+
+
 class TestTheThreeStatesAreDistinguishable:
     """#1624 item 2 — absent / present-and-mobilised / present-not-mobilised."""
 
@@ -472,8 +525,27 @@ class TestTheThreeStatesAreDistinguishable:
 
     def test_present_and_mobilised_names_the_act(self) -> None:
         notes = _mobilisation_notes(_full_state())
-        assert notes["axe_dung"].startswith("mobilisée")
-        assert "acte" in notes["axe_dung"].lower()
+        assert notes["sophismes_localises"] == "mobilisée (actes II–III)"
+
+    def test_a_lens_that_must_separate_states_its_condition(self) -> None:
+        # #4322 — the writers receive a formal result only when it tells one
+        # passage of the document from another. « mobilisée » alone would claim
+        # it of every run that holds the axis.
+        notes = _mobilisation_notes(_full_state())
+        for axis in (
+            "axe_dung",
+            "axe_bipolaire",
+            "axe_fol",
+            "axe_aspic",
+            "axe_revision",
+        ):
+            assert notes[axis].startswith("mobilisée"), axis
+            assert "seulement si son résultat distingue" in notes[axis], axis
+
+    def test_a_dimension_our_checks_alone_read_is_not_said_mobilised(self) -> None:
+        notes = _mobilisation_notes(_full_state())
+        for axis in ("axe_pl", "axe_modale", "gouvernance"):
+            assert notes[axis].startswith("**non racontée**"), axis
 
     def test_present_but_not_mobilised_says_so(self) -> None:
         notes = _mobilisation_notes(_full_state())

@@ -30,3 +30,17 @@ VIRTUE_DISPLAY_FR: Dict[str, str] = {
     "exhaustivite": "exhaustivité",
     "redondance_faible": "faible redondance",
 }
+
+#: What each virtue says of several arguments, as a predicate (#4475): the
+#: report tells the reader « 7 sur 8 sont clairs », not « clarté (7/8) ».
+VIRTUE_SAID_OF_ARGUMENTS_FR: Dict[str, str] = {
+    "clarte": "sont clairs",
+    "pertinence": "restent dans leur sujet",
+    "presence_sources": "citent une source",
+    "refutation_constructive": "répondent à une objection",
+    "structure_logique": "suivent un raisonnement ordonné",
+    "analogie_pertinente": "s'appuient sur une comparaison juste",
+    "fiabilite_sources": "s'appuient sur une source fiable",
+    "exhaustivite": "font le tour de leur sujet",
+    "redondance_faible": "se répètent peu",
+}

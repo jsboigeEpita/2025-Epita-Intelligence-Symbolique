@@ -1,4 +1,4 @@
-"""Printed passage counts use invented text; graph state is never mutated."""
+"""Passage counts use invented text; graph state is never mutated."""
 
 from copy import deepcopy
 from types import SimpleNamespace
@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from argumentation_analysis.core.passage_groups import passage_groups
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
-    build_act2_prompt,
 )
 from argumentation_analysis.reporting.restitution.appendix import _provenance_counts
 from argumentation_analysis.reporting.restitution.dung_reader import reader_consequence
@@ -56,7 +55,6 @@ def test_coverage_counts_both_sides_and_keeps_state():
     evidence = build_act2_evidence(s)
     assert evidence.args_total == 2
     assert evidence.fallacy_sample_size == 1
-    assert "1 passage examiné sur 2 passages extraits" in build_act2_prompt(evidence)
     assert vars(s) == before
 
 
