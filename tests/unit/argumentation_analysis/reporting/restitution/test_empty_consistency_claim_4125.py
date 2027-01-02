@@ -86,12 +86,28 @@ def test_no_act_is_offered_the_claim(act: str, virtuous: bool) -> None:
 
 
 def test_the_last_act_still_tells_a_rejected_claim() -> None:
-    """The half of the rule that rests on a decisive result stays."""
-    prompt = build_act3_prompt(build_act3_evidence(_state(False)))
-    assert "isole cette revendication comme rejetée" in " ".join(prompt.split())
+    """The half of the rule that rests on a decisive result rides with it."""
+    sentence = "isole cette revendication comme rejetée"
+    state = _state(False)
+    assert sentence not in build_act3_prompt(build_act3_evidence(state))
+    state.argument_provenance = {
+        key: {"source_quote": text} for key, text in state.identified_arguments.items()
+    }
+    state.dung_frameworks = {
+        "fw": {
+            "name": "verification_grounded",
+            "arguments": ["arg_1", "arg_2"],
+            "attacks": [["arg_2", "arg_1"]],
+            "extensions": {"all_members": ["arg_2"]},
+        }
+    }
+    assert sentence in build_act3_prompt(build_act3_evidence(state))
 
 
-def test_the_honest_line_stays() -> None:
-    """What was run is still said, with what it is worth."""
-    prompt = build_act3_prompt(build_act3_evidence(_state(True)))
-    assert "le test ne distingue rien ici" in prompt
+def test_the_empty_test_is_not_told_to_a_writer() -> None:
+    """#4322: the line that said what the consistent sets are worth spoke of
+    our instruments. It leaves with them."""
+    for evidence_of, prompt_of in (ACTS["act2"], ACTS["act3"]):
+        prompt = prompt_of(evidence_of(_state(True)))
+        for words in ("ne distingue rien", "consistant", "Tweety"):
+            assert words not in prompt.replace("(Tweety, Dung,", ""), words

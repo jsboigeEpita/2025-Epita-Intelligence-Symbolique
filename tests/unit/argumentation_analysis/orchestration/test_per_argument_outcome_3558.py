@@ -10,12 +10,14 @@ conclusions lived only in ``identified_fallacies``, keyed by target, so an
 examined unit with no finding left no trace that it was judged at all.
 
 The repair: the pass records, per ANSWERED walk, the findings it kept on
-that unit (0 = examined and clean — a recorded judgment the render and the
-tracer can read); the soutiens movement carries the verdict where it names
-such an argument and states what it holds in the counted form the
-first-reading note uses. A walk that got no answer concludes nothing and
-stays out (#3326's ``examined_ids`` rule); a state recorded before the fix
-renders byte-identically (no outcome key ⇒ no verdict line, no count line).
+that unit (0 = examined and clean — a recorded judgment the tracer can read).
+A walk that got no answer concludes nothing and stays out (#3326's
+``examined_ids`` rule).
+
+Since #4322 the writer of Act II no longer receives the verdict nor its count:
+the soutiens movement says what the analysis says of these passages — no
+procédé is found in them — and the passage the code writes after the act says
+how many were examined.
 
 Born red on ``main`` ``87044be93``: the record holds no ``per_unit_outcomes``
 and the soutiens block carries no verdict and no count. Free witness — no
@@ -164,6 +166,9 @@ def _soutiens_block(prompt: str) -> str:
 #: The prompt relabels arg_N by the per-act table (#3296, ``unit_labels``):
 #: arg_1 renders as α, arg_2 as β. The witness asserts on the labels the
 #: READER meets, never on the raw ids (which the seam exists to hide).
+_SOUTIENS_HEADER = (
+    "MOUVEMENT « soutiens » — les arguments sur lesquels aucun procédé n'est relevé"
+)
 _LABEL_ARG_1 = "α"
 _LABEL_ARG_2 = "β"
 
@@ -232,30 +237,24 @@ class TestTheRecordStatesWhatThePassConcluded:
         assert output["per_unit_outcomes"] == {"arg_1": 1}
 
 
-class TestTheRenderCarriesTheVerdict:
-    """Asks 2 and 3 — the soutiens movement states what it holds, counted."""
+class TestTheEvidenceCarriesTheVerdict:
+    """Ask 2 — an examined passage is never taken for an unexamined one."""
 
-    async def test_the_examined_clean_verdict_rides_the_line(self, monkeypatch):
+    async def test_the_examined_clean_passage_is_told_as_such(self, monkeypatch):
         state = _synthetic_state()
         calls, walk, ic = _walk_double()
         await _run_pass_and_write(state, monkeypatch, walk)
 
         prompt = _prompt(state)
         soutiens = _soutiens_block(prompt)
-        # Ask 2 — where the render names an examined-clean argument, it
-        # carries that verdict: a reader cannot take an examined passage
-        # for a never-examined one (the doc_E judge note).
+        # The examined passage stands under the header that says so, never
+        # under the one of the passages nothing examined (the doc_E judge
+        # note).
         assert _LABEL_ARG_2 in soutiens
-        assert (
-            "Examen par argument : procédé cherché, aucun retenu "
-            "(verdict enregistré)" in soutiens
-        )
-        # Ask 3 — the movement states what it holds, in the counted form
-        # the first-reading note uses (bare counts, one line).
-        assert (
-            "1 argument : 1 au verdict enregistré "
-            "« examiné, aucun procédé retenu »." in soutiens
-        )
+        assert soutiens.startswith(_SOUTIENS_HEADER)
+        assert "AUTRES PASSAGES DU TEXTE" not in prompt
+        # #4322 — the story of our detector stays out of the line.
+        assert "verdict enregistré" not in soutiens
         # The unit with a finding is NOT a soutien: it lives in the attack
         # movement its fallacy family names.
         assert _LABEL_ARG_1 not in soutiens
@@ -264,12 +263,7 @@ class TestTheRenderCarriesTheVerdict:
     async def test_a_unit_without_a_recorded_verdict_gets_no_verdict_line(
         self, monkeypatch
     ):
-        """The honesty edge: selected, walk unanswered ⇒ no verdict claimed.
-
-        Also the render control for a mixed movement: no count line when no
-        soutiens argument carries a recorded verdict (the count would state
-        an empty set).
-        """
+        """The honesty edge: selected, walk unanswered ⇒ no verdict claimed."""
         state = _synthetic_state()
 
         async def _walk(
@@ -308,8 +302,8 @@ class TestTheRenderCarriesTheVerdict:
         assert "verdict enregistré" not in soutiens
 
 
-class TestAPreFixStateRendersByteIdentically:
-    """The control — a state recorded before the fix changes nothing."""
+class TestAStateWithoutOutcomes:
+    """The control — a state recorded before the fix."""
 
     def test_no_outcome_key_no_verdict_no_count(self):
         state = _synthetic_state()
@@ -333,11 +327,7 @@ class TestAPreFixStateRendersByteIdentically:
         assert _LABEL_ARG_2 in soutiens
         assert "Examen par argument" not in soutiens
         assert "verdict enregistré" not in soutiens
-        # The header is the #2966 one, unchanged.
-        assert soutiens.startswith(
-            "MOUVEMENT « soutiens » — les soutiens qui tiennent "
-            "(sophismes cherchés sur chacune, aucun localisé)"
-        )
+        assert soutiens.startswith(_SOUTIENS_HEADER)
 
 
 class TestTheWinnerReadingPreservesAndGrowsTheOutcomes:

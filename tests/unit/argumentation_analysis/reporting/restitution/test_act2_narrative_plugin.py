@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-from typing import List
 
 import pytest
 
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
-    Act2Result,
+    Act2Evidence,
+    FormalFinding,
+    UnattachedFinding,
     build_act2_evidence,
     build_act2_narrative,
     build_act2_prompt,
@@ -497,8 +498,8 @@ class TestReaderWriterContracts:
         assert ev.governance_verdict is None
         assert ev.debate_exchanges == []
 
-    # --- Track E #1281 — de-theatralise governance (the record carries the
-    # field; the FRAMING keys on the origin, see test_governance_origin_2965) ---
+    # --- Track E #1281 — the record carries the field; no act is told of a
+    # deliberation of ours (#4322, see test_governance_origin_2965) ---
 
     def test_governance_carries_llm_extraction_method(self):
         """The record's `extraction_method` reaches the verdict — as a record of
@@ -530,68 +531,6 @@ class TestReaderWriterContracts:
         ev = build_act2_evidence(state)
         assert ev.governance_verdict is not None
         assert ev.governance_verdict.extraction_method is None
-
-    def test_prompt_frames_a_model_resolution_as_a_recommended_strategy(self):
-        """Track E #1281, corrected by R1077 then R1078 — the model framing
-        belongs to ``winner_provenance == "llm_resolution"``, NOT to
-        ``extraction_method == "llm"``. And the producer of that origin
-        writes a STRATEGY into ``winner`` (``compromise``), never a ranked
-        unit: the prompt must frame it as a recommended strategy — the
-        R1078 blocker was exactly « compromise » dressed as « l'argument
-        arrivé en tête ». The social-choice wording must not survive."""
-        state = _state(
-            identified_arguments={"arg_1": "Claim."},
-            governance_decisions=[
-                {
-                    "method": "copeland",
-                    "winner": "compromise",
-                    "scores": {},
-                    "winner_provenance": "llm_resolution",
-                }
-            ],
-        )
-        ev = build_act2_evidence(state)
-        prompt = build_act2_prompt(ev)
-        # Honest framing surfaced for the reader: a recommended STRATEGY.
-        assert "recommande la stratégie de résolution « compromise »" in prompt.lower()
-        assert "recommandation de stratégie" in prompt.lower()
-        assert "pas comme une caution de légitimité procédurale" in prompt.lower()
-        # The ranked-argument framing must NOT survive for model-origin verdicts.
-        assert "vote social-choice" not in prompt.lower()
-        assert "option d'identifiant interne" not in prompt
-
-    def test_prompt_does_not_dress_an_unrecorded_origin_as_a_vote(self):
-        """R1077 — with no ``winner_provenance`` (a pre-#2969 record) the
-        origin is unrecorded: the prompt states that, and claims neither a
-        vote nor a model ranking. Anti-pendulum: the vote wording is removed,
-        not swapped for its opposite."""
-        state = _state(
-            identified_arguments={"arg_1": "Claim."},
-            governance_decisions=[
-                {"method": "copeland", "winner": "opt_X", "scores": {"opt_X": 0.9}}
-            ],
-        )
-        ev = build_act2_evidence(state)
-        prompt = build_act2_prompt(ev)
-        assert "origine non enregistrée" in prompt
-        assert "vote social-choice" not in prompt.lower()
-        assert "évaluation d'un modèle" not in prompt.lower()
-
-    def test_deliberation_block_in_prompt_sv(self):
-        """SV: the deliberation block reaches the Acte II conducted prompt."""
-        state = _state(
-            identified_arguments={"arg_1": "Claim."},
-            governance_decisions=[
-                {"method": "copeland", "winner": "opt_X", "scores": {"opt_X": 0.9}}
-            ],
-            debate_transcripts=[
-                {"topic": "t", "exchanges": [{"point": "p", "rebuttal": "r"}]}
-            ],
-        )
-        ev = build_act2_evidence(state)
-        prompt = build_act2_prompt(ev)
-        assert "DÉLIBÉRATION COLLECTIVE" in prompt
-        assert "opt_X" in prompt
 
     def test_note_a_unresolved_fallacy_traced_not_dropped(self):
         # A fallacy with no target_argument_id must be counted apart, not lost.
@@ -1019,15 +958,25 @@ class TestTweetyInconsistanceGapRegression:
             "(po-2023 finding R487 regression)"
         )
 
-    def test_prompt_contains_guardrail_against_fabricated_inconsistance(self):
-        """The prompt must include the explicit prohibition against inverting the
-        formal verdict."""
-        ev = build_act2_evidence(self._fol_consistent_state())
-        prompt = build_act2_prompt(ev)
-        assert "INTERDIT" in prompt and "inconsistant" in prompt, (
-            "Prompt must contain an explicit INTERDIT guardrail against "
-            "fabricating inconsistance when the formal verdict says consistant"
+    def test_no_consistency_verdict_is_handed_to_be_inverted(self):
+        """#4322: a set of consistent theories separates nothing in the text, so
+        the writer receives neither the verdict nor an order about it."""
+        prompt = build_act2_prompt(build_act2_evidence(self._fol_consistent_state()))
+        for words in ("TENUE FORMELLE", "consistant", "Tweety confirme"):
+            assert words not in prompt, words
+
+    def test_a_handed_verdict_brings_the_guardrail_against_its_inversion(self):
+        """The prohibition rides with the block it speaks of."""
+        evidence = Act2Evidence(
+            formal_findings=[
+                FormalFinding(
+                    "dung", "un argument rejeté", "graphe témoin", separates=True
+                )
+            ]
         )
+        prompt = build_act2_prompt(evidence)
+        assert "un argument rejeté" in prompt
+        assert "INTERDIT de prétendre que Tweety confirme une 'inconsistance'" in prompt
 
     def test_formal_block_with_consistent_fol_says_consistantes(self):
         """Verify the formal_block passed to the prompt correctly says
@@ -1048,11 +997,10 @@ class TestGovernanceJargonLeakRegression:
     echoed them. Those snake_case tokens are opaque to the non-technical reader
     the spectacular restitution targets.
 
-    build_act2_prompt is deterministic, so we pin the prompt contract: the
-    governance data line must flag its identifiers as INTERNAL and instruct a
-    role-based description, and the CONSIGNE must carry a general anti-jargon
-    guardrail. (FB-34 source-opacity is orthogonal — describing by role
-    deanonymises nothing.)
+    The block left the prompt (#4322). build_act2_prompt is deterministic, so
+    we pin what stays: the CONSIGNE carries a general anti-jargon guardrail.
+    (FB-34 source-opacity is orthogonal — describing by role deanonymises
+    nothing.)
     """
 
     def _governance_state(self) -> SimpleNamespace:
@@ -1068,16 +1016,6 @@ class TestGovernanceJargonLeakRegression:
                 }
             ],
         )
-
-    def test_governance_block_flags_winner_id_as_internal(self):
-        """The governance data line must label the raw winner id as an INTERNAL
-        identifier and instruct a role-based description, not a bare echo."""
-        ev = build_act2_evidence(self._governance_state())
-        prompt = build_act2_prompt(ev)
-        assert "identifiant interne" in prompt.lower()
-        # The instruction to describe by role (not echo the raw id) is present.
-        assert "rôle" in prompt.lower()
-        assert "ne recopie pas" in prompt.lower() or "ne recopie PAS" in prompt
 
     def test_consigne_contains_anti_jargon_guardrail(self):
         """The static CONSIGNE must carry the general anti-jargon guardrail so
@@ -1294,8 +1232,8 @@ class TestDungDetailPrivacy:
         )
 
         html = render_appendix({"dung_frameworks": _rich_state().dung_frameworks})
-        assert "arg_2" in html
-        assert "arg_2 → arg_1" in html
+        assert "arg_2" not in html
+        assert "passage 2 (texte non retrouvé) → passage 1 (texte non retrouvé)" in html
 
 
 def _state_with_unattributed(n_unattributed: int) -> SimpleNamespace:
@@ -1340,14 +1278,12 @@ class TestUnattributedFallaciesReachTheReader:
     evidence object cannot see whether anything downstream consumes it.
     """
 
-    def test_the_count_reaches_the_prompt(self):
-        ev = build_act2_evidence(_state_with_unattributed(2))
-        prompt = build_act2_prompt(ev)
-        assert "NON RATTACHÉES" in prompt
-        assert "2 sophismes détectés" in prompt  # #2046: agreement computed
-        # The honest wording the comment promised, now actually emitted.
-        # #2046: computed agreement — no « rattaché(s) » alternation.
-        assert "sans argument cible résolvable" in prompt
+    def test_a_bare_count_stays_in_the_record(self):
+        """#4322: « two detections point at nothing » is a fact about our search.
+        Nothing in the text can be shown for them, so the writer is not told."""
+        evidence = build_act2_evidence(_state_with_unattributed(2))
+        assert evidence.unattributed_fallacies == 2
+        assert "NON RATTACHÉES" not in build_act2_prompt(evidence)
 
     def test_silent_when_every_fallacy_is_attributed(self):
         """Anti-pendule: absence of unattributed detections is not a gap to fill.
@@ -1361,18 +1297,19 @@ class TestUnattributedFallaciesReachTheReader:
         assert "NON RATTACHÉES" not in prompt
         assert "non rattaché" not in prompt
 
-    def test_prompts_differ_on_one_unattributed_detection(self):
-        """THE item of #1621: the same state ± one orphan fallacy ⇒ two prompts.
-
-        This is the property the wiring exists for. It fails if the count is
-        computed but not consumed — no matter how correct the computation is.
-        """
-        p0 = build_act2_prompt(build_act2_evidence(_state_with_unattributed(0)))
-        p1 = build_act2_prompt(build_act2_evidence(_state_with_unattributed(1)))
-        assert p0 != p1
-        # Guard against a vacuous pass: the difference must be the orphan line,
-        # not incidental noise elsewhere in the prompt.
-        assert "NON RATTACHÉES" in p1 and "NON RATTACHÉES" not in p0
+    def test_a_detection_that_quotes_the_text_reaches_the_prompt(self):
+        """THE item of #1621, on what can be shown: the same state ± one orphan
+        fallacy that quotes a passage gives two prompts, and the difference names
+        the passage."""
+        state = _state_with_unattributed(1)
+        bare = build_act2_prompt(build_act2_evidence(state))
+        evidence = build_act2_evidence(state)
+        evidence.unattached_findings = [
+            UnattachedFinding("f9", "Influence", "Flatterie", "", passage="cher ami")
+        ]
+        prompt = build_act2_prompt(evidence)
+        assert prompt != bare
+        assert "« cher ami »" in prompt and "« cher ami »" not in bare
 
     def test_the_movement_enumeration_cannot_carry_them(self):
         """Why the line is not redundant with the movements block.

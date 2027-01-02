@@ -113,10 +113,20 @@ _DATING_PAYLOAD = {
 }
 
 
+#: #4442 — a situation keeps only the figures and the names its document or its
+#: record holds. The record of these tests holds the ones the replies below
+#: use, so what is read here is the confrontation, not the withdrawal.
+_RECORDED_EVENT = "à Valcourt, 2004"
+
+
 def _state(**fields):
     base = dict(
         raw_text=_LONG_TEXT,
-        source_metadata={"speaker": "Speaker_A", "venue": "assembly"},
+        source_metadata={
+            "speaker": "Speaker_A",
+            "venue": "assembly",
+            "event": _RECORDED_EVENT,
+        },
         stakes_and_stakeholders={"stakes": [], "stakeholders": []},
     )
     base.update(fields)

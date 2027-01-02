@@ -1022,8 +1022,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             "nl_to_logic",
             capability="nl_to_logic_translation",
             # #3377: the translator reads the historian's situation, so the KB
-            # is built by a reader that knows what period and what place the
-            # text belongs to — not by one that reads it as if it were written
+            # is built by a reader that knows what was at stake when the text
+            # was said — not by one that reads it as if it were written
             # nowhere. Declared, or the note is read before it is written (the
             # #2969 silent-empty-read class).
             # #4081 — the reading, too: with the central-claims arm the six
@@ -1096,24 +1096,15 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             optional=True,
             timeout_seconds=300,
         )
-        .add_phase(
-            "modal",
-            capability="modal_logic",
-            depends_on=["nl_to_logic"],
-            optional=True,
-            # #1234: align the modal ceiling with pl(420)/fol(600). #705 raised
-            # those two but left modal at 180, so a decidable modal KB (or the
-            # 2-pass nl_to_logic generator feeding it) could be timed out → the
-            # phase failed (the "error" matrix cell) instead of deciding. The
-            # OOM itself is fixed by ACTIVATING SPASS (the SOTA modal prover):
-            # SimpleMlReasoner enumerates Kripke models and OOMs at ~12 atoms
-            # (FP-16 #1231), whereas SPASS decides by saturation without that
-            # explosion (see scripts/solvers/spass_eml_adapter.sh). This ceiling
-            # bump is the secondary alignment (anti-pendule: it does NOT exist to
-            # "let an OOM finish" — an OOM is exponential and never finishes — only
-            # to give a genuinely-decidable phase the same room pl/fol already got).
-            timeout_seconds=420,
-        )
+        # #4301 — no modal phase here: on the panel texts the modal question
+        # had no conflict to decide (the count of the rule of 29/12, and its
+        # table, are on #4301), so the lens re-checked propositional sentences
+        # and the report told a verdict about a document. The component stays
+        # registered, ``formal_extended`` keeps its own modal phase, and the
+        # coverage review keeps the only modal route that does work.
+        # The external modal solver follows the phase it routes: it is asked
+        # for by the ``modal_solver`` phase of ``formal_extended``, behind
+        # that workflow's own ``modal`` phase.
         # L2c — external solver routing: FOL→EProver/Prover9 (#504)
         .add_phase(
             "fol_solver",
@@ -1122,14 +1113,10 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             optional=True,
             timeout_seconds=180,
         )
-        # L2d — external solver routing: Modal→SPASS (#504)
-        .add_phase(
-            "modal_solver",
-            capability="external_modal_solving",
-            depends_on=["modal"],
-            optional=True,
-            timeout_seconds=180,
-        )
+        # L2d — external solver routing: Modal→SPASS (#504). #4301: the phase
+        # leaves the spectacular workflow with the modal phase it routed (no
+        # modal phase, nothing to route); ``formal_extended`` asks for it now,
+        # behind its own ``modal`` phase.
         # L2e — #2928: the Dung-arbitration stage, wired as a STATEMENT, never
         # a filter (coordinator decision 13/11: 8 of 9 cycle-6 documents carry
         # contested detections). The stage joins spectacular WITHOUT the neural
@@ -1292,8 +1279,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "historian",
             capability="historical_context",
-            # #3377 — extract only: dating and situating needs the metadata and
-            # the text, not the extracted arguments. Declaring `stakes` here
+            # #3377 — extract only: saying what was at stake needs the metadata
+            # and the text, not the extracted arguments. Declaring `stakes` here
             # would push the whole formal branch (nl_to_logic depends on the
             # historian) one level later for an enrichment the prompt treats as
             # best-effort — the DAG pays for what it can use.
@@ -1336,9 +1323,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "debate",
             capability="adversarial_debate",
-            # #2969: the debate reads jtms beliefs (the "RETRACTED BELIEFS"
-            # block) — declared, or both run in the same level and the
-            # block reads an output that has not been written.
+            # #2969: the debate reads what falls with an argument, written by
+            # jtms — declared, or both run in the same level and the debate
+            # reads a record that has not been written.
             depends_on=["counter", "jtms"],
             optional=True,
         )
@@ -1384,7 +1371,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             # program, its per-line sources, the answers), by Act III's
             # coverage and by the convergence's DeLP lens. Before, DeLP was
             # there by level order only (the #2969 class).
-            depends_on=["fol", "modal", "aspic_analysis", "delp_reasoning"],
+            # #4301: the modal phase leaves this workflow; a dependency on a
+            # phase that no longer exists is not a dependency (anti-pendule).
+            depends_on=["fol", "aspic_analysis", "delp_reasoning"],
             optional=True,
         )
         # NOTE (#1115): the template `narrative_synthesis` phase was REMOVED from
@@ -1415,7 +1404,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "tweety_interpretation",
             capability="formal_result_interpretation",
-            depends_on=["fol", "modal", "dung_extensions", "aspic_analysis", "ranking"],
+            # #4301: the modal phase leaves this workflow (see above).
+            depends_on=["fol", "dung_extensions", "aspic_analysis", "ranking"],
             optional=True,
         )
         # L6b — Belief revision (Levi contraction + expansion under contradictions) (#507)
@@ -1473,7 +1463,7 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             timeout_seconds=600,
         )
         # L11a — Acte I framing (Epic #1134 / R2 #1136). Mise en situation:
-        # genre, enjeux, derived expected fallacy spectrum, game-theoretic read.
+        # genre, enjeux, fallacies to watch for, game-theoretic read.
         # LLM-conducted + fail-loud, produced BEFORE the microscope (the only
         # act that may anticipate, spec §1.1). Depends on extract (metadata) +
         # stakes (enjeux/game-theoretic) — NOT on the analysis phases, which are
@@ -1530,9 +1520,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
 def build_formal_extended_workflow() -> WorkflowDefinition:
     """Extended formal analysis chaining all Tweety extensions (#480).
 
-    Chains: extract → nl_to_logic → pl → fol → modal → dung_extensions
-    → aspic → aba → adf → bipolar → ranking → probabilistic → dialogue
-    → belief_revision → tweety_interpretation
+    Chains: extract → nl_to_logic → pl → fol → modal → modal_solver
+    → dung_extensions → aspic → aba → adf → bipolar → ranking → probabilistic
+    → dialogue → belief_revision → tweety_interpretation
 
     Inspired by CoursIA notebooks 5/6/7a/7b (Belief-Revision, Abstract-Arg,
     Structured-Arg, Extended-Frameworks).
@@ -1571,6 +1561,18 @@ def build_formal_extended_workflow() -> WorkflowDefinition:
             capability="modal_logic",
             depends_on=["nl_to_logic"],
             optional=True,
+        )
+        # L4b — external solver routing: Modal→SPASS (#504). #4301: the phase
+        # comes here from the spectacular workflow, which no longer has the
+        # modal phase it routes. This workflow chains every formal extension
+        # and keeps its own modal phase, so it asks for the solver. Same form
+        # as it had there: optional, behind ``modal``, 180 s.
+        .add_phase(
+            "modal_solver",
+            capability="external_modal_solving",
+            depends_on=["modal"],
+            optional=True,
+            timeout_seconds=180,
         )
         # L5 — Dung argumentation frameworks (11 semantics)
         .add_phase(

@@ -92,8 +92,11 @@ _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 # convenience, not the guarantee: a missed abbreviation merges two sentences,
 # it never drops text (the JOIN rule below is what guarantees no word is
 # lost — #2982).
+# #4464 — ``Gen`` is the one title the ten documents of the last cycle use
+# (three times, a name follows each time); the seven others the issue names
+# do not occur there, so they are not added.
 _ABBREVIATION_TAIL = re.compile(
-    r"(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|al|cf|no|art|p|pp|M|Mme|Mlle)\.|"
+    r"(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Gen|vs|etc|al|cf|no|art|p|pp|M|Mme|Mlle)\.|"
     r"(?:e\.g|i\.e|etc)\.)$",
     re.IGNORECASE,
 )
@@ -102,6 +105,117 @@ _ABBREVIATION_TAIL = re.compile(
 # It is a JOIN threshold, never a drop threshold (#2982 — a piece of 20
 # characters or fewer used to be discarded, losing the attribution words).
 _MIN_SENTENCE_CHARS = 20
+
+# #4464 — a run of initials ("U.", "U. S.", "U.S.") is a NAME, not the end of a
+# sentence — when it stands INSIDE a sentence ("the U. S. Board", "to J. P.
+# Harbour"). The cut the splitter makes after such a run falls inside the
+# name: the piece that follows is the rest of the name, and it was read as
+# the label of a speaker ("S." as a tag of its own). A run that OPENS a
+# sentence ("The vote was long. J. P. Harbour did not think ...") has the
+# form of a label, and the label path reads it as it always did: the cut
+# before it stays, and an interview written with initials keeps its turns.
+# The class is read by its form: a capital letter and a period, alone or in a
+# row. No word of any corpus is consulted.
+
+# « M. » has the form of an initial and is not one: the list above says it is
+# a French title, and it keeps that reading here as in the tag one.
+_MISTER = "M."
+
+# What may stand between a sentence end and the run that follows it.
+_CLOSERS = "\"'”’»)]}"
+
+# The titles that precede a name (« Mr. J. Harbour »): the period of one is
+# not a sentence end, so the initials after it are inside the sentence. Not
+# the whole list of ``_ABBREVIATION_TAIL``: it holds ``no``, and « A. No. Q. »
+# would be joined again.
+_TITLES_BEFORE_A_NAME = frozenset(
+    ("mr", "mrs", "ms", "dr", "prof", "st", "gen", "m", "mme", "mlle")
+)
+_LONGEST_TITLE = max(len(title) for title in _TITLES_BEFORE_A_NAME)
+
+
+def _is_capital(letter: str) -> bool:
+    """A capital letter: « A »–« Z » and the accented capitals of Latin-1
+    (« À »–« Ö », « Ø »–« Þ »)."""
+    return "A" <= letter <= "Z" or "À" <= letter <= "Ö" or "Ø" <= letter <= "Þ"
+
+
+def _ends_with_a_title(text: str, end: int) -> bool:
+    """True when a title that precedes a name ends right before ``end``
+    (« Mr. » in « Mr. J. Harbour »). Only the letters before ``end`` are
+    read: a longer word they end (« letter. ») is not a title."""
+    if end < 2 or text[end - 1] != ".":
+        return False
+    at = end - 1
+    letters = ""
+    while at > 0 and len(letters) < _LONGEST_TITLE and text[at - 1].isalpha():
+        letters = text[at - 1] + letters
+        at -= 1
+    if letters.lower() not in _TITLES_BEFORE_A_NAME:
+        return False
+    return at == 0 or not text[at - 1].isalnum()
+
+
+def _ends_on_initial_run(text: str, end: int) -> bool:
+    """True when the cut at ``end`` falls inside a name: the text before it
+    ends on a run of initials ("U.", "U. S.", "U.S.") that stands INSIDE a
+    sentence (#4464).
+
+    The text is read walking back from ``end``, a few letters at a time and
+    never from its start: what a cut costs does not grow with the length of
+    what precedes it. No slice of the text is taken.
+
+    1. the run, backwards: a capital letter and a period, whitespace between
+       (a paragraph break included — the name is one across it);
+    2. no run, or the capital is the last letter of a word (« MARA. »), or
+       the initial right before the cut is « M. »: the cut stays;
+    3. nothing before the run, or a sentence end before it (a closing quote or
+       bracket may stand between): the cut stays — the run OPENS a sentence,
+       and the label path reads it;
+    4. except after a title that precedes a name (« Mr. J. Harbour »): the cut
+       is left out.
+    """
+    at = end
+    first = end
+    rightmost = ""
+    while True:
+        while at > 0 and text[at - 1].isspace():
+            at -= 1
+        if at < 2 or text[at - 1] != "." or not _is_capital(text[at - 2]):
+            break
+        at -= 2
+        first = at
+        if not rightmost:
+            rightmost = text[at]
+    if not rightmost or rightmost + "." == _MISTER:
+        return False
+    if first > 0 and (text[first - 1].isalnum() or text[first - 1] == "_"):
+        return False  # the end of a word ("MARA."), not an initial
+    before = first
+    while before > 0 and (text[before - 1].isspace() or text[before - 1] in _CLOSERS):
+        before -= 1
+    if before == 0:
+        return False
+    if _ends_with_a_title(text, before):
+        return True
+    return text[before - 1] not in ".!?…"
+
+
+def _sentence_cuts(text: str) -> List[Tuple[int, int]]:
+    """The sentence boundaries of ``text`` — the ones inside a name left out.
+
+    #4464 — the same boundaries as ``_SENTENCE_SPLIT``, except that a cut
+    after a run of initials that stands inside a sentence is not a sentence
+    end. The rule reads the FORM of what precedes the cut and the FORM of
+    what follows it — never a word of the corpus, never a length of its own.
+    """
+    cuts: List[Tuple[int, int]] = []
+    for m in _SENTENCE_SPLIT.finditer(text):
+        if m.end() < len(text) and _ends_on_initial_run(text, m.start()):
+            continue
+        cuts.append((m.start(), m.end()))
+    return cuts
+
 
 # #3625 — a paragraph break (a blank line, spaces allowed on the blank line).
 _PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n")
@@ -122,6 +236,11 @@ def _paragraph_tag_cuts(text: str) -> List[Tuple[int, int]]:
     """
     cuts: List[Tuple[int, int]] = []
     for break_match in _PARAGRAPH_BREAK.finditer(text):
+        # #4464 — a break that falls inside a name is not a turn: the text
+        # before it ends on a run of initials that stands inside a sentence,
+        # and the name goes on after it.
+        if _ends_on_initial_run(text, break_match.start()):
+            continue
         rest = text[break_match.end() :]
         stripped = rest.lstrip()
         if not stripped:
@@ -153,9 +272,9 @@ def _split_sentences_with_offsets(text: str) -> List[Tuple[str, int]]:
     # splits (lookbehind, no capture groups) partition the text exactly the
     # way .split() pieces do; the #3625 paragraph cuts interleave with them
     # as additional boundaries — same partition discipline, more events.
-    bounds: List[Tuple[int, int]] = [
-        (m.start(), m.end()) for m in _SENTENCE_SPLIT.finditer(text)
-    ]
+    # #4464 — a cut after a run of initials is left out (``_sentence_cuts``):
+    # the text is still partitioned exactly, on one boundary fewer.
+    bounds: List[Tuple[int, int]] = _sentence_cuts(text)
     bounds.extend(_paragraph_tag_cuts(text))
     bounds.sort()
     pieces: List[Tuple[str, int]] = []

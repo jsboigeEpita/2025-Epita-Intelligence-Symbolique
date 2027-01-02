@@ -1,6 +1,6 @@
 # Production Deployment Guide
 
-**Last updated:** 2026-06-07
+**Last updated:** 2027-01-01
 **Compatibility:** Windows 11, Python 3.10, Conda
 **Architecture:** FastAPI backend + Starlette frontend proxy (two-server topology)
 
@@ -28,6 +28,10 @@ python -c "from argumentation_analysis.orchestration.registry_setup import setup
 pytest tests/unit/ -m "not slow and not requires_api" -x -q --tb=line
 
 # 4. Launch API
+# If SHIELD_ENDPOINT_TOKEN is left unset (and SHIELD_ALLOW_ANONYMOUS is not 1),
+# the server starts and says so in its log at WARNING: every model-backed
+# request answers 503 until the token is set. The sentence is the one the 503
+# carries — the same one, read at startup.
 uvicorn api.main:app --reload --port 8000
 # → http://127.0.0.1:8000/health
 ```

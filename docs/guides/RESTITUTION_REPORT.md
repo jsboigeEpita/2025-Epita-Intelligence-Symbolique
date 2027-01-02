@@ -61,9 +61,9 @@ preuve** qui appuient des battements narratifs — elles ne sont plus les chapit
 
 ### Acte I — Mise en situation (le cadrage, avant le microscope)
 Ce que l'auditeur doit savoir **avant** d'entrer dans le texte : le genre de
-discours, les enjeux (pour qui, quelle asymétrie), le **spectre des sophismes
-attendus** pour ce genre (anticipation dérivée de la taxonomie, pas de la
-détection), et la lecture game-theoretic (joueurs, intérêts, coups probables).
+discours, les enjeux (pour qui, quelle asymétrie), les **deux ou trois
+familles de sophismes à guetter** dans cette situation, chacune avec ce qui la
+rend probable (une anticipation, pas une détection), et la lecture game-theoretic (joueurs, intérêts, coups probables).
 C'est le seul acte qui **anticipe** (spec §1.1).
 
 ### Acte II — Le récit dialectique (par mouvement)

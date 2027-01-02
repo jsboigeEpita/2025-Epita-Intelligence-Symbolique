@@ -636,7 +636,10 @@ class TestDebateCrossKB:
                     # #1907: the evaluator now reports the ceiling that was
                     # actually reachable. arg_2 deliberately omits it to keep
                     # the legacy shape (score with no ceiling) under test.
-                    "arg_1": {"note_finale": 9.0, "note_max_applicable": 9.0},
+                    "arg_1": {
+                        "note_finale": 9.0,
+                        "llm_assessment": "Il établit sa prémisse.",
+                    },
                     "arg_2": {"note_finale": 3.0, "fallacy_penalty": {"applied": True}},
                 },
             },
@@ -683,24 +686,10 @@ class TestDebateCrossKB:
 
         prompt = captured.get("user", "")
         assert prompt, "the debate never reached the LLM path — cross-KB read skipped"
-        # Quality scores were read: note_finale and the fallacy penalty marker.
-        # #2850 batch 2: the header now carries its k-de-N count — assert the
-        # parenthesised form so a silent header cannot pass by prefix match.
-        assert "QUALITY SCORES (2 de 2 arguments scorés):" in prompt
-        # #1907: the denominator is the number of dimensions that were
-        # applicable to this unit, never a fixed 10. Asserting the whole line
-        # (not a substring) keeps this as strong as the "9.0/10" it replaces:
-        # it still fails if the cross-KB read is skipped, and now also fails if
-        # the fabricated /10 ceiling comes back.
-        assert "arg_1: 9.0/9 applicable dimension(s)" in prompt
-        assert "arg_2: 3.0 [PENALIZED by fallacy]" in prompt
-        assert "/10" not in prompt
-        assert "[PENALIZED by fallacy]" in prompt
-        # JTMS was read: the invalid belief is surfaced as retracted, and the
-        # formal_consistency=False flag raises the inconsistency warning.
-        # #3226: the retraction block is multi-line now — one belief per
-        # line, each with its cause when the chain carries one.
-        assert "RETRACTED BELIEFS (JTMS):" in prompt
-        assert "Argument with low quality" in prompt
-        assert "Formal inconsistency detected" in prompt
+        # #4431: what the quality phase wrote on each argument travels with it,
+        # and the marks stay out of an exchange the report prints.
+        assert "Appréciation : Il établit sa prémisse." in prompt
+        assert "9.0" not in prompt
+        # The finding names no argument: it is told of none.
+        assert "Cites celebrity opinion" not in prompt
         assert isinstance(result, dict)

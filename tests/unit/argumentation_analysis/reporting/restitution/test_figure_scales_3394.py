@@ -24,8 +24,6 @@ band and the definition note do not exist there.
 
 from __future__ import annotations
 
-import re
-
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
@@ -37,10 +35,6 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 )
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     quality_ranking_line,
-)
-from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-    build_act1_evidence,
-    build_act1_prompt,
 )
 from argumentation_analysis.reporting.restitution.cited_units import (
     qualitative_support_band,
@@ -293,7 +287,7 @@ class TestTheDefinitionRidesTheFirstMention:
         assert slot.count(_ROOT_LABEL) >= 3
 
 
-# --- Ask 1, residual surfaces: the ranking and the severity spectrum ----------
+# --- Ask 1, residual surface: the ranking -------------------------------------
 
 
 def _quality(*entries: tuple) -> dict:
@@ -371,29 +365,3 @@ class TestTheRankingCarriesItsScale:
         line = quality_ranking_line(quality, 9)
         assert "arg_bare" in line, line
         assert "arg_bare (" not in line, line
-
-
-class TestSeverityCarriesItsScale:
-    """Ask 1 — Act I's expected spectrum printed « (sévérité 0.8) » bare."""
-
-    def test_the_general_spectrum_names_scale_and_direction(self):
-        state = SimpleNamespace(
-            source_metadata={},
-            stakes_and_stakeholders={
-                "stakes": [],
-                "stakeholders": [],
-                "rhetorical_register": "",
-                "discursive_arena": "",
-            },
-            identified_arguments={},
-        )
-        evidence = build_act1_evidence(state)
-        assert evidence.spectrum_general, "no genre → the general branch"
-        prompt = build_act1_prompt(evidence)
-        assert "sur 1,0 — plus haut = plus grave" in prompt, (
-            "the severity weight reaches the writer on its [0, 1] scale, "
-            "with the direction a non-specialist can read (#3394 ask 1)"
-        )
-        assert not re.search(
-            r"sévérité \d\.\d\)", prompt
-        ), "the bare dot-decimal severity shape is gone"

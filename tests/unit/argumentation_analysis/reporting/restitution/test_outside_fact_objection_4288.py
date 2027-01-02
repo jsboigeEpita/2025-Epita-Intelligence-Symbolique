@@ -292,7 +292,7 @@ def test_the_three_states_are_read_apart():
     assert declared_outside_fact({"outside_fact": 3}) is None
 
     assert outside_fact_note({"outside_fact": FACT}) == OUTSIDE_FACT_NOTE
-    assert "fait extérieur au texte, non vérifié ici" in OUTSIDE_FACT_NOTE
+    assert "un fait que le texte ne donne pas" in OUTSIDE_FACT_NOTE
     for silent in ({"outside_fact": ""}, {}, {"outside_fact": None}):
         assert outside_fact_note(silent) == ""
 
@@ -367,8 +367,8 @@ def test_two_objections_of_the_same_rank_are_chosen_by_shared_words():
     before them."""
     text = _map_text([_far(outside_fact=FACT), _near(outside_fact=FACT + " ")])
     assert _objection_lines(text) == [
-        "- Objection de l'analyse (s'appuie sur un fait extérieur au texte, "
-        "non vérifié ici.) : " + NEAR
+        "- Objection de l'analyse (s'appuie sur un fait que le texte ne donne "
+        "pas.) : " + NEAR
     ]
 
     def printed(counters):
@@ -399,7 +399,7 @@ def test_the_line_says_that_the_objection_rests_on_an_outside_fact():
     )
     assert _objection_lines(text) == [
         "- Objection de l'analyse (vise la prémisse ; s'appuie sur un fait "
-        "extérieur au texte, non vérifié ici.) : " + FAR
+        "que le texte ne donne pas.) : " + FAR
     ]
     # The fact is never printed: the report would then state it in its own name.
     assert FACT not in text

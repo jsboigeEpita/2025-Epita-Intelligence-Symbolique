@@ -8,10 +8,11 @@ Design (spec §1.1 + §4 + §7, issue #1136, dispatch coord R428):
     1. **Le texte** — discourse genre, speaker role, channel, context (opaque
        metadata).
     2. **Les enjeux** — what is at stake, for whom, what asymmetry.
-    3. **Le spectre attendu** — the fallacies an informed listener should watch
-       for given this *genre* of discourse. **Anticipation, not detection** —
-       DERIVED by walking the taxonomy: families whose ``common_contexts`` match
-       the discourse genre. Never hardcoded (DoD).
+    3. **Ce qu'il faut guetter** — the two or three fallacy families most likely
+       in THIS situation, each with what makes it likely (#4444). The writer
+       chooses them in the taxonomy's list, narrowed to the families whose
+       ``common_contexts`` match the genre when some do. **Anticipation, not
+       detection**; the list itself is never hardcoded (DoD).
     4. **La lecture game-theoretic** — players, interests, expected moves,
        asymmetric info (from stakeholders + the argument inventory structure).
   - Acte I is the ONLY act that may anticipate (spec §1.1). Every framework
@@ -64,6 +65,7 @@ from argumentation_analysis.agents.core.context.arena_place import (
     confronted_stakeholders,
     confronted_strategic_read,
 )
+from argumentation_analysis.core.document_voices import say_who_speaks  # #4435
 from argumentation_analysis.agents.core.reading import (
     ANCHOR_UNANCHORED,
     ANCHOR_UNRELATED,
@@ -81,8 +83,6 @@ from .arena_record import (
     build_arena_record,
     format_arena_line,
 )
-from .figure_scales import score_with_scale  # #3394 — scales ride the figures
-from .fr_accord import accord
 from .speaker_record import (
     SpeakerRecord,
     build_speaker_record,
@@ -227,7 +227,7 @@ ANNOUNCED_CHECKS_CAP = 3
 # Single source of truth: the taxonomy families YAML (same data the
 # TaxonomyExplorerPlugin loads). We read it directly to stay file-disjoint from
 # the SK plugin_framework (heavy JVM deps) and keep the restitution package
-# dependency-free. If the file moves, the loader fails-loud (no spectrum).
+# dependency-free. If the file moves, the loader fails-loud (no family).
 _FALLACY_FAMILIES_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
     "plugin_framework",
@@ -239,8 +239,8 @@ _FALLACY_FAMILIES_PATH = os.path.join(
     "fallacy_families.yaml",
 )
 
-# Reserved genre sentinel when no genre signal is present → the spectrum is the
-# full taxonomy (general watch-list), reported honestly.
+# Reserved genre sentinel when no genre signal is present → every family of the
+# taxonomy is offered to the writer's choice.
 _GENRE_UNKNOWN = "__unknown__"
 
 # #3556 — the register is a closed list the stakes prompt gives in English, and
@@ -263,7 +263,7 @@ _REGISTER_LABELS_FR = {
 
 @dataclass
 class ExpectedFamily:
-    """One fallacy family an informed listener should watch for (anticipation)."""
+    """One fallacy family the writer may choose to warn about (anticipation)."""
 
     family_id: str
     name_fr: str
@@ -295,8 +295,6 @@ class Act1Evidence:
 
     # Le texte
     metadata: Dict[str, str] = field(default_factory=dict)
-    genre: str = ""
-    genre_source: str = ""  # transparency: which field supplied the genre
     # Les enjeux
     stakes: List[str] = field(default_factory=list)
     rhetorical_register: str = ""
@@ -315,25 +313,24 @@ class Act1Evidence:
     # Used only to verify quotation context; never inserted into the prompt.
     source_text: str = field(default="", repr=False)
     audience_reactions: Dict[str, Any] = field(default_factory=dict)
-    # Spectre attendu (derived from taxonomy common_contexts)
+    # Families the writer chooses its two or three warnings from (#4444)
     expected_spectrum: List[ExpectedFamily] = field(default_factory=list)
-    spectrum_general: bool = False  # True when genre unknown → full taxonomy
     spectrum_available: bool = True  # False when taxonomy could not load
     # Game-theoretic
     stakeholders: List[StakeholderInfo] = field(default_factory=list)
     # DERIVED virtuous flag (spec §5.1) — when the state characterises the text
-    # as virtuous, the spectrum framing shifts from "what to watch for" to
-    # "what could derail but doesn't" (anticipation that did not materialise).
+    # as virtuous, the warnings shift from "what to watch for" to "what could
+    # derail but doesn't" (anticipation that did not materialise).
     virtuous_mode: Optional[VirtuousModeAssessment] = None
     # Epic #1258 / Track 1 #1259 — when True, build_act1_prompt DROPS the
     # opaque-ID directive so the readable restitution names the real speaker/arena.
     deanonymized: bool = True
     # #3377 (Epic #3374) — the TWO persona reads, consumed here instead of
     # being produced by the act. Both are MODEL KNOWLEDGE and the prompt says
-    # so block by block: ``historical_context`` dates and situates the document
-    # (the M1 gap of #2841, where the zero-shot wins), ``strategic_read``
-    # carries the configuration AND the outcome the governance engine computed
-    # from it. Empty dicts = the producer did not run or returned nothing; the
+    # so block by block: ``historical_context`` says what was at stake when the
+    # document was said (the M1 gap of #2841, where the zero-shot wins),
+    # ``strategic_read`` carries the configuration AND the outcome the
+    # governance engine computed from it. Empty dicts = the producer did not run or returned nothing; the
     # prompt then says the read is absent rather than inventing one.
     historical_context: Dict[str, Any] = field(default_factory=dict)
     strategic_read: Dict[str, Any] = field(default_factory=dict)
@@ -362,7 +359,7 @@ class Act1Result:
     gate_verdict: Optional[GateVerdict] = None
     degraded: Dict[str, str] = field(default_factory=dict)
     # True when the framing was conducted with the virtuous anticipation shift
-    # (spec §5): the spectrum is read as "what could derail but doesn't".
+    # (spec §5): the warnings are read as "what could derail but doesn't".
     is_virtuous: bool = False
     # #1914 — the interpretive question the framing closes on, extracted
     # from the marker line. Empty when the LLM emitted no marker or no LLM
@@ -389,7 +386,7 @@ def _load_families() -> List[Dict[str, Any]]:
 
     Returns a list of ``{family, name_fr, common_contexts, severity_weight}``
     dicts, or an empty list if the file is unavailable (the caller reports the
-    spectrum as unavailable — anti-pendule: never fabricate families).
+    list as unavailable — anti-pendule: never fabricate families).
     """
     global _families_cache
     if _families_cache is not None:
@@ -399,8 +396,8 @@ def _load_families() -> List[Dict[str, Any]]:
             raw = yaml.safe_load(f) or []
     except (OSError, yaml.YAMLError) as exc:
         logger.warning(
-            "Acte I: fallacy families taxonomy unavailable (%s) — expected "
-            "spectrum will be reported as indisponible (fail-loud).",
+            "Acte I: fallacy families taxonomy unavailable (%s) — the "
+            "act warns without a list, and says so in its degradations.",
             exc,
         )
         _families_cache = []
@@ -557,6 +554,11 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
                 f"{dating.get('model_year')} : datation incertaine, ne date pas le "
                 "texte d'après elle."
             )
+    # #4442 — where and when, coarse and from memory. Left out when a check
+    # above fired: the writer was just told to take both from the document.
+    setting = str(context.get("setting") or "").strip()
+    if setting and not lines:
+        lines.append(f"  Cadre (pays et période, de mémoire) : {setting}")
     situation = _truncate(context.get("situation", ""), OWN_SENTENCE_CAP)
     if situation and not place_refuted:
         lines.append(f"  Situation : {situation}")
@@ -844,18 +846,15 @@ def _format_strategic_block(
             # "known only from outside the text" — but no citation ran on the
             # stance itself: it stays an unverified reading (#3461).
             label += (
-                " — savoir du modèle, sans citation (le texte n'a pas été "
-                "vérifié pour cette position) ; le texte nomme ce joueur"
+                " — position connue par ailleurs, sans citation du texte ; "
+                "le texte nomme ce joueur"
             )
             # #3556 (c13) — the naming sentence, when it carries the reply's
             # role/interests vocabulary: quoted as the text's own words at
             # the naming place, never as the stance.
             label += _naming_quote(player)
         else:
-            label += (
-                " — savoir du modèle, sans citation (le texte n'a pas été "
-                "vérifié pour cette position)"
-            )
+            label += " — position connue par ailleurs, sans citation du texte"
         players.append(label)
     if players:
         lines.append("  Joueurs :\n    - " + "\n    - ".join(players))
@@ -1001,7 +1000,7 @@ def _derive_genre(
     The arena is preferred over the register because the taxonomy
     ``common_contexts`` encode *domains* (politique, marketing, scientifique…),
     not Aristotelian registers (délibératif, polémique) — a register alone never
-    narrows the expected spectrum. The register is still surfaced separately in
+    narrows the families offered. The register is still surfaced separately in
     the framing (``evidence.rhetorical_register`` → stakes_block), so no signal
     is lost. #3073: the arena is read from the shared record — the genre then
     follows the same container both acts quote (a documented arena beats an
@@ -1031,57 +1030,30 @@ def _derive_genre(
 
 def _derive_expected_spectrum(
     families: List[Dict[str, Any]], genre: str
-) -> Tuple[List[ExpectedFamily], bool]:
-    """Derive the expected spectrum by matching genre → ``common_contexts``.
+) -> List[ExpectedFamily]:
+    """The families the writer may warn about, most severe first.
 
-    A family is expected when its ``common_contexts`` contains the genre (or the
-    genre contains a context — bidirectional substring, FR). When the genre is
-    unknown, returns the FULL taxonomy (general watch-list) with
-    ``spectrum_general=True`` (honest: "genre non renseigné — spectre général").
+    Those whose ``common_contexts`` contain the genre (or the genre contains a
+    context — bidirectional substring, FR); every family when the genre is
+    unknown or matches none. Which of the two happened is about our table, not
+    about the document: no sentence of the prompt says it (#4444).
     """
-    if not families:
-        return [], False
-    if genre == _GENRE_UNKNOWN or not genre:
-        # General watch-list: all families, sorted by severity (most severe
-        # first) so the framing foregrounds the highest-stakes watch.
-        ordered = sorted(families, key=lambda f: f["severity_weight"], reverse=True)
-        return [
-            ExpectedFamily(
-                family_id=f["family"],
-                name_fr=f["name_fr"],
-                matched_contexts=[],
-                severity_weight=f["severity_weight"],
-            )
-            for f in ordered
-        ], True
-    matches: List[ExpectedFamily] = []
-    for f in families:
-        contexts = f["common_contexts"]
-        hit = [c for c in contexts if c and (c in genre or genre in c)]
-        if hit:
-            matches.append(
-                ExpectedFamily(
-                    family_id=f["family"],
-                    name_fr=f["name_fr"],
-                    matched_contexts=hit,
-                    severity_weight=f["severity_weight"],
-                )
-            )
-    # If the genre matched nothing, fall back to the general watch-list
-    # (honest: the genre is too specific to narrow the spectrum).
-    if not matches:
-        ordered = sorted(families, key=lambda f: f["severity_weight"], reverse=True)
-        return [
-            ExpectedFamily(
-                family_id=f["family"],
-                name_fr=f["name_fr"],
-                matched_contexts=[],
-                severity_weight=f["severity_weight"],
-            )
-            for f in ordered
-        ], True
-    matches.sort(key=lambda m: m.severity_weight, reverse=True)
-    return matches, False
+    known = bool(genre) and genre != _GENRE_UNKNOWN
+    offered = [
+        ExpectedFamily(
+            family_id=f["family"],
+            name_fr=f["name_fr"],
+            matched_contexts=(
+                [c for c in f["common_contexts"] if c and (c in genre or genre in c)]
+                if known
+                else []
+            ),
+            severity_weight=f["severity_weight"],
+        )
+        for f in families
+    ]
+    matched = [f for f in offered if f.matched_contexts]
+    return sorted(matched or offered, key=lambda f: f.severity_weight, reverse=True)
 
 
 def build_act1_evidence(state: Any) -> Act1Evidence:
@@ -1140,7 +1112,7 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     # derivation read the SAME resolution (a second build_arena_record call
     # here recomputed a pure function for nothing — cross-review cosmetic).
     arena_record = build_arena_record(state)
-    genre, genre_source = _derive_genre(state, arena_record)
+    genre, _ = _derive_genre(state, arena_record)
     # #3311 — reader labels, never the raw keys: see ``reader_metadata_view``.
     # #4126 — the registry's ``discourse_type`` says « other » or « unknown »
     # when IT has no category; the writer reads both as « the genre is not
@@ -1163,14 +1135,12 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     speaker_record = build_speaker_record(state)
     families = _load_families()
     spectrum_available = bool(families)
-    expected_spectrum, spectrum_general = _derive_expected_spectrum(families, genre)
+    expected_spectrum = _derive_expected_spectrum(families, genre)
 
     virtuous_mode = detect_virtuous_mode(state)
 
     return Act1Evidence(
         metadata=metadata_view,
-        genre=genre,
-        genre_source=genre_source,
         stakes=stakes_list,
         rhetorical_register=register,
         has_stakes=has_stakes,
@@ -1183,7 +1153,6 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
             else {}
         ),
         expected_spectrum=expected_spectrum,
-        spectrum_general=spectrum_general,
         spectrum_available=spectrum_available,
         stakeholders=stakeholders,
         virtuous_mode=virtuous_mode,
@@ -1225,19 +1194,17 @@ _WEAVING_RULE = (
     "RÈGLE DE TISSAGE (spec §4) — le contrat anti-énumération :\n"
     "- L'Acte I est le SEUL acte qui peut ANTICIPER (spec §1.1) : tu dis ce\n"
     "  qu'un auditeur averti doit guetter, avant toute détection.\n"
-    "- CHAQUE famille du spectre attendu doit être ancrée : dis POURQUOI elle\n"
-    "  est attendue pour CE genre de discours (le contexte qui la rend probable).\n"
-    "- INTERDIT : une ligne « nom + score isolé », ex. « ad verecundiam (0.8) ».\n"
-    "  Ne produis JAMAIS de score entre parenthèses isolé. Le spectre est une\n"
-    "  anticipation, pas un tableau de scores.\n"
+    "- Ce que tu annonces est une ATTENTE, jamais un constat : tu n'as encore\n"
+    "  rien relevé dans le texte.\n"
     "- INTERDIT : numéroter en « Sophisme 1: » / « Argument 2: ». Rédige des\n"
     "  paragraphes thématiques en prose."
 )
 
 _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
-    "- Si une métadonnée manque, DIS-LE explicitement (« registre non renseigné »),\n"
-    "  ne l'invente JAMAIS."
+    "- N'invente JAMAIS une date, un lieu, un genre ou un régime qu'aucun bloc ne\n"
+    "  donne. Ce qui n'est pas donné ne s'écrit pas : le lecteur n'a pas à savoir\n"
+    "  quel champ est vide."
 )
 
 
@@ -1349,6 +1316,13 @@ def strip_coverage_passage(narrative: str) -> str:
 
 
 def build_act1_prompt(evidence: Act1Evidence) -> str:
+    """The Acte I prompt as the writer receives it: assembled, then every
+    passage it quotes given to its voice, where the document marks who speaks
+    (#4435)."""
+    return say_who_speaks(_assemble_act1_prompt(evidence), evidence.speaker.document)
+
+
+def _assemble_act1_prompt(evidence: Act1Evidence) -> str:
     """Build the §4-compliant LLM-conducted prompt for the Acte I framing.
 
     The prompt varies with the evidence (hence with the corpus) — it is not a
@@ -1372,22 +1346,21 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         virtuous_section = (
             "MODE VIRTUEUX (spec §5) — ANTICIPATION QUI NE DÉRAPE PAS :\n"
             "Ce texte est caractérisé comme vertueux par le pipeline (zéro\n"
-            "sophisme localisé + vertus mesurées). Le spectre ci-dessous reste ce\n"
-            "qu'un auditeur averti GUILLETAIT pour ce genre — mais le texte ne\n"
-            "dérape pas : l'anticipation ne s'est pas concrétisée. Les vertus\n"
+            "sophisme localisé + vertus mesurées). Ce que tu dis de guetter reste\n"
+            "l'attente d'un auditeur averti — mais le texte ne dérape pas :\n"
+            "l'anticipation ne s'est pas concrétisée. Les vertus\n"
             "mesurées caractérisent ce qui tient.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
         )
-        spectrum_coda = (
-            " Sur un texte vertueux, ces familles sont l'attente NON concrétisée."
-        )
     else:
         virtuous_section = ""
-        spectrum_coda = ""
 
     # --- Le texte (metadata) ---
-    if evidence.metadata:
-        meta_block = "\n".join(f"  - {k} : {v}" for k, v in evidence.metadata.items())
+    # #4322 — a field that holds nothing is not handed over: on c30 two first
+    # paragraphs in three told the reader which of our fields are empty.
+    recorded = {k: v for k, v in evidence.metadata.items() if v != _META_PLACEHOLDER}
+    if recorded:
+        meta_block = "\n".join(f"  - {k} : {v}" for k, v in recorded.items())
     else:
         meta_block = (
             "  (aucune métadonnée renseignée — contexte limité au texte analysé)"
@@ -1447,52 +1420,24 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
                 f"({detail}) — annotations, pas preuve d'unanimité."
             )
 
-    # --- Spectre attendu (derived) ---
-    if not evidence.spectrum_available:
-        spectrum_block = (
-            "  (taxonomie non chargée — spectre anticipé indisponible ; lire "
-            "l'Acte II sans filet d'attente)"
-        )
-        spectrum_note = "Spectre : INDISPONIBLE (taxonomie non chargée)."
-    elif evidence.spectrum_general:
-        spectrum_block = "\n".join(
-            # #3394 — the severity weight arrives on its [0, 1] scale with
-            # its direction: « 0,8 sur 1,0 — plus haut = plus grave ». The
-            # general spectrum's own note already names the ordering; the
-            # number now says what it is an ordering BY.
-            f"  - {f.name_fr} (sévérité {score_with_scale(f.severity_weight, 1.0, decimals=1, direction='plus haut = plus grave')})"
+    # --- Ce qu'il faut guetter (#4444) ---
+    # Eight families of equal weight single out nothing, and the note on how the
+    # list was obtained was copied to the reader: the writer gets names to
+    # choose from, without our severity figures.
+    if evidence.spectrum_available:
+        watch_block = "\n".join(
+            f"  - {f.name_fr}"
+            + (
+                f" (fréquents dans : {', '.join(f.matched_contexts)})"
+                if f.matched_contexts
+                else ""
+            )
             for f in evidence.expected_spectrum
         )
-        if evidence.genre and evidence.genre != _GENRE_UNKNOWN:
-            spectrum_note = (
-                "Spectre : GÉNÉRAL (genre renseigné, "
-                "mais aucun contexte de la taxonomie ne lui correspond ; "
-                "toutes les familles, par ordre de sévérité)."
-            )
-        else:
-            spectrum_note = (
-                "Spectre : GÉNÉRAL (genre non renseigné → toutes les familles, "
-                "ordre de sévérité). Dis-le honnêtement : on ne sait pas quel "
-                "genre c'est, donc on guette large."
-            )
     else:
-        spectrum_block = "\n".join(
-            f"  - {f.name_fr} — {accord(len(f.matched_contexts), 'contexte attendu', 'contextes attendus')} : "
-            f"{', '.join(f.matched_contexts)}"
-            for f in evidence.expected_spectrum
-        )
-        # #3311 — the writer reads the provenance CLASS (enregistrée vs
-        # inférée), never the internal field path « source_metadata.genre »
-        # that used to ride beside it.
-        source_label = (
-            "métadonnée enregistrée"
-            if evidence.genre_source.startswith("source_metadata")
-            else "inférée du texte"
-        )
-        spectrum_note = (
-            f"Spectre : DÉRIVÉ du genre « {evidence.genre} » "
-            f"(source : {source_label}). Ces familles sont attendues POUR CE "
-            f"genre — ancre chacune sur le contexte qui la rend probable."
+        watch_block = (
+            "  (aucune liste : dis en une phrase ce qu'il faut surveiller dans "
+            "cette situation)"
         )
 
     # --- Game-theoretic ---
@@ -1559,8 +1504,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     corpus_block = _format_corpus_echo_block(evidence.semantic_index_refs)
     corpus_section = (
         f"[ÉCHO DU CORPUS — similarité CALCULÉE par recherche sémantique sur "
-        f"le corpus chiffré (#3548) ; ni une lecture du texte, ni un savoir "
-        f"du modèle]\n{corpus_block}\n\n"
+        f"le corpus chiffré (#3548) ; ni une lecture du texte, ni une "
+        f"connaissance générale]\n{corpus_block}\n\n"
         if corpus_block
         else ""
     )
@@ -1570,8 +1515,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "la MISE EN SITUATION, tout le cadrage AVANT d'entrer dans le texte pour\n"
         "rendre l'analyse (Acte II) lisible. Quatre paragraphes en prose :\n"
         "1. Le texte (genre, locuteur, canal, contexte) ; 2. Les enjeux (ce qui\n"
-        "se joue, pour qui, quelle asymétrie) ; 3. Le spectre des sophismes\n"
-        "attendus pour ce genre (anticipation dérivée de la taxonomie) ;\n"
+        "se joue, pour qui, quelle asymétrie) ; 3. Ce qu'un auditeur\n"
+        "averti doit guetter dans cette situation ;\n"
         "4. La lecture stratégique — DÉJÀ DONNÉE ci-dessous : le profil vient du\n"
         f"{strategic_intro}"
         f"{opaque_block}"
@@ -1583,30 +1528,33 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         # rédacteur répétait « vérifiée », comme instruit, et l'Acte III
         # disait l'inverse). Le bloc dit maintenant sa provenance ligne à
         # ligne : « enregistré » = métadonnée, « inféré » = lecture.
-        "DONNÉES DU STATE — provenance étiquetée bloc à bloc "
-        "(« métadonnée enregistrée » = lue à la source du corpus ; "
-        "« inférée du texte » = lecture de modèle, jamais une donnée "
-        "vérifiée) :\n\n"
+        # #4322 — the labels tell the WRITER how to say a thing; what they
+        # said of our controls (« non vérifié contre le texte ») was copied
+        # to the reader in every first act of c30.
+        "DONNÉES — chaque bloc dit d'où il vient, pour que tu saches comment "
+        "l'écrire : « métadonnée enregistrée » = un fait, dit sans réserve ; "
+        "« inférée du texte » = ce que le texte laisse lire ; « connu par "
+        "ailleurs » = une connaissance générale, qui n'est pas dans le texte. "
+        "Ces étiquettes sont pour toi, le lecteur ne les reçoit pas :\n\n"
         f"[LE TEXTE — métadonnées enregistrées]\n{meta_block}\n\n"
-        f"[SITUATION HISTORIQUE — SAVOIR DU MODÈLE : lectures non vérifiées "
-        f"contre le texte, à ne jamais présenter comme son contenu (#3377, "
+        f"[SITUATION HISTORIQUE — connue par ailleurs : ce n'est JAMAIS le "
+        f"contenu du texte ; écris-la « on sait par ailleurs que … » (#3377, "
         f"#3461)]\n{historical_block}\n\n"
-        f"[LES ENJEUX — inférés du texte (jamais « vérifiés »)"
+        f"[LES ENJEUX — inférés du texte"
         f"{stated}]\n{stakes_block}\n\n"
-        f"[SPECTRE ATTENDU — dérivation taxonomie]\n{spectrum_note}{spectrum_coda}\n"
-        f"{spectrum_block}\n\n"
+        f"[FAMILLES DE SOPHISMES — la liste où choisir]\n{watch_block}\n\n"
         f"[{strategic_heading} ; chaque "
-        f"partie dit SA provenance : « le texte dit » = citation vérifiée "
-        f"contre le document, « savoir du modèle » = lecture sans citation, "
-        f"que le texte n'a pas vérifiée, « sans rapport » = citation "
+        f"partie dit SA provenance : « le texte dit » = les mots du "
+        f"document, « connue par ailleurs » = une position sans citation du "
+        f"texte, « sans rapport » = citation "
         f"retrouvée mais pas pour ce joueur (#3430, #3461, #3556)]\n{gt_block}\n{strategic_block}\n\n"
         f"{corpus_section}"
         "CONSIGNE DE RÉDACTION :\n"
         "- Rédige 4 paragraphes thématiques, en prose lisible,\n"
         "  pas une liste de champs.\n"
         "- OUVRE le premier paragraphe (« Le texte ») en nommant le locuteur,\n"
-        "  l'arène et l'époque réels — d'après les blocs ci-dessus, chacun avec\n"
-        f"  sa provenance étiquetée : {arena_naming_clause(evidence.arena)}"
+        "  l'arène et l'époque réels — d'après les blocs ci-dessus :\n"
+        f"  {arena_naming_clause(evidence.arena)}"
         " Un lecteur doit situer immédiatement QUI\n"
         "  parle, OÙ et dans quel CONTEXTE avant toute analyse. Ne reporte pas\n"
         "  l'identification aux actes suivants.\n"
@@ -1614,13 +1562,16 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         # documented speaker never receives the absent case's sentence, and
         # a line carrying two names gets the conflict's branch.
         f"{speaker_naming_rule(evidence.speaker)}\n"
-        "- Pour le spectre, ancre chaque famille sur le contexte qui la rend\n"
-        "  probable pour ce genre (ex. « dans un discours politique, l'appel à\n"
-        "  l'autorité et l'attaque personnelle sont à guetter car… »).\n"
+        "- Pour le troisième paragraphe, choisis dans la liste les DEUX OU TROIS\n"
+        "  familles les plus probables dans CETTE situation, et dis pour chacune ce\n"
+        "  qui la rend probable ici : qui parle, à qui, pour quel enjeu. Laisse les\n"
+        "  autres de côté sans le dire. Si aucune ne se détache, dis en une phrase\n"
+        "  ce qu'il faut surveiller. Ne parle ni de la liste ni de la façon dont\n"
+        "  elle est faite.\n"
         "- Pour la lecture stratégique, respecte la provenance de CHAQUE\n"
         "  partie : une position assortie d'une citation du texte s'écrit\n"
         "  « le texte présente X comme … » et la citation se reprend telle\n"
-        "  quelle ; une position étiquetée « savoir du modèle » s'écrit au\n"
+        "  quelle ; une position « connue par ailleurs » s'écrit au\n"
         "  registre de l'historien (« on sait par ailleurs que … »), jamais\n"
         "  comme le propos du texte — SAUF si l'étiquette dit que le texte\n"
         "  NOMME ce joueur : un acteur que le document nomme s'écrit comme\n"
@@ -1641,8 +1592,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "- TERMINE l'Acte I en posant LA QUESTION INTERPRÉTATIVE de ce\n"
         "  document : la question centrale que l'analyse (Acte II) instruit et\n"
         "  que la conclusion (Acte III) devra trancher sur CE discours. Dérive-\n"
-        "  la des données ci-dessus (genre, enjeux, parties engagées, spectre\n"
-        "  attendu — chacune avec sa provenance étiquetée) : elle doit être\n"
+        "  la des données ci-dessus (genre, enjeux, parties engagées, ce\n"
+        "  qu'il faut guetter) : elle doit être\n"
         "  spécifique à ce document — une question réutilisable sur n'importe\n"
         "  quel discours est un échec.\n"
         "  Écris-la en DERNIÈRE ligne de prose, au format exact :\n"
@@ -1877,8 +1828,8 @@ async def build_act1_framing(
         )
     if not evidence.spectrum_available:
         degraded["act1_framing_spectrum"] = (
-            "Spectre attendu indisponible (taxonomie non chargée) — lire "
-            "l'Acte II sans filet d'attente."
+            "Familles de sophismes indisponibles (taxonomie non chargée) — "
+            "l'Acte I met en garde sans leur liste."
         )
     vm = evidence.virtuous_mode
     # The virtuous shift (spec §5) is a POSITIVE outcome and is reported by

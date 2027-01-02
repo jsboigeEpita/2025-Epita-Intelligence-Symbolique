@@ -27,14 +27,12 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_prompt,
 )
 from tests.unit.argumentation_analysis.reporting.restitution.test_act2_coverage_procedes_3505 import (
-    ATTRIBUTION,
     DEEP_FALLACIES,
-    DOCUMENT,
     PASSAGE,
     PASSAGE_OFFSET,
     UNITS,
-    WALK_EXPLANATION,
     WALK_FAMILY,
+    WALK_LINE,
     WALK_TYPE,
     coverage_item,
     make_state,
@@ -42,6 +40,10 @@ from tests.unit.argumentation_analysis.reporting.restitution.test_act2_coverage_
     record,
     walk_fallacy,
 )
+
+#: What heads the units no search read: the writer is told how to use them, never
+#: that our sample left them out (#4322).
+OTHER_PASSAGES = "AUTRES PASSAGES DU TEXTE"
 
 #: The deep sample holds ONLY arg_1 — arg_2 is outside the deep sample, the
 #: exact case the coordinator measured (all 9 items in « non examinés »).
@@ -57,7 +59,7 @@ def state_outside_sample(items, identified_fallacies=None):
 def test_an_argument_the_review_flagged_leaves_non_examines():
     """No deep detection, outside the sample, review fallacy family B:
     the argument sits in movement B, not in « non examinés », and carries
-    its attributed procédé line; the movement says what, the line says who."""
+    its procédé line."""
     bound = coverage_item(quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2")
     state = state_outside_sample([bound])
 
@@ -65,9 +67,8 @@ def test_an_argument_the_review_flagged_leaves_non_examines():
     block = movement_block_of(prompt, UNITS["arg_2"])
 
     assert f"MOUVEMENT « {WALK_FAMILY} »" in block
-    assert "non examinés" not in block
-    assert block.count(ATTRIBUTION) == 1
-    assert f"{ATTRIBUTION}« {WALK_TYPE} » (famille {WALK_FAMILY})" in block
+    assert OTHER_PASSAGES not in block
+    assert block.count(WALK_LINE) == 1
 
 
 def test_a_deep_detection_keeps_its_family_as_the_theme():
@@ -81,8 +82,8 @@ def test_a_deep_detection_keeps_its_family_as_the_theme():
     assert "MOUVEMENT « Pertinence »" in block
     assert f"MOUVEMENT « {WALK_FAMILY} »" not in prompt
     # Both lines still render, in the deep family's movement.
-    assert block.count("Procédé : ") == 1
-    assert block.count(ATTRIBUTION) == 1
+    assert block.count("Procédé : ") == 2
+    assert block.count(WALK_LINE) == 1
 
 
 def test_an_unflagged_argument_outside_the_sample_stays_non_examines():
@@ -100,7 +101,7 @@ def test_an_unflagged_argument_outside_the_sample_stays_non_examines():
     prompt = build_act2_prompt(build_act2_evidence(state))
     block = movement_block_of(prompt, UNITS["arg_2"])
 
-    assert "MOUVEMENT « non examinés »" in block
+    assert OTHER_PASSAGES in block
     assert "MOUVEMENT « " + WALK_FAMILY + " »" not in prompt
 
 
@@ -129,8 +130,8 @@ def test_a_lens_only_item_moves_nothing():
     prompt = build_act2_prompt(build_act2_evidence(state))
     block = movement_block_of(prompt, UNITS["arg_2"])
 
-    assert "MOUVEMENT « non examinés »" in block
-    assert ATTRIBUTION not in prompt
+    assert OTHER_PASSAGES in block
+    assert "Procédé : " not in block
 
 
 def test_an_empty_review_leaves_the_prompt_byte_identical():
@@ -166,7 +167,7 @@ def test_a_fallacy_without_a_family_invents_none():
     block = movement_block_of(prompt, UNITS["arg_2"])
 
     assert "MOUVEMENT « hors taxonomie »" in block
-    assert block.count(ATTRIBUTION) == 1
+    assert block.count(f"Procédé : « {WALK_TYPE} »") == 1
 
 
 def test_a_line_break_in_the_explanation_renders_as_one_line():
@@ -186,7 +187,7 @@ def test_a_line_break_in_the_explanation_renders_as_one_line():
     prompt = build_act2_prompt(build_act2_evidence(state))
     block = movement_block_of(prompt, UNITS["arg_2"])
 
-    procede_lines = [line for line in block.splitlines() if ATTRIBUTION in line]
+    procede_lines = [line for line in block.splitlines() if "Procédé : " in line]
     assert len(procede_lines) == 1
     assert "première ligne du motif seconde ligne du motif" in procede_lines[0]
 

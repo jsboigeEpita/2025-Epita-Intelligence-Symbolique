@@ -349,20 +349,26 @@ ALLOWED = {
         "variant) — every plugin reader is windowed"
     ),
     (
-        "argumentation_analysis/orchestration/invoke_callables.py",
+        "argumentation_analysis/agents/core/debate/debate_material.py",
         "fstring",
         "text",
         1,
     ): (
-        "line 2170 — debate ARGUMENTS lines: unit texts of the stratified "
-        "selection (k of N, #2850 batch 2, record_analysis_coverage('debate') "
-        "names it); the stateless fallback arm reads _txt(a) heads"
+        "line 182 — debate material (#4431): what each debated argument puts "
+        "forward; the phase hands it the units of its own selection (6 of N, "
+        "record_analysis_coverage('debate') names it)"
     ),
+    (
+        "argumentation_analysis/agents/core/debate/debate_material.py",
+        "fstring",
+        "text",
+        2,
+    ): "line 184 — same selection, for a unit that carries no separate passage",
     (
         "argumentation_analysis/orchestration/invoke_callables.py",
         "fstring",
         "text",
-        2,
+        1,
     ): (
         "line 4305 — local-tier prompt lines: unit texts of the #2850 "
         "selection (12 of N) the local_llm phase sends (#3124); the document "
@@ -373,7 +379,7 @@ ALLOWED = {
         "argumentation_analysis/orchestration/invoke_callables.py",
         "fstring",
         "text",
-        3,
+        2,
     ): (
         "line 1855 — scored argument UNIT texts in the counter-argument "
         "target list (#3035); renumbered #2→#3 by the #3124 local-tier lines "

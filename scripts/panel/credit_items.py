@@ -459,8 +459,21 @@ LENSES: Tuple[Lens, ...] = (
         ),
         _present("governance_decisions"),
     ),
-    # The reading record's coverage label for the debate phase.
-    Lens("debate", "S3", ("débat contradictoire",), _present("debate_transcripts")),
+    # The reading record's coverage label for the debate phase, then the words
+    # the third act is told to attribute an exchange with (#4431), and those the
+    # older prompts asked for. « dans le débat » alone is ordinary prose.
+    Lens(
+        "debate",
+        "S3",
+        (
+            "débat contradictoire",
+            "dans le débat, l'objection",
+            "dans le débat, la réplique",
+            "échange de débat",
+            "échange du débat",
+        ),
+        _present("debate_transcripts"),
+    ),
     # The claim markers by which a conclusion asserts the axis.
     Lens(
         "counter_arguments",

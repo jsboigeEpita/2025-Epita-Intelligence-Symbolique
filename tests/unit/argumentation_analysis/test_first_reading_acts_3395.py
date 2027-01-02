@@ -6,11 +6,11 @@ the producer, #3406) and **Acts II–III**. This file holds the acts' witnesses.
 The contract, same as the synthesis briefing's:
 
 - the moves reach the act writer's PROMPT as their own labelled section —
-  LECTURE PREMIÈRE, gestures of the TEXT, never a lens's verdict;
+  GESTES DU TEXTE, never a lens's verdict;
 - the wording comes from the ONE producer (``first_reading_note``) — the acts
   do not re-render the moves in their own vocabulary;
-- a record without moves states the absence in the prompt (the writer knows
-  "nothing to say" from "nobody read the document");
+- a record without moves states the absence, and hands the writer nothing
+  (#4322: a failed or empty reading says nothing about the document);
 - a state that carries no record at all (a bare double) omits the section
   entirely — a producer's vocabulary never enters a context that has none.
 
@@ -96,8 +96,9 @@ class TestAct2ReceivesTheMoves:
     def test_the_prompt_carries_the_labelled_moves_section(self):
         prompt = build_act2_prompt(build_act2_evidence(_state_with_moves()))
         # The label first: a first-reading line never reads as a lens's verdict.
-        assert "LECTURE PREMIÈRE" in prompt
+        # Who read the lines, and before what, is not the writer's (#4322).
         assert "GESTES DU TEXTE" in prompt
+        assert "LECTURE PREMIÈRE" not in prompt
         # The verbatim quote is on the line, with its position — in the
         # reader's terms since #3431: the share of the text and its part,
         # never a raw character offset.
@@ -120,28 +121,32 @@ class TestAct2ReceivesTheMoves:
         # The English key stays in the state; the reader sees French.
         assert "- thesis" not in prompt
 
-    def test_the_dropped_quotes_are_counted_on_the_block(self):
-        prompt = build_act2_prompt(build_act2_evidence(_state_with_moves()))
-        assert "1 geste(s) écarté(s)" in prompt
+    def test_the_dropped_quotes_are_counted_in_the_record_alone(self):
+        evidence = build_act2_evidence(_state_with_moves())
+        assert "1 geste(s) écarté(s)" in evidence.first_reading
+        assert "geste(s) écarté(s)" not in build_act2_prompt(evidence)
 
-    def test_a_record_without_moves_states_the_absence(self):
-        prompt = build_act2_prompt(build_act2_evidence(_state_without_moves()))
-        assert "LECTURE PREMIÈRE" in prompt
-        assert "non enregistrée" in prompt
+    def test_a_record_without_moves_hands_the_writer_nothing(self):
+        """The record states the absence; the act has nothing to say of it."""
+        evidence = build_act2_evidence(_state_without_moves())
+        assert "non enregistrée" in evidence.first_reading
+        prompt = build_act2_prompt(evidence)
+        assert "GESTES DU TEXTE" not in prompt
+        assert "non enregistrée" not in prompt
 
     def test_a_state_without_the_record_omits_the_section(self):
         # A bare double that never ran a first reading path: no producer
         # vocabulary may enter its prompt (#3395's honest-absence contract).
         state = SimpleNamespace()
         prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "LECTURE PREMIÈRE" not in prompt
+        assert "GESTES DU TEXTE" not in prompt
 
 
 class TestAct3ReceivesTheMoves:
     def test_the_prompt_carries_the_labelled_moves_section(self):
         prompt = build_act3_prompt(build_act3_evidence(_state_with_moves()))
-        assert "LECTURE PREMIÈRE" in prompt
         assert "GESTES DU TEXTE" in prompt
+        assert "LECTURE PREMIÈRE" not in prompt
         assert _QUOTE in prompt
         # #3431 — the reader's terms, not the raw offset.
         assert "vers le milieu du texte (26 %)" in prompt
@@ -153,12 +158,14 @@ class TestAct3ReceivesTheMoves:
         evidence = build_act3_evidence(state)
         assert evidence.first_reading == first_reading_note(state)
 
-    def test_a_record_without_moves_states_the_absence(self):
-        prompt = build_act3_prompt(build_act3_evidence(_state_without_moves()))
-        assert "LECTURE PREMIÈRE" in prompt
-        assert "non enregistrée" in prompt
+    def test_a_record_without_moves_hands_the_writer_nothing(self):
+        evidence = build_act3_evidence(_state_without_moves())
+        assert "non enregistrée" in evidence.first_reading
+        prompt = build_act3_prompt(evidence)
+        assert "GESTES DU TEXTE" not in prompt
+        assert "non enregistrée" not in prompt
 
     def test_a_state_without_the_record_omits_the_section(self):
         state = SimpleNamespace()
         prompt = build_act3_prompt(build_act3_evidence(state))
-        assert "LECTURE PREMIÈRE" not in prompt
+        assert "GESTES DU TEXTE" not in prompt

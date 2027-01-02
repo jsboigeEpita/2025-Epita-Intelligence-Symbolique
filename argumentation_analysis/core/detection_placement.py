@@ -109,6 +109,9 @@ _WORD_RE = re.compile(r"\w+")
 _ABBREVIATION_DOT_RE = re.compile(r"\b[A-Za-z]{1,2}\.$")
 #: #4284 — the sentence ends a passage may be cut at.
 _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
+#: #4424 — a passage that already closes its sentence (the mark may be
+#: followed by a closing quote or bracket).
+_SENTENCE_COMPLETE_RE = re.compile(r"[.!?…][\"'»\)\]]*\s*$")
 
 
 def justification_without_tags(justification: Any) -> str:
@@ -403,6 +406,69 @@ def passage_in_document(state: Any, words: Any) -> Optional[QuotedPassage]:
         start=start,
         end=end,
         owners=argument_owners(state, start, end),
+    )
+
+
+def passage_ends_a_sentence(text: Any) -> bool:
+    """Does this passage end a sentence? (#4424)
+
+    The mark may be followed by a closing quote or a bracket: a French
+    quotation ends with « … » and still ends a sentence.
+    """
+    return bool(_SENTENCE_COMPLETE_RE.search(str(text or "")))
+
+
+def _sentence_end_after(document: str, end: int) -> int:
+    """The end of the sentence that carries on after ``end``.
+
+    The sentence mark is kept: a passage that ends a sentence says so. A
+    dot that belongs to an abbreviation ("Mr.") is not a sentence end.
+    """
+    for match in _SENTENCE_END_RE.finditer(document, end):
+        if match.group(0) == "." and _ABBREVIATION_DOT_RE.search(
+            document[max(0, match.start() - 3) : match.end()]
+        ):
+            continue
+        return match.end()
+    return end
+
+
+def passage_to_sentence_end(state: Any, words: Any) -> Optional[QuotedPassage]:
+    """The passage these words open, carried to the end of its sentence.
+
+    #4424 — the state keeps a unit's quote cut (the writer stores 100
+    characters), so the passage a reader draws from it stops mid-word and
+    reads as the end of the document's own sentence. This resolver takes
+    the located passage to the end of the sentence it belongs to, in the
+    DOCUMENT's own words — the text never leaves the process, only the
+    passage the unit quotes.
+
+    ``None`` when the document does not carry the words, or carries them
+    more than once: an ambiguous passage is not guessed (#1019).
+    """
+    document = document_text(state)
+    needle = words.strip() if isinstance(words, str) else ""
+    if not document or len(needle) < QUOTED_PASSAGE_MIN_CHARS:
+        return None
+    offsets = locate_quote_offsets(document, needle)
+    if len(offsets) != 1:
+        return None
+    start = offsets[0]
+    end = _end_of_words(document, start, needle)
+    found = document[start:end]
+    passage = found if _written(found) == _written(needle) else needle
+    if _SENTENCE_COMPLETE_RE.search(passage):
+        # the passage already ends a sentence: nothing to carry.
+        stop = end
+    else:
+        stop = _sentence_end_after(document, end)
+        if stop <= end:
+            return None
+    return QuotedPassage(
+        text=document[start:stop],
+        start=start,
+        end=stop,
+        owners=argument_owners(state, start, stop),
     )
 
 

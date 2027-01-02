@@ -281,8 +281,8 @@ class TestActOneTellsTheTwoApart:
         block = _format_strategic_block(read, speaker=SpeakerRecord(value="P1"))
 
         assert f"le texte dit : « {QUOTE_A} »" in block
-        # #3461 — the no-quote label says UNVERIFIED, never absent.
-        assert "savoir du modèle, sans citation" in block
+        # #3461 — the no-quote label says WHERE it is known from, never absent.
+        assert "position connue par ailleurs, sans citation du texte" in block
         assert "le texte ne l'énonce pas" not in block
         assert "citation non ancrée" in block
 
@@ -291,7 +291,7 @@ class TestActOneTellsTheTwoApart:
         prompt = build_act1_prompt(_evidence(self._merged_read()))
 
         # #3461 — same deliberate relabel on the full prompt.
-        assert "savoir du modèle, sans citation" in prompt
+        assert "position connue par ailleurs, sans citation du texte" in prompt
         # Nothing here is presented as the document's words.
         assert "le texte dit :" not in prompt
 

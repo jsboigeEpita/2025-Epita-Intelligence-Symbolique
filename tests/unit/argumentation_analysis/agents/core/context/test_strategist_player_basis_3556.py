@@ -483,7 +483,7 @@ class TestActOneTellsTheTwoApart:
         block = _format_strategic_block(state)
 
         # The stance stays an unverified reading — #3461's wording kept…
-        assert "savoir du modèle, sans citation" in block
+        assert "position connue par ailleurs, sans citation du texte" in block
         # …but exactly the player the text names is not read as outside it.
         assert block.count("le texte nomme ce joueur") == 1
         assert "la commission (rapporteuse, against)" in block
@@ -743,7 +743,7 @@ class TestActOneQuotesTheNamingSentence:
         assert "en le nommant, le texte dit" in block
         assert f"« {NAMING_SENTENCE_HIT} »" in block
         # The stance basis is unchanged — a naming quote is not a stance quote.
-        assert "le texte n'a pas été vérifié pour cette position" in block
+        assert "position connue par ailleurs, sans citation du texte" in block
 
     async def test_without_the_sentence_the_label_keeps_its_exact_shape(self):
         players = [
@@ -852,7 +852,7 @@ class TestACompoundNameNamesThePlayer:
         block = _format_strategic_block(state)
         assert "le texte nomme ce joueur" not in block
         # The unnamed path is byte-identical to the pre-c14 shape.
-        assert "savoir du modèle, sans citation" in block
+        assert "position connue par ailleurs, sans citation du texte" in block
 
     async def test_a_contiguous_compound_keeps_its_whole_name_offset(self):
         """A compound the text carries whole keeps the plain check's offset
@@ -1013,7 +1013,7 @@ class TestActOneQuotesTheArticlelessNaming:
         assert "en le nommant, le texte dit" in prompt
         # The stance basis is unchanged — the naming quote is never the
         # position (#3461, #3389).
-        assert "le texte n'a pas été vérifié pour cette position" in block
+        assert "position connue par ailleurs, sans citation du texte" in block
 
 
 #: #3556 (c25) — the measured shape, invented: the reply names the player
@@ -1093,7 +1093,7 @@ class TestARewordedConjunctStillNamesThePlayer:
 
         label = _label_of(_format_strategic_block(state), "Archivistes et greffiers")
         assert "le texte nomme ce joueur" in label
-        assert "savoir du modèle, sans citation" in label
+        assert "position connue par ailleurs, sans citation du texte" in label
         assert "le texte dit :" not in label
 
     async def test_the_same_words_across_two_sentences_name_nobody(self):
@@ -1240,7 +1240,7 @@ class TestASurnameAloneNamesThePlayer:
 
         label = _label_of(_format_strategic_block(state), "Camille Brennot")
         assert "le texte nomme ce joueur" in label
-        assert "savoir du modèle, sans citation" in label
+        assert "position connue par ailleurs, sans citation du texte" in label
         assert "le texte dit :" not in label
 
     async def test_a_peer_that_only_contains_the_surname_does_not_block(self):
@@ -1369,7 +1369,7 @@ class TestAPersonalNameOfThreeTokensIsReadByItsSurname:
 
         label = _label_of(_format_strategic_block(state), "Camille A. Brennot")
         assert "le texte nomme ce joueur" in label
-        assert "savoir du modèle, sans citation" in label
+        assert "position connue par ailleurs, sans citation du texte" in label
         assert "le texte dit :" not in label
 
     async def test_an_all_capital_occurrence_is_neither_evidence_nor_refusal(self):

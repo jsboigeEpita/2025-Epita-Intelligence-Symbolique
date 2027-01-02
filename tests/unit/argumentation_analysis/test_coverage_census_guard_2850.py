@@ -1038,18 +1038,6 @@ REGISTRY = {
         "input_chars_total on the local_llm_results record; the local_llm "
         "trace summary names the mode (#3124)",
     ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "per_arg_scores",
-        "6",
-        1,
-    ): (
-        "population_cap",
-        "first 6 in insertion order; rest unanalysed",
-        "recorded in the debate material's QUALITY SCORES header (k de N) and "
-        "the debate trace summary (deep-synthesis trace reader) — cap stays "
-        "debt #2850",
-    ),
     ("argumentation_analysis/orchestration/invoke_callables.py", "raw_args", "10", 1): (
         "population_cap",
         "STATELESS FALLBACK ONLY since #2850 slice A: with a merged state "
@@ -1109,18 +1097,6 @@ REGISTRY = {
         "population_cap",
         "the governance deliberation context names at most 5 fallacy types; detections beyond the head stay unnamed in the deliberation input",
         "recorded via fallacy_types_considered/fallacy_types_total on the phase payload and the governance trace summary (when it fires) — cap stays debt #2850 lot 3 (the prompt itself stays byte-identical, cassette-key stability)",
-    ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "raw_fallacies",
-        "5",
-        2,
-    ): (
-        "population_cap",
-        "first 5 in insertion order; rest unanalysed",
-        "recorded in the debate material's FALLACIES header (k de N) and the "
-        "debate trace summary (deep-synthesis trace reader) — cap stays debt "
-        "#2850",
     ),
     (
         "argumentation_analysis/orchestration/invoke_callables.py",

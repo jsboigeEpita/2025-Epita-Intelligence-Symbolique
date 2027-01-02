@@ -2,11 +2,14 @@
 
 The modal lens answers a question about the TEXT only when the belief set it
 was given holds a modal operator (``[]`` / ``<>``). The main workflow's
-``nl_to_logic`` translates propositionally, so the modal phase re-checked up to
-six propositional sentences a second time: the lens answered 297 times and was
-never once asked a modal question, and the report then told the reader a fact
-about the document ("no modal operator detected", "théorie modale
-consistante") that the record did not hold.
+``nl_to_logic`` translates propositionally, so the modal phase that used to
+sit there re-checked up to six propositional sentences a second time: the lens
+answered 297 times and was never once asked a modal question, and the report
+then told the reader a fact about the document ("no modal operator detected",
+"théorie modale consistante") that the record did not hold. That phase has
+since left the main workflow (#4301, the count and its table on the issue);
+the predicate below still governs every entry the record holds, whichever
+route wrote it — the coverage review's modal translation above all.
 
 This module holds the ONE predicate every reader uses. It reads the FORMULAS
 of an entry — never a new field — so an entry recorded before #4301 is read

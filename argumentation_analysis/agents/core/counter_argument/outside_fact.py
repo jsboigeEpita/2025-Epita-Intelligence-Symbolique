@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Optional
 
 #: What the report says of an objection that declares an outside fact.
-OUTSIDE_FACT_NOTE = "s'appuie sur un fait extérieur au texte, non vérifié ici."
+OUTSIDE_FACT_NOTE = "s'appuie sur un fait que le texte ne donne pas."
 
 #: How much of a declared fact is kept.
 OUTSIDE_FACT_CAP = 400

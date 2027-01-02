@@ -1540,11 +1540,14 @@ class TestAPieceIsMissing:
         self,
         tmp_path: Path,
         capsys: _CAPTURE,
+        monkeypatch: pytest.MonkeyPatch,
         option: str,
         piece: str,
         words: str,
     ) -> None:
         cycle = Cycle(tmp_path)
+        # The repository may hold a table of its own: the piece is missing here.
+        monkeypatch.setattr(dossier, "GAPS_DEFAULT", tmp_path / "no-table.md")
 
         code, out = _run(cycle, capsys, **{option: None, "--without": [piece]})
 
@@ -2134,19 +2137,30 @@ class TestTheProducerIsKeyless:
 _CHILD_HEAD = "import json, os, sys\n"
 
 
-def _key_on_this_seat() -> bool:
-    """Whether this seat holds the key of the corpus — the name is tested,
-    the value is never shown."""
+def _setting_on_this_seat(name: str) -> bool:
+    """Check availability using the child's precedence, without showing values."""
     from dotenv import dotenv_values
 
     env_file = REPO_ROOT / ".env"
-    return bool(
-        os.environ.get("TEXT_CONFIG_PASSPHRASE")
-        or (
-            env_file.is_file()
-            and dotenv_values(str(env_file)).get("TEXT_CONFIG_PASSPHRASE")
-        )
+    values = dotenv_values(str(env_file)) if env_file.is_file() else {}
+    value = os.environ.get(name) or values.get(name)
+    return bool(value and (name != "OPAQUE_ID_SALT" or value.strip()))
+
+
+def test_seat_setting_check_matches_child_precedence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(globals(), "REPO_ROOT", tmp_path)
+    monkeypatch.delenv("OPAQUE_ID_SALT", raising=False)
+    assert not _setting_on_this_seat("OPAQUE_ID_SALT")
+    (tmp_path / ".env").write_text(
+        "OPAQUE_ID_SALT=invented-file-value\n", encoding="utf-8"
     )
+    assert _setting_on_this_seat("OPAQUE_ID_SALT")
+    monkeypatch.setenv("OPAQUE_ID_SALT", "   ")
+    assert not _setting_on_this_seat("OPAQUE_ID_SALT")
+    monkeypatch.setenv("OPAQUE_ID_SALT", "invented-process-value")
+    assert _setting_on_this_seat("OPAQUE_ID_SALT")
 
 
 def _panel_of_this_seat() -> List[str]:
@@ -2324,6 +2338,7 @@ class TestTheNamesOfTheDocuments:
         [
             (dossier.NAMES_NO_KEY, dossier.NO_KEY),
             (dossier.NAMES_REFUSED, dossier.KEY_REFUSED),
+            (dossier.NAMES_NO_SALT, dossier.NO_OPAQUE_SALT),
             (1, "les noms n’ont pas pu être lus (exit 1)"),
         ],
     )
@@ -2365,6 +2380,65 @@ class TestTheNamesOfTheDocuments:
 
         assert REAL_READ_NAMES(["doc_a"]) == ({}, reason)
 
+    def test_child_environment_forwards_only_the_required_salt(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OPAQUE_ID_SALT", "invented-test-salt")
+        monkeypatch.setenv("OPENAI_API_KEY", "invented-unrelated-key")
+        child = dossier._child_env()
+        assert child["OPAQUE_ID_SALT"] == "invented-test-salt"
+        assert "OPENAI_API_KEY" not in child
+
+    def test_real_child_reports_missing_salt_without_loading_corpus(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("OPAQUE_ID_SALT", raising=False)
+        monkeypatch.setenv("TEXT_CONFIG_PASSPHRASE", "invented-test-passphrase")
+        child = subprocess.run(
+            [sys.executable, "-c", dossier._NAMES_CHILD, str(tmp_path), "[]"],
+            env=dossier._child_env(),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert child.returncode == dossier.NAMES_NO_SALT
+        assert not child.stdout
+
+    def test_child_reads_checkout_salt_and_prefers_process_value(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / ".env").write_text(
+            "TEXT_CONFIG_PASSPHRASE=invented-passphrase\n"
+            "OPAQUE_ID_SALT=invented-file-salt\n",
+            encoding="utf-8",
+        )
+        marker = "    from argumentation_analysis.core.io_manager import load_extract_definitions"
+        assert marker in dossier._NAMES_CHILD
+        probe = dossier._NAMES_CHILD.replace(
+            marker,
+            '    print("configured=" + os.environ["OPAQUE_ID_SALT"])\n    return 0',
+            1,
+        )
+        monkeypatch.delenv("TEXT_CONFIG_PASSPHRASE", raising=False)
+        monkeypatch.delenv("OPAQUE_ID_SALT", raising=False)
+        for process_salt, expected in (
+            (None, "invented-file-salt"),
+            ("invented-process-salt", "invented-process-salt"),
+        ):
+            if process_salt:
+                monkeypatch.setenv("OPAQUE_ID_SALT", process_salt)
+            result = subprocess.run(
+                [sys.executable, "-c", probe, str(tmp_path), "[]"],
+                env=dossier._child_env(),
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            assert result.returncode == 0
+            assert result.stdout.strip() == "configured=" + expected
+
     def test_nothing_is_asked_nothing_is_read(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -2384,8 +2458,12 @@ class TestTheNamesOfTheDocuments:
         is never written in this file — it would be one identifier of the
         corpus in a tracked file (#2168): it is checked, not quoted."""
         docs = _panel_of_this_seat()
-        if not docs or not _key_on_this_seat():
-            pytest.skip("this seat holds no panel file or no key of the corpus")
+        if not docs:
+            pytest.skip("this seat holds no panel file")
+        if not _setting_on_this_seat("TEXT_CONFIG_PASSPHRASE"):
+            pytest.skip("this seat holds no corpus passphrase")
+        if not _setting_on_this_seat("OPAQUE_ID_SALT"):
+            pytest.skip("OPAQUE_ID_SALT is not configured on this seat")
 
         names, why = REAL_READ_NAMES(docs[:1])
 

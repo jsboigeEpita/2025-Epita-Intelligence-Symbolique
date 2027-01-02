@@ -624,6 +624,7 @@ def arbitration_note(
     seen_pairs: Set[FrozenSet[str]] = set()
     contests: Dict[Tuple[str, str, str], Dict[str, List[str]]] = {}
     omitted = 0
+    missing_unit = 0
     identical = 0
     for a, b in attacks:
         pair = frozenset((a, b))
@@ -631,13 +632,13 @@ def arbitration_note(
             continue
         seen_pairs.add(pair)
         unit_a, unit_b = _unit(a), _unit(b)
-        unit = unit_a or unit_b
+        if not unit_a or not unit_b or unit_a != unit_b:
+            missing_unit += 1
+            continue
+        unit = unit_a
         names = (_fault(a), _fault(b))
-        if (
-            (unit_a and unit_b and unit_a != unit_b)
-            or (appendix and (not unit_a or not unit_b))
-            or not all(names)
-            or any(cid not in surviving and cid not in eliminated for cid in (a, b))
+        if not all(names) or any(
+            cid not in surviving and cid not in eliminated for cid in (a, b)
         ):
             omitted += 1
             continue
@@ -723,11 +724,41 @@ def arbitration_note(
             if isinstance(argument, dict)
             else argument if isinstance(argument, str) else ""
         )
+        if appendix and not raw_text:
+            resolved = getattr(state, "arbitration_passages", None)
+            if isinstance(resolved, dict):
+                raw_text = str(resolved.get(unit) or "")
+        if appendix and not raw_text:
+            from argumentation_analysis.agents.core.reading import defining_moves
+            from argumentation_analysis.orchestration.selection import (
+                _read_first_passages,
+            )
+
+            prefix, separator, index = unit.rpartition("_")
+            if separator and index.isdecimal():
+                passage_index = int(index)
+                if prefix == "reading":
+                    moves = defining_moves(state)
+                    if passage_index < len(moves):
+                        raw_text = str(moves[passage_index].get("quote") or "")
+                elif prefix == "warned":
+                    raw_text = next(
+                        (
+                            words
+                            for i, _, words in _read_first_passages(state)
+                            if i == passage_index
+                        ),
+                        "",
+                    )
         text = " ".join(raw_text.split())
         where = (
             f"passage « {text[:160]}{'…' if len(text) > 160 else ''} »"
             if text
-            else (f"unité {unit}" if unit else "une même unité")
+            else (
+                "passage non retrouvé"
+                if appendix
+                else (f"unité {unit}" if unit else "une même unité")
+            )
         )
         details: List[str] = []
         if decided_only and not text:
@@ -750,22 +781,57 @@ def arbitration_note(
                 details.append(f"« {kept} » résiste à « {aside} »")
             lines.append(f"  • {where} : {' ; '.join(details)}.")
             continue
+        reading_labels: Dict[Tuple[str, str], str] = {}
+        if appendix:
+            # Keep each recorded pair and outcome, but state the passage and
+            # each distinct reading/definition only once for this unit.
+            readings: Dict[Tuple[str, str], None] = {}
+            for key in ordered_pairs:
+                if key[0] == unit:
+                    slot = contests[key]
+                    for name, path in zip(slot["families"], slot["paths"]):
+                        readings[(name, path)] = None
+            definitions = []
+            for number, (name, path) in enumerate(readings, 1):
+                ambiguous = (
+                    sum(other.casefold() == name.casefold() for other, _ in readings)
+                    > 1
+                )
+                suffix = f" (lecture {number})" if ambiguous else ""
+                reading_labels[(name, path)] = name + suffix
+                defined_names.clear()
+                definitions.append(_defined_name(name, path) + suffix)
+            lines.append(f"  • {where} : lectures : {_fr_list(definitions)}.")
         for key in ordered_pairs:
             if key[0] != unit:
                 continue
             slot = contests[key]
-            if appendix:
-                defined_names.clear()
+            paths = dict(zip(slot["families"], slot["paths"]))
+
+            def label(name: str) -> str:
+                return reading_labels.get((name, paths.get(name, "")), name)
+
             fams = _fr_list(
-                [
+                [label(name) for name in slot["families"]]
+                if appendix
+                else [
                     _defined_name(name, path)
                     for name, path in zip(slot["families"], slot["paths"])
                 ]
             )
             if slot["aside"]:
-                aside = _fr_list(slot["aside"])
+                aside = _fr_list(
+                    [label(name) for name in slot["aside"]]
+                    if appendix
+                    else slot["aside"]
+                )
                 if slot["kept"]:
-                    benefit = f"et maintient {_fr_list(slot['kept'])}"
+                    kept_labels = (
+                        [label(name) for name in slot["kept"]]
+                        if appendix
+                        else slot["kept"]
+                    )
+                    benefit = f"et maintient {_fr_list(kept_labels)}"
                 else:
                     # Another candidate of this unit may nevertheless survive.
                     benefit = "sans maintenir l'autre lecture de ce concours"
@@ -776,7 +842,7 @@ def arbitration_note(
                 outcome = "concours INDÉCIDÉ"
             detail = f"{fams} se contestent sur la même unité : {outcome}"
             if appendix:
-                lines.append(f"  • {where} : {detail}.")
+                lines.append(f"    - {detail}.")
             else:
                 details.append(detail)
         if not appendix:
@@ -797,6 +863,8 @@ def arbitration_note(
     if omitted:
         reason = "sans provenance complète" if appendix else "sans noms résolus"
         overflow_parts.append(f"{omitted} concours {reason}")
+    if missing_unit:
+        overflow_parts.append(f"{missing_unit} concours sans unité commune établie")
     overflow_line = (
         f"  • {' et '.join(overflow_parts)}, non détaillés ici."
         if overflow_parts

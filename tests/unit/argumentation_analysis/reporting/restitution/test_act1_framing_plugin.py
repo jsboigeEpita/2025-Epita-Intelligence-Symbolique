@@ -1,9 +1,9 @@
 """Tests for the Acte I generator — mise en situation / framing (R2 #1136).
 
 Pins the spec §1.1 contract (4 framing beats, before the microscope; the only
-act that may anticipate) and the §4 weaving contract. The load-bearing DoD for
-the expected spectrum: it is **derived** from the taxonomy ``common_contexts``
-matching the discourse genre — never hardcoded.
+act that may anticipate) and the §4 weaving contract. The fallacies to watch
+for are chosen by the writer in a list **read** from the taxonomy — never
+hardcoded — and the prompt says nothing of how that list was made (#4444).
 
 Deterministic — no JVM, no LLM service, no network: the LLM is an injectable
 async stub and the state is a ``SimpleNamespace``.
@@ -17,14 +17,12 @@ from types import SimpleNamespace
 import pytest
 
 from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-    Act1Result,
     _derive_expected_spectrum,
     _derive_genre,
     _load_families,
     build_act1_evidence,
     build_act1_framing,
     build_act1_prompt,
-    reset_taxonomy_cache,
     weave_act1_framing,
 )
 from argumentation_analysis.reporting.restitution.readability_gate import (
@@ -102,7 +100,7 @@ _WOVEN_FRAMING = (
     "Ce qui se joue est l'adoption d'une décision controversée; l'asymétrie "
     "d'information joue en faveur du locuteur, qui dispose de cadres que "
     "l'auditoire ne peut vérifier immédiatement.\n\n"
-    "### Le spectre attendu\n\n"
+    "### Ce qu'il faut guetter\n\n"
     "Pour un discours politique, un auditeur averti doit guetter l'appel à "
     "l'autorité et l'attaque personnelle, typiques de l'arène où la "
     "disqualification prime sur le raisonnement. L'appel à la peur y est aussi "
@@ -125,49 +123,90 @@ _ENUMERATION = (
 
 
 # ============================================================================
-# spectrum derivation (load-bearing DoD: derived, not hardcoded)
+# the families offered to the writer (load-bearing DoD: read, not hardcoded)
 # ============================================================================
 
 
-class TestSpectrumDerivation:
-    def test_political_genre_matches_four_families(self):
-        families = _load_families()
-        spectrum, general = _derive_expected_spectrum(families, "politique")
-        ids = {f.family_id for f in spectrum}
-        assert general is False
+class TestFamiliesOffered:
+    def test_political_genre_offers_its_four_families(self):
+        offered = _derive_expected_spectrum(_load_families(), "politique")
         # All four families whose common_contexts include "politique".
-        assert ids == {
+        assert {f.family_id for f in offered} == {
             "authority_popularity",
             "emotional_appeals",
             "diversion_attack",
             "false_dilemma_simplification",
         }
+        assert all(f.matched_contexts for f in offered)
 
-    def test_unknown_genre_falls_back_to_general_full_taxonomy(self):
+    @pytest.mark.parametrize("genre", ["__unknown__", "", "quantique_inédit_genre"])
+    def test_a_genre_that_matches_nothing_offers_every_family(self, genre):
         families = _load_families()
-        spectrum, general = _derive_expected_spectrum(families, "__unknown__")
-        assert general is True
-        assert len(spectrum) == len(families)  # full watch-list
-        # ordered by severity descending
-        weights = [f.severity_weight for f in spectrum]
+        offered = _derive_expected_spectrum(families, genre)
+        assert len(offered) == len(families)
+        assert not any(f.matched_contexts for f in offered)
+
+    @pytest.mark.parametrize("genre", ["scientifique", "__unknown__"])
+    def test_the_most_severe_families_come_first(self, genre):
+        weights = [
+            f.severity_weight
+            for f in _derive_expected_spectrum(_load_families(), genre)
+        ]
         assert weights == sorted(weights, reverse=True)
 
-    def test_specific_genre_matching_nothing_falls_back_to_general(self):
-        families = _load_families()
-        spectrum, general = _derive_expected_spectrum(
-            families, "quantique_inédit_genre"
-        )
-        assert general is True
-        assert len(spectrum) == len(families)
-
-    def test_matched_spectrum_ordered_by_severity(self):
-        families = _load_families()
-        spectrum, _ = _derive_expected_spectrum(families, "scientifique")
-        weights = [f.severity_weight for f in spectrum]
-        assert weights == sorted(weights, reverse=True)
+    def test_no_taxonomy_offers_nothing(self):
+        assert _derive_expected_spectrum([], "politique") == []
 
 
-class TestKnownGenreGeneralSpectrum:
+def _paragraph_three(prompt):
+    start = prompt.index("[FAMILLES DE SOPHISMES")
+    return prompt[start : prompt.index("[LECTURE STRATÉGIQUE", start)]
+
+
+class TestTheWriterChoosesItsWarnings:
+    """#4444 — eight families of equal weight single out nothing, and the note
+    on our table was repeated to the reader by every writer."""
+
+    @pytest.mark.parametrize(
+        "state",
+        [
+            _state(),
+            _state(
+                stakes_and_stakeholders={"discursive_arena": "parliamentary debate"}
+            ),
+            _state(source_metadata={"genre": "politique"}),
+        ],
+        ids=["no genre", "a genre no context matches", "a genre four families match"],
+    )
+    def test_the_prompt_says_nothing_of_our_table(self, state):
+        prompt = build_act1_prompt(build_act1_evidence(state))
+        for ours in ("spectre", "taxonomie", "sévérité", "genre renseigné"):
+            assert ours not in prompt.lower()
+        assert "genre non renseigné" not in prompt
+        assert "DEUX OU TROIS" in prompt
+        assert "qui parle, à qui, pour quel enjeu" in prompt
+
+    def test_every_family_is_offered_by_its_name_alone(self):
+        block = _paragraph_three(build_act1_prompt(build_act1_evidence(_state())))
+        names = [line[4:] for line in block.splitlines() if line.startswith("  - ")]
+        assert sorted(names) == sorted(f["name_fr"] for f in _load_families())
+
+    def test_a_matched_family_says_where_it_is_frequent(self):
+        state = _state(source_metadata={"genre": "politique"})
+        block = _paragraph_three(build_act1_prompt(build_act1_evidence(state)))
+        lines = [line for line in block.splitlines() if line.startswith("  - ")]
+        assert len(lines) == 4
+        assert all("(fréquents dans : politique)" in line for line in lines)
+
+    def test_without_the_taxonomy_the_act_still_warns(self):
+        evidence = build_act1_evidence(_state())
+        evidence.spectrum_available, evidence.expected_spectrum = False, []
+        block = _paragraph_three(build_act1_prompt(evidence))
+        assert "aucune liste" in block
+        assert "dis en une phrase ce qu'il faut surveiller" in block
+
+
+class TestTheGenreInThePrompt:
     @pytest.mark.parametrize("value", ["other", " Other "])
     def test_catch_all_discourse_type_is_omitted_from_act1(self, value):
         state = _state(
@@ -204,33 +243,12 @@ class TestKnownGenreGeneralSpectrum:
         assert "type de discours" in prompt
         assert "scientific" in prompt
 
-    def test_known_unmatched_genre_is_not_called_unknown(self):
-        state = _state(
-            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"}
-        )
-        evidence = build_act1_evidence(state)
-        assert evidence.genre == "parliamentary debate"
-        assert evidence.spectrum_general and evidence.spectrum_available
-        prompt = build_act1_prompt(evidence)
-        assert "genre renseigné" in prompt
-        assert "parliamentary debate" in prompt
-        assert "aucun contexte de la taxonomie ne lui correspond" in prompt
-        assert "Ne présente pas cette liste" not in prompt
-        assert "Ne prétends pas une dérivation" not in prompt
-        assert "genre non renseigné" not in prompt
-        assert "on ne sait pas quel genre" not in prompt
-
-    def test_missing_genre_still_reports_absence(self):
-        prompt = build_act1_prompt(build_act1_evidence(_state()))
-        assert "genre non renseigné" in prompt
-        assert "battement" not in prompt.lower()
-
 
 class TestGenreDerivation:
     def test_arena_takes_precedence(self):
         # The arena (concrete domain) wins over the register (Aristotelian mode)
         # because taxonomy common_contexts encode domains — a register alone
-        # never narrows the expected spectrum.
+        # never narrows the families offered.
         state = _state(
             stakes_and_stakeholders={
                 "rhetorical_register": "Polémique",
@@ -277,7 +295,6 @@ class TestBuildEvidence:
         ev = build_act1_evidence(_political_state())
         # #3311 — the view is keyed by READER LABELS, never the raw keys.
         assert ev.metadata["speaker role"] == "locuteur en autorité"
-        assert ev.genre in ("politique", "délibératif")
 
     def test_stakes_and_stakeholders_populated(self):
         ev = build_act1_evidence(_political_state())
@@ -301,10 +318,10 @@ class TestBuildEvidence:
         ev = build_act1_evidence(_state())
         assert ev.has_stakes is False
 
-    def test_spectrum_derived_not_general_for_known_genre(self):
+    def test_a_known_genre_narrows_the_families_offered(self):
         ev = build_act1_evidence(_political_state())
         assert ev.spectrum_available is True
-        assert ev.spectrum_general is False
+        assert len(ev.expected_spectrum) < len(_load_families())
         assert any(f.family_id == "authority_popularity" for f in ev.expected_spectrum)
 
 

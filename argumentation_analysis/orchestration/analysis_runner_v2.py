@@ -48,6 +48,7 @@ from semantic_kernel.contents.utils.author_role import AuthorRole
 from semantic_kernel.contents.chat_history import ChatHistory
 from semantic_kernel.agents import Agent, ChatCompletionAgent
 from semantic_kernel.agents.group_chat.agent_group_chat import AgentGroupChat
+from semantic_kernel.agents.strategies import DefaultTerminationStrategy
 from semantic_kernel.functions.kernel_arguments import KernelArguments
 from semantic_kernel.connectors.ai.function_choice_behavior import (
     FunctionChoiceBehavior,
@@ -321,9 +322,16 @@ class AnalysisRunnerV2:
         # sélection séquentielle rejouait les 5 mêmes premiers agents à chaque
         # phase : DebateAgent, CounterAgent et GovernanceAgent ne parlaient
         # jamais.
+        #
+        # #4486 : la limite déclarée est la limite que la bibliothèque applique
+        # (sa boucle lit ``maximum_iterations`` de sa stratégie de fin ; sans
+        # stratégie, elle en fait cinq, son défaut).
         group_chat = AgentGroupChat(
             agents=[self.agents[name] for name in agent_names],
             chat_history=self.chat_history,
+            termination_strategy=DefaultTerminationStrategy(
+                maximum_iterations=max_turns
+            ),
         )
 
         # Invoquer le chat pour un nombre limité de tours

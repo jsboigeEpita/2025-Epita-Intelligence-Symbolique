@@ -20,17 +20,35 @@ class TestExternalSolverSpectacular:
         assert "fol" in phase["fol_solver"].depends_on
         assert phase["fol_solver"].optional is True
 
-    def test_spectacular_has_modal_solver_phase(self):
+    def test_spectacular_has_no_modal_solver_phase(self):
+        """#4301 — the external modal solver leaves the spectacular workflow
+        with the modal phase it routed: a phase that no longer runs has
+        nothing to route. It is asked for by ``formal_extended``, which
+        keeps its own modal phase (the service stays registered)."""
         from argumentation_analysis.orchestration.workflows import (
             build_spectacular_workflow,
         )
 
         wf = build_spectacular_workflow()
         phase = {p.name: p for p in wf.phases}
-        assert "modal_solver" in phase
+        assert "modal_solver" not in phase
+        assert "modal" not in phase
+
+    def test_formal_extended_holds_the_modal_solver_phase(self):
+        """#4301 (review of #4447) — the workflow that chains every formal
+        extension asks for the external modal solver, behind its own modal
+        phase, with the form the spectacular workflow gave it."""
+        from argumentation_analysis.orchestration.workflows import (
+            build_formal_extended_workflow,
+        )
+
+        wf = build_formal_extended_workflow()
+        phase = {p.name: p for p in wf.phases}
+        assert "modal_solver" in phase, "the solver is asked for by nobody"
         assert phase["modal_solver"].capability == "external_modal_solving"
-        assert "modal" in phase["modal_solver"].depends_on
+        assert phase["modal_solver"].depends_on == ["modal"]
         assert phase["modal_solver"].optional is True
+        assert phase["modal_solver"].timeout_seconds == 180
 
     def test_spectacular_phase_count_with_solvers(self):
         from argumentation_analysis.orchestration.workflows import (
@@ -58,7 +76,8 @@ class TestExternalSolverSpectacular:
         # first; off by default). 47 → 48. #4040 removes neural_detect.
         # 48 → 47. #4183 removes aba_reasoning. 47 → 46.
         # #4277 removes weighted_reasoning. 46 → 45.
-        assert len(wf.phases) == 45
+        # #4301 removes modal and modal_solver. 45 → 43.
+        assert len(wf.phases) == 43
 
     def test_external_fol_solver_service_registered(self):
         from argumentation_analysis.orchestration.registry_setup import setup_registry
@@ -71,6 +90,10 @@ class TestExternalSolverSpectacular:
         assert provider.invoke is not None
 
     def test_external_modal_solver_service_registered(self):
+        """#4301 — the service keeps its capability declaration: the
+        ``modal_solver`` phase of ``formal_extended`` asks for it, behind
+        that workflow's own modal phase.
+        """
         from argumentation_analysis.orchestration.registry_setup import setup_registry
 
         registry = setup_registry()

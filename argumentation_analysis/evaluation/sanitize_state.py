@@ -673,7 +673,7 @@ _STRUCT_LIST_SCRUB = {
     # reading, players, a preference profile). They are not corpus text, but
     # they are downstream analysis of it, and the export boundary treats both
     # the same way: counts and presence flags cross, wording does not.
-    "historical_context": ("items",),
+    "historical_context": ("items", "withdrawn"),
     "strategic_read": ("players", "options"),
     # #3395 — the first reading's moves carry a one-line reading AND a verbatim
     # span of the document; the quote is the document's own words, so the

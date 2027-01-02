@@ -351,27 +351,6 @@ def speaker_tag_form(text: str) -> str:
     return "tag_only" if not _NON_PROP_LETTERS.search(residue) else "tag_prefix"
 
 
-def speaker_tag_head(text: str) -> str:
-    """#3557 — l'étiquette de locuteur en tête d'un texte, ``""`` sinon.
-
-    Le complément de :func:`speaker_tag_form` pour le cadre de descente
-    (#3557) : la FORME dit si un texte ouvre sur une étiquette, la TÊTE
-    dit quelle étiquette — le texte jusqu'au terminateur inclus
-    (``NOM.`` entier pour la forme point, ``NOM:`` pour les deux formes
-    colon). Même vocabulaire, même frontière : jamais un mot du corpus,
-    jamais une longueur propre.
-    """
-    raw = (text or "").strip()
-    if not raw:
-        return ""
-    if _NON_PROP_SPEAKER_TAG_PERIOD.match(raw):
-        return raw
-    match = _NON_PROP_SPEAKER_TAG.match(raw)
-    if not match:
-        return ""
-    return raw[: match.end()]
-
-
 def non_propositional_form(unit_text: str) -> str:
     """#3584 — la classe de forme d'une unité, ``""`` si elle est propositionnelle.
 
@@ -1165,7 +1144,7 @@ class RhetoricalAnalysisState:
         # #3747 — hors note, un ``reported`` qui ne nomme aucun tiers, ou qui
         # nomme l'orateur lui-même, cède aussi la place à l'extraction.
         _author, _author_label, _author_refusal = move_author_on_document(
-            self, target_arg_id, move_author, move_author_label
+            self, target_arg_id, move_author, move_author_label, problematic_quote
         )
         if _author:
             entry["move_author"] = _author
@@ -1607,7 +1586,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # the act2_narrative phase runs; the renderer reports the gap honestly.
         self.act2_narrative: str = ""
         # Restitution Acte I — mise en situation (framing): genre, enjeux,
-        # spectre attendu (derived from taxonomy common_contexts), game-theoretic
+        # fallacies to watch for (chosen in the taxonomy), game-theoretic
         # read. Epic #1134 / R2 #1136. LLM-conducted, produced BEFORE the
         # microscope (the only act that may anticipate, spec §1.1). Consumed by
         # the R6 renderer to populate RestitutionActs.act1_framing. Empty until
@@ -1759,9 +1738,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "rhetorical_register": "",
             "discursive_arena": "",
         }
-        # #3377 (Epic #3374) — the historian persona's read: date, place,
-        # actors, and what was at stake THEN. MODEL KNOWLEDGE, never the
-        # document's content: every item carries ``basis="model_knowledge"``
+        # #3377 (Epic #3374) — the historian persona's read: what was at
+        # stake THEN, and for whom (#4442: no date, place or name that the
+        # document does not give, except ``setting``, a country and a decade
+        # or a century, written only when the model gave one). MODEL
+        # KNOWLEDGE, never the document's content: every item carries
+        # ``basis="model_knowledge"``
         # and the restitution renders the label. Written by the
         # ``historical_context`` phase; read by the NL→KB translators. Empty
         # defaults are honest absence (no LLM, or nothing to say) — a persona
@@ -2718,10 +2700,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
     def record_semantic_index_status(self, status: str, cause: str = "") -> None:
         """Record what the semantic lens did (#4420).
 
-        ``status`` is ``ran`` or ``skipped``; ``cause`` says why it was
-        skipped, in the words of the provider's refusal, already redacted by
-        the writer that records it. A lens that was refused is not a lens that
-        was silent: the state keeps the difference, and the report's
+        ``status`` is ``ran`` or ``skipped``; ``cause`` is the CODE of the
+        closed list (``skip_causes.SKIP_CAUSE_SENTENCES``) that says why it
+        was skipped, or ``not_declared`` — never the provider's message, which
+        may carry an address or a key. A lens that was refused is not a lens
+        that was silent: the state keeps the difference, and the report's
         provenance annex reads it.
         """
         self.semantic_index_status = {"status": str(status), "cause": str(cause)}

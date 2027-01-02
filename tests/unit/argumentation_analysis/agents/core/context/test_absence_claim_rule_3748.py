@@ -16,9 +16,8 @@ What this file pins:
 * the repair is a MOVE, not a new check: the rule's text is one constant
   (``ABSENCE_CLAIM_RULE``, in the personas' package), the historian's prompt
   and Act I's read it, and the text is defined in ONE module of the package;
-* Act I's prompt does not move: the bullet it renders has the digest it had
-  on ``main`` ``9f1ecd05a``, where it was seven inline fragments — a control
-  green BEFORE and AFTER the move;
+* Act I renders that bullet byte for byte (its digest; the last sentence was
+  rewritten by #4322);
 * the historian is ASKED with the rule: in the built prompt, and in the prompt
   the production call hands its seat — on every recorded document where the
   recorded cycle is on the seat (the cycle is gitignored: the test skips
@@ -55,11 +54,12 @@ from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
 
 from tests.support.stored_states import PANEL_CYCLES, PANEL_V1
 
-#: The digest of the bullet Act I renders, measured on ``main`` ``9f1ecd05a``
-#: on the ten recorded c22 states (one digest) and on the empty evidence: the
-#: seven inline fragments this PR moves into the constant, unchanged.
-RULE_SHA256 = "c24f729fafe15f9edb2db7c465074d9d46d6bdbb20f7ef49449c6f92675a07e7"
-RULE_CHARS = 460
+#: The digest of the bullet Act I renders. #3748 moved the seven inline
+#: fragments of ``main`` ``9f1ecd05a`` unchanged; #4322 rewrote the last sentence,
+#: which named our own label (« savoir du modèle ») and the writers repeated it
+#: to the reader.
+RULE_SHA256 = "0176bc480fe75a9247bdcf7d4fbaaf585654c187ae266669a432eceb2fb4cd72"
+RULE_CHARS = 412
 
 #: The bullet's own markers: where it starts in Act I's prompt, and the
 #: instruction that follows it.
@@ -150,16 +150,16 @@ class TestActIRendersTheSameBullet:
             pytest.param(_historical_evidence(), id="historical"),
         ],
     )
-    def test_the_bullet_has_the_digest_main_rendered(self, evidence) -> None:
+    def test_the_bullet_has_the_declared_digest(self, evidence) -> None:
         bullet = _act1_bullet(build_act1_prompt(evidence))
 
         assert len(bullet) == RULE_CHARS, (
-            f"the bullet renders {len(bullet)} characters, main rendered "
+            f"the bullet renders {len(bullet)} characters, the rule has "
             f"{RULE_CHARS}"
         )
         assert (
             hashlib.sha256(bullet.encode("utf-8")).hexdigest() == RULE_SHA256
-        ), "Act I's bullet moved: the prompt is no longer the one main rendered"
+        ), "Act I's bullet moved: it is no longer the declared rule"
 
     def test_the_bullet_breaks_the_line_the_3461_witness_scans(self) -> None:
         """The line breaks are part of the text, not a folding habit.
@@ -195,7 +195,7 @@ class TestOneTextReadByBothPrompts:
         assert (
             hashlib.sha256(ABSENCE_CLAIM_RULE.encode("utf-8")).hexdigest()
             == RULE_SHA256
-        ), "the constant is not the bullet main rendered"
+        ), "the constant is not the declared rule"
 
     def test_act1_renders_the_constant_itself(self) -> None:
         from argumentation_analysis.agents.core.context import ABSENCE_CLAIM_RULE
@@ -218,9 +218,8 @@ class TestOneTextReadByBothPrompts:
         )
 
     def test_the_rule_is_a_hard_rule_under_the_model_knowledge_label(self) -> None:
-        """Its place in the list: the hard rules, right after the bullet that
-        defines MODEL KNOWLEDGE — whose French label the rule's last sentence
-        names."""
+        """Its place in the list: one of the hard rules, before the one that
+        forbids a quotation."""
         from argumentation_analysis.agents.core.context import ABSENCE_CLAIM_RULE
 
         prompt = build_historian_prompt(_state(), _EXCERPT)
@@ -228,9 +227,9 @@ class TestOneTextReadByBothPrompts:
         assert "Hard rules:" in prompt
         assert prompt.index("Hard rules:") < prompt.index(ABSENCE_CLAIM_RULE)
         assert prompt.index(ABSENCE_CLAIM_RULE) < prompt.index("Answer in French")
-        assert f"as such.\n{ABSENCE_CLAIM_RULE}\n- Never quote the document." in (
+        assert f"\n{ABSENCE_CLAIM_RULE}\n- Never quote the document." in (
             prompt
-        ), "the rule is not one of the hard rules, next to the one it names"
+        ), "the rule is not one of the hard rules"
 
     def test_the_production_call_hands_its_seat_the_rule(self) -> None:
         """Not the template: the prompt the historian is actually ASKED."""
@@ -258,7 +257,8 @@ class TestOneTextReadByBothPrompts:
             "the hole was left in the template: the prompt would raise on the "
             "first format"
         )
-        assert '{"situation": "one sentence situating the document"' in prompt
+        assert '{"setting": {"country": "the country, or an empty string",' in prompt
+        assert '"situation": "one sentence: what was at stake when' in prompt
         assert '"items": [{"claim": "...", "confidence": 0.0,' in prompt
 
 
@@ -288,23 +288,21 @@ class TestTheRuleIsOneWellFormedText:
         assert "{" not in ABSENCE_CLAIM_RULE
         assert "}" not in ABSENCE_CLAIM_RULE
 
-    def test_it_names_the_label_the_package_defines(self) -> None:
-        """The rule's last sentence names the « savoir du modèle » position —
-        the label the package defines. A rename of the label must reach the
-        rule, not leave it naming a label that no longer exists.
-
-        The bullet breaks that name across a line (the rule's own line
-        breaks are part of the text), so the comparison reads the bullet with
-        its line breaks joined.
-        """
-        from argumentation_analysis.agents.core.context import (
-            ABSENCE_CLAIM_RULE,
-            MODEL_KNOWLEDGE_LABEL_FR,
-        )
+    def test_it_says_nothing_of_our_controls(self) -> None:
+        """#4322: the last sentence said « savoir du modèle » and « non vérifiée
+        contre le texte », and the first act handed those words to the reader.
+        What it says now: knowledge from elsewhere proves nothing about what the
+        text holds or does not hold."""
+        from argumentation_analysis.agents.core.context import ABSENCE_CLAIM_RULE
 
         joined = " ".join(ABSENCE_CLAIM_RULE.split())
 
-        assert f"« {MODEL_KNOWLEDGE_LABEL_FR} »" in joined
+        assert "du modèle" not in joined
+        assert "vérifiée" not in joined
+        assert joined.endswith(
+            "Ce qu'on sait par ailleurs ne dit rien de ce que le texte contient "
+            "ou ne contient pas."
+        )
 
 
 class TestOneHome:
@@ -318,7 +316,7 @@ class TestOneHome:
     PROBES = (
         "N'ÉCRIS JAMAIS « le texte ne dit pas X »",
         "la citation proposée n'a pas été retrouvée telle quelle — jamais",
-        "texte — jamais comme une absence dans le texte.",
+        "ailleurs ne dit rien de ce que le texte contient ou ne contient",
     )
 
     def test_the_rule_text_is_defined_in_one_module_only(self) -> None:

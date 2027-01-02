@@ -1,6 +1,9 @@
 """Synthetic controls for the act-writer refusal marker (#4036)."""
 
 from argumentation_analysis.reporting.restitution.act_refusal import is_act_refusal
+from argumentation_analysis.reporting.restitution.writer_record import (
+    SCOPE_IS_SAID_ELSEWHERE,
+)
 
 
 def test_prompt_instructions_follow_arena():
@@ -30,7 +33,8 @@ def test_prompt_instructions_follow_arena():
             evidence.arena = ArenaRecord(value=arena)
             prompt = build_prompt(evidence)
             assert prompt.count("lectures comme provisoires") == 1
-            assert "parties non examinées de l'analyse" in prompt
+            # What the analysis left aside is said by the code, not by the act.
+            assert SCOPE_IS_SAID_ELSEWHERE in prompt
             if build_prompt is build_act2_prompt:
                 assert ("ARÈNE DE FICTION" in prompt) == fiction
                 assert "écriture dramatique" not in prompt

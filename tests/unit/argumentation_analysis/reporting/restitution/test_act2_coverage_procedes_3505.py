@@ -1,29 +1,21 @@
-"""#3505 part 2 — a fallacy the coverage walk retained reaches the channel the writer names.
+"""#3505 part 2: a fallacy the coverage walk retained reaches the writer as a fallacy.
 
-The coordinator's measure (R1160, on part 1): 0 of 21 coverage-only labels are
-named, while about 40 % of the deep labels are. The cause is the channel, not
-the content — the review's labels ride at the tail of the long « Examen de
-couverture » sentence; the deep detections reach the prose through their own
-« Procédé : » lines (label, detector confidence, justification), the channel the
-writer already names. Part 2 gives each retained fallacy its OWN procédé line on
-its argument — same label producer (``fallacy_taxonomy_label``), same standing
-rule (``detector_confidence_note``), its explanation, and the attribution inside
-the line — and takes the labels out of the « Examen de couverture » line: one
-home per label. No consigne sentence is added (anti-pendulum: the binding is
-structural or it does not hold).
+The review's labels once rode at the tail of a long sentence about the review
+and were never named in the prose, while the deep detections were, through
+their own « Procédé : » lines. Each retained fallacy got its own line on its
+argument: same label producer (``fallacy_taxonomy_label``), same standing rule
+(``detector_confidence_note``), and its explanation. #4322 took out of that
+line the name of the step that found it, and out of the prompt the sentence
+about the review: the writer reads one kind of fallacy line.
 
-Witnesses, per the issue:
+Witnesses:
 
 * (a) an argument with a deep detection of family A and a coverage-retained
-  fallacy of family B carries ONE « Procédé : » line for A, unchanged, and ONE
-  attributed procédé line for B beside it;
-* (b) an item with no retained fallacy adds no procédé line;
+  fallacy of family B carries one « Procédé : » line for each;
+* (b) an item with no retained fallacy adds no line;
 * (c) an empty review leaves the prompt byte-identical (the #3492 control,
   kept);
-* the « Examen de couverture » line keeps passage, reason and lens status, and
-  stops carrying the labels;
-* an orphan keeps its labels in the block — the only home a label has when no
-  movement carries its passage.
+* a fallacy on a passage no argument carries stays in the record.
 
 The document and its passages are made up: no corpus text, no source name.
 """
@@ -169,54 +161,32 @@ def movement_block_of(prompt: str, unit_text: str) -> str:
     return ""
 
 
-#: The attribution the line carries, without the history of our phases (#4322).
+#: The attribution the record's line carries; the writer receives « Procédé : ».
 ATTRIBUTION = "Procédé relevé par la revue de couverture : "
+WALK_LINE = f"Procédé : « {WALK_TYPE} » (famille {WALK_FAMILY})"
 
 
 # --- witness (a): the review's fallacy reaches the procédé channel ----------
 
 
-def test_a_walk_fallacy_gets_its_own_attributed_procede_line():
-    """Deep A keeps its line; the review's B gets one beside it, attributed."""
+def test_a_walk_fallacy_gets_its_own_procede_line():
+    """Deep A keeps its line; the review's B gets one beside it."""
     bound = coverage_item(quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2")
     state = make_state(record(bound), identified_fallacies=DEEP_FALLACIES)
 
     prompt = build_act2_prompt(build_act2_evidence(state))
     block = movement_block_of(prompt, UNITS["arg_2"])
 
-    # The deep detection's line is untouched — same channel, same format.
-    assert block.count("Procédé : ") == 1
+    assert block.count("Procédé : ") == 2
     assert f"Procédé : « {DEEP_TYPE} »" in block
-    # The review's fallacy: its OWN line, the attribution inside it, the label
-    # the writer names for deep detections, the standing rule, the explanation.
-    assert block.count(ATTRIBUTION) == 1
-    assert f"{ATTRIBUTION}« {WALK_TYPE} » (famille {WALK_FAMILY})" in block
+    # The review's fallacy: its OWN line, the label the writer names for deep
+    # detections, the standing rule, the explanation.
+    assert WALK_LINE in block
     assert "confiance du détecteur" in block
     assert WALK_EXPLANATION in block
-
-
-def test_the_examen_line_keeps_reason_and_lens_status_drops_labels():
-    """The binding sentence keeps what it is; the labels have one home."""
-    bound = coverage_item(quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2")
-    state = make_state(record(bound), identified_fallacies=DEEP_FALLACIES)
-
-    prompt = build_act2_prompt(build_act2_evidence(state))
-
-    examen = [
-        line
-        for line in prompt.splitlines()
-        if line.startswith("      Examen de couverture : ")
-    ]
-    assert len(examen) == 1
-    # Keeps: the passage, the reviewer's reason, the lens status.
-    assert PASSAGE in examen[0]
-    assert "le retient parce que" in examen[0]
-    assert "sophisme(s) retenu(s)" in examen[0]
-    # Drops: the labels' list clause, and the label itself.
-    assert "sophismes retenus :" not in examen[0]
-    assert WALK_TYPE not in examen[0]
-    # One home per label: the label appears exactly once in the whole prompt —
-    # on its procédé line.
+    # The writer is not told which of our steps found it, and reads it once.
+    assert ATTRIBUTION not in prompt
+    assert "Examen de couverture" not in prompt
     assert prompt.count(f"« {WALK_TYPE} »") == 1
 
 
@@ -233,14 +203,10 @@ def test_an_item_without_retained_fallacies_adds_no_procede_line():
     bound = coverage_item(
         quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2", routed=routed
     )
-    state = make_state(record(bound))
 
-    prompt = build_act2_prompt(build_act2_evidence(state))
-    block = movement_block_of(prompt, UNITS["arg_2"])
+    prompt = build_act2_prompt(build_act2_evidence(make_state(record(bound))))
 
-    assert "Examen de couverture : " in block
-    assert ATTRIBUTION not in prompt
-    assert "aucun sophisme retenu" in block
+    assert prompt == build_act2_prompt(build_act2_evidence(make_state()))
 
 
 # --- witness (c): an empty review stays byte-identical ----------------------
@@ -258,11 +224,11 @@ def test_an_empty_review_leaves_the_prompt_byte_identical():
     assert ATTRIBUTION not in prompt_empty
 
 
-# --- an orphan's labels keep their only home --------------------------------
+# --- a fallacy on a passage no argument carries ------------------------------
 
 
-def test_an_orphan_keeps_its_labels_in_the_block():
-    """No movement carries the passage: the block line is the labels' home."""
+def test_a_fallacy_no_argument_carries_stays_in_the_record():
+    """The review's block keeps the label; the writer has no unit to tell it on."""
     routed = {
         "lens": "fallacy_descent",
         "status": "answered",
@@ -271,13 +237,7 @@ def test_an_orphan_keeps_its_labels_in_the_block():
     orphan = coverage_item(
         quote=UNANCHORED, offset=UNANCHORED_OFFSET, unit_id="", rank=2, routed=routed
     )
-    state = make_state(record(orphan))
+    evidence = build_act2_evidence(make_state(record(orphan)))
 
-    prompt = build_act2_prompt(build_act2_evidence(state))
-
-    # The block line still carries the labels — their one and only home.
-    assert "sophismes retenus :" in prompt
-    assert f"« {WALK_TYPE} »" in prompt
-    # And no procédé line was invented for a passage no argument carries.
-    assert ATTRIBUTION not in prompt
-    assert "Examen de couverture : " not in prompt
+    assert f"« {WALK_TYPE} »" in evidence.coverage_review
+    assert WALK_TYPE not in build_act2_prompt(evidence)

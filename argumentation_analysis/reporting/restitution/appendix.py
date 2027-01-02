@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from argumentation_analysis.core.modal_axis import (  # #4301
@@ -53,10 +54,18 @@ _LEAK_KEYS = (
 # better informed than it is. Each rendered dimension declares here whether the
 # prose reads its state key, and by which act.
 #
-# Three kinds, giving the three states of #1624 once composed with the value
+# Five kinds, giving the three states of #1624 once composed with the value
 # column (absent / present-and-mobilised / present-not-mobilised):
 #
 # * ``prose`` — the conclusion reads this key when it carries something.
+# * ``separating`` — the lens reaches the writers only when its result tells one
+#   passage of the document from another (#4322). Measured on ten recorded
+#   states: Dung in five of the nine that hold it, the bipolar lens in seven,
+#   FOL, ASPIC+ and belief revision in none. The cell states the condition; it
+#   does not promise that this run met it.
+# * ``checks`` — our own controls read the key (the verdict band, the scope
+#   note, the choice of the passages that are cited) and no writer receives it
+#   (#4322): a verdict that separates nothing in the text is not told.
 # * ``failure_only`` — the key reaches the prose through ONE branch, the one that
 #   reports the axis as lost. A run where the axis works is mute in the
 #   conclusion; a run where it degrades gains a sentence. Attesting that as plain
@@ -76,13 +85,13 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
     "sophismes_localises": (("identified_fallacies",), "prose", "actes II–III"),
     "contre_arguments": (("counter_arguments",), "prose", "actes II–III"),
     "scores_qualite": (("argument_quality_scores",), "prose", "actes II–III"),
-    "axe_fol": (("fol_analysis_results",), "prose", "actes II–III"),
-    "axe_pl": (("propositional_analysis_results",), "prose", "actes II–III"),
-    "axe_modale": (("modal_analysis_results",), "prose", "acte II"),
-    "axe_dung": (("dung_frameworks",), "prose", "actes II–III"),
-    "axe_aspic": (("aspic_results",), "prose", "acte III"),
-    "axe_bipolaire": (("bipolar_results",), "prose", "acte III"),
-    "axe_revision": (("belief_revision_results",), "prose", "acte III"),
+    "axe_fol": (("fol_analysis_results",), "separating", "acte III"),
+    "axe_pl": (("propositional_analysis_results",), "checks", ""),
+    "axe_modale": (("modal_analysis_results",), "checks", ""),
+    "axe_dung": (("dung_frameworks",), "separating", "actes II–III"),
+    "axe_aspic": (("aspic_results",), "separating", "acte III"),
+    "axe_bipolaire": (("bipolar_results",), "separating", "acte III"),
+    "axe_revision": (("belief_revision_results",), "separating", "acte III"),
     # #4420 — the semantic lens (Arg_Semantic_Index) steers the selection
     # (#3548); what the conclusion reads of it are the corpus matches (Acte
     # I). Its own outcome — ran, or skipped with the provider's refusal — is
@@ -97,7 +106,7 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
         "",
     ),
     "deliberation": (("debate_transcripts",), "prose", "actes II–III"),
-    "gouvernance": (("governance_decisions",), "prose", "actes II–III"),
+    "gouvernance": (("governance_decisions",), "checks", ""),
     # #1676 — stakes & stakeholders reach the Acte I framing (the genre/arena
     # derivation in ``act1_framing_plugin`` reads both containers) and have a
     # live writer (``invoke_callables._invoke_stakes_extractor``, measured
@@ -125,6 +134,12 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
 
 _MOBILISATION_LABEL = {
     "prose": "mobilisée ({site})",
+    "separating": (
+        "mobilisée ({site}) seulement si son résultat distingue un passage du texte"
+    ),
+    "checks": (
+        "**non racontée** — lue par nos contrôles ou pour choisir les passages cités"
+    ),
     "failure_only": "mobilisée par l'{site} seulement si l'axe échoue",
     "none": "**non mobilisée** — attestée ici, jamais lue par la conclusion",
 }
@@ -657,7 +672,11 @@ def _dung_machinery_section(
     """
     from .dung_reader import UNAVAILABLE_STATUS, appendix_ref, backend_provenance
     from .formal_derivation import is_machine_shaped
-    from .native_dung import decode_accepted_members, native_semantics_label
+    from .native_dung import (
+        decode_accepted_members,
+        extension_lists,
+        native_semantics_label,
+    )
 
     frameworks = state.get("dung_frameworks") or {}
     if not isinstance(frameworks, dict):
@@ -678,7 +697,81 @@ def _dung_machinery_section(
         f"{backend_provenance()}.",
         "",
     ]
+
+    def distinct_extensions(
+        fw: Dict[str, Any],
+    ) -> Optional[Tuple[Tuple[str, ...], ...]]:
+        """Retain separately recorded extensions, not just their union."""
+        value = fw.get("extensions")
+        if isinstance(value, dict):
+            if "extensions" in value:
+                value = value.get("extensions")
+            else:
+                by_semantics = extension_lists(fw) or {}
+                sem = native_semantics_label(fw)
+                value = by_semantics.get(sem) if set(value) == {sem} else None
+        if not isinstance(value, list) or not value:
+            return None
+        if not all(isinstance(item, list) for item in value):
+            return None
+        if not all(isinstance(member, str) for item in value for member in item):
+            return None
+        extensions = tuple(sorted({tuple(sorted(set(item))) for item in value}))
+        return extensions if len(extensions) > 1 else None
+
+    # Group only when the answer AND the graph and its provenance agree. A
+    # shared answer on different graphs must not silently erase either graph.
+    groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
     for fw in natives:
+        sem = native_semantics_label(fw) or "dung"
+        unavailable = sem.strip().lower() == UNAVAILABLE_STATUS
+        decoded = None if unavailable else decode_accepted_members(fw.get("extensions"))
+        key = (
+            unavailable,
+            None if decoded is None else tuple(sorted(str(x) for x in decoded)),
+            distinct_extensions(fw),
+            json.dumps(fw.get("arguments"), sort_keys=True, default=str),
+            json.dumps(fw.get("attacks"), sort_keys=True, default=str),
+            json.dumps(fw.get("population_total"), sort_keys=True, default=str),
+            json.dumps(fw.get("dropped_unresolved"), sort_keys=True, default=str),
+        )
+        groups.setdefault(key, []).append(fw)
+
+    arguments = state.get("identified_arguments") or {}
+    arguments = arguments if isinstance(arguments, dict) else {}
+    recorded_ids: Dict[str, int] = {}
+    for fw in natives:
+        fw_arguments = fw.get("arguments")
+        for item in fw_arguments if isinstance(fw_arguments, list) else []:
+            recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+        fw_edges = fw.get("attacks")
+        for edge in fw_edges if isinstance(fw_edges, list) else []:
+            if isinstance(edge, (list, tuple)):
+                for item in edge[:2]:
+                    recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+        for item in sorted(
+            decode_accepted_members(fw.get("extensions")) or [], key=str
+        ):
+            recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+
+    def argument_words(identifier: Any) -> str:
+        from .cited_units import truncate_at_boundary
+
+        raw = arguments.get(str(identifier))
+        text = raw.get("text") if isinstance(raw, dict) else raw
+        if isinstance(text, str) and text.strip():
+            return (
+                f"« {html.escape(truncate_at_boundary(' '.join(text.split()), 120))} »"
+            )
+        number = recorded_ids.get(str(identifier))
+        return (
+            f"passage {number} (texte non retrouvé)"
+            if number
+            else "passage non retrouvé"
+        )
+
+    for group in groups.values():
+        fw = group[0]
         sem = native_semantics_label(fw) or "dung"
         # #3050 (R1093): the compare-mode degraded entry files the STATUS in
         # the semantics slot; appendix_ref folds it to "" (nothing was
@@ -693,10 +786,16 @@ def _dung_machinery_section(
         accepted = (
             None if unavailable else decode_accepted_members(fw.get("extensions"))
         )
-        ref = appendix_ref(sem)
+        refs = list(
+            dict.fromkeys(
+                ref
+                for member in group
+                if (ref := appendix_ref(native_semantics_label(member) or "dung"))
+            )
+        )
         lines.append(
-            f"#### {ref}"
-            if ref
+            f"#### {', '.join(refs)}"
+            if refs
             else "#### Cadre de Dung non évalué (aucune sémantique calculée)"
         )
         lines.append("")
@@ -724,9 +823,27 @@ def _dung_machinery_section(
             lines.append(
                 f"- noms d'arguments non résolus, écartés du graphe : {dropped}"
             )
-        if accepted:
-            members = ", ".join(sorted(str(m) for m in accepted))
-            lines.append(f"- extension acceptée : {members}")
+        alternatives = distinct_extensions(fw)
+        if alternatives and not unavailable:
+            members_used = sorted({member for alt in alternatives for member in alt})
+            labels = {member: number for number, member in enumerate(members_used, 1)}
+            lines.append("- passages des extensions :")
+            for member in members_used:
+                lines.append(f"  - passage {labels[member]} : {argument_words(member)}")
+            lines.append("- plusieurs extensions distinctes ont été calculées :")
+            for alternative in alternatives:
+                members = ", ".join(str(labels[m]) for m in alternative) or "aucun"
+                lines.append(f"  - passages {members}")
+        elif accepted:
+            if set(map(str, fw_args)) == set(map(str, accepted)):
+                lines.append(f"- les {len(accepted)} arguments du graphe sont acceptés")
+                if not fw_attacks:
+                    lines.append(
+                        "- Rien n'attaque quoi que ce soit ici : rien n'est rejeté."
+                    )
+            else:
+                members = ", ".join(argument_words(m) for m in sorted(accepted))
+                lines.append(f"- arguments acceptés : {members}")
         elif unavailable:
             # The honest status line (same reader language as Act II) — not
             # the #1912 « non décodable » line, which would claim a form was
@@ -737,10 +854,23 @@ def _dung_machinery_section(
                 "d'admission (#3050)"
             )
         elif accepted is None:
-            lines.append(
-                "- extension acceptée : forme non décodable — aucun rejet "
-                "déductible (#1912)"
-            )
+            if (
+                all(
+                    native_semantics_label(member) in {"admissible", "conflict_free"}
+                    for member in group
+                )
+                and fw.get("attacks") == []
+                and isinstance(fw.get("arguments"), list)
+                and all(isinstance(arg, str) for arg in fw["arguments"])
+            ):
+                lines.append(
+                    "- graphe sans attaque : tout ensemble de ses arguments est "
+                    "sans conflit et admissible ; résultat enregistré non décodable."
+                )
+            else:
+                lines.append(
+                    "- extension acceptée : forme non décodable — aucun rejet déductible"
+                )
         else:
             lines.append("- extension acceptée : vide (aucun argument accepté)")
         # Absence from the extension is meaningful only if it was decoded.
@@ -757,7 +887,14 @@ def _dung_machinery_section(
             canonical = []
             raw = []
         if canonical:
-            lines.append(f"- absents de l'extension : {', '.join(sorted(canonical))}")
+            lines.append(
+                (
+                    "- absents de toutes les extensions : "
+                    if alternatives
+                    else "- absents de l'extension : "
+                )
+                + ", ".join(argument_words(item) for item in sorted(canonical))
+            )
         if raw:
             if include_full:
                 for entry in raw:
@@ -772,7 +909,7 @@ def _dung_machinery_section(
             # with the separator (« .; » measured 165× on a real render) —
             # each edge drops its final period, the list carries one at the end.
             edges = "; ".join(
-                f"{p[0]} → {p[1]}".rstrip(".")
+                f"{argument_words(p[0])} → {argument_words(p[1])}".rstrip(".")
                 for p in fw_attacks
                 if isinstance(p, (list, tuple)) and len(p) >= 2
             )
@@ -849,7 +986,17 @@ def _formal_derivation_section(
         )
         lines.append(f"#### {formal_axis_ref(family)}")
         lines.append("")
-        lines.append(f"- verdict : {_FORMAL_STATUS_READERS[family](records)}")
+        status = _FORMAL_STATUS_READERS[family](records)
+        if isinstance(status, Mapping) and "verdict" in status:
+            verdict = _reader_table_value(status["verdict"])
+            details = _reader_table_value(
+                {k: v for k, v in status.items() if k != "verdict"}
+            )
+            lines.append(
+                f"- verdict : {verdict}" + (f" ; {details}" if details else "")
+            )
+        else:
+            lines.append(f"- verdict : {_reader_table_value(status)}")
         tested = f"- formules testées : {accord(len(real), 'formule', 'formules')}"
         if placeholders:
             tested += (
@@ -966,6 +1113,7 @@ def _fabrication_notes_section(state: Mapping[str, Any]) -> List[str]:
                     continue
                 text = str(motifs[motif_key]).strip()
                 if text:
+                    text = re.sub(r"\s*\(#\d{3,4}\)", "", text)
                     notes.append(f"- [{act_key} / {motif_key}] {text}")
     if not notes:
         return []
@@ -989,7 +1137,7 @@ def _reader_contract_section(findings: List[Any]) -> List[str]:
     :class:`~.act_reader_contract_check.ContractFinding` (typed as ``Any``
     here to keep the import graph acyclic)."""
     lines = [
-        "### Contrôles de contrat lecteur (#1914, critères 2-4)",
+        "### Contrôles de lisibilité des actes",
         "",
         "Constats déterministes sur le texte des actes rendus — audit seul : "
         "ils n'ont ni modifié ni fait échouer le rendu.",
@@ -1016,16 +1164,15 @@ def _reader_contract_section(findings: List[Any]) -> List[str]:
     # RE-MEASURE BOTH when a c3 lexicon entry moves, or the number
     # silently rots (R1062).
     for f in (x for x in findings if x.criterion != 3):
-        lines.append(f"- **Acte** {f.act}, ligne {f.line} — {f.kind} : {f.note}")
+        lines.append(f"- **{f.act}**, ligne {f.line} — {f.note}")
     weak = [f for f in findings if f.criterion == 3]
     if weak:
         lines.append("")
         lines.append(
-            "Critère 3 — diagnostic faible mesuré, à vérifier à la lecture "
-            "(précision mesurée le 2026-10-04 : ~4/17 po-2025, 0/5 ai-01) :"
+            "Ces constats sont des indications peu fiables, à vérifier à la lecture :"
         )
         for f in weak:
-            lines.append(f"- **Acte** {f.act}, ligne {f.line} — {f.kind} : {f.note}")
+            lines.append(f"- **{f.act}**, ligne {f.line} — {f.note}")
     lines.append("")
     return lines
 
@@ -1047,6 +1194,32 @@ def _reading_ledger_section(ledger: Sequence[str]) -> List[str]:
         *(f"- {line}" for line in lines),
         "",
     ]
+
+
+def _reader_table_value(value: Any) -> str:
+    """Present structured provenance as words, retaining every recorded field."""
+    if isinstance(value, Mapping):
+        return "; ".join(
+            f"{str(key).replace('_', ' ')} : {_reader_table_value(item)}"
+            for key, item in value.items()
+        )
+    if isinstance(value, (list, tuple)):
+        return ", ".join(_reader_table_value(item) for item in value)
+    words = str(value)
+    labels = {
+        "axe_fol": "logique du premier ordre",
+        "axe_pl": "logique propositionnelle",
+        "setaf_reasoning": "raisonnement sur les attaques collectives",
+        "no_genuine_relations": "aucune relation authentique fournie",
+    }
+    for key, label in labels.items():
+        words = words.replace(key, label)
+    return (
+        words.replace("_", " ")
+        .replace("=", " : ")
+        .replace("|", " / ")
+        .replace("\n", " ")
+    )
 
 
 def render_appendix(
@@ -1143,8 +1316,7 @@ def render_appendix(
             "",
             "La colonne *Mobilisation* dit si la conclusion a lu la dimension. Une "
             "dimension disponible n'est pas nécessairement une dimension qui a nourri "
-            "le raisonnement : les deux surfaces de lecture de l'état sont distinctes "
-            "(#1624).",
+            "le raisonnement : les deux surfaces de lecture de l'état sont distinctes.",
             "",
             "| Dimension | Valeur | Mobilisation |",
             "|---|---|---|",
@@ -1157,7 +1329,8 @@ def render_appendix(
         # declaration table against the rendered rows, so the case is a guard,
         # not an expected state.
         lines.append(
-            f"| {label} | {value} | {mobilisation.get(label, 'non déclarée')} |"
+            f"| {_reader_table_value(label)} | {_reader_table_value(value)} | "
+            f"{_reader_table_value(mobilisation.get(label, 'non déclarée'))} |"
         )
     lines.append("")
 
@@ -1168,41 +1341,18 @@ def render_appendix(
         for entry in state.get("belief_revision_results", []) or []
     ):
         lines.append(
-            "La ligne `axe_revision` recompte les unités signalées par la détection "
+            "La ligne « axe revision » recompte les unités signalées par la détection "
             "des sophismes : elle n'apporte pas un second constat sur le texte."
         )
         lines.append("")
 
     vote = state.get("strategic_vote")
     if isinstance(vote, dict) and vote:
-        # Explicit experimental opt-in: the preferences and computed moves are
-        # model-derived content, not the counts-only default appendix. Escape
-        # HTML so a model-produced string cannot close the folded section.
-        lines.extend(
-            [
-                "### Calcul de gouvernance (préférences supposées)",
-                "",
-                "Données issues du modèle et du calcul, pas des faits vérifiés du texte. "
-                "Les déplacements écartés ne sont conservés que sous forme de compte. "
-                "Les références numérotées distinguent des libellés différents "
-                "devenus identiques après correction d'un lieu. "
-                "Les préférences déclarées corrigées peuvent se ressembler : "
-                "`ballot_matches` relie chaque entrée à son option, sans affirmer "
-                "qu'un bulletin a été retenu pour le calcul.",
-                "",
-                "<pre>"
-                + html.escape(
-                    json.dumps(
-                        _strip_nested_leak_keys(vote),
-                        ensure_ascii=False,
-                        indent=2,
-                        default=str,
-                    )
-                )
-                + "</pre>",
-                "",
-            ]
-        )
+        # Render only the same privacy-scrubbed fields as before; the vote is
+        # recorded data, not a reconstruction of what the actors believed.
+        from .strategic_vote_appendix import strategic_vote_section
+
+        lines.extend(strategic_vote_section(_strip_nested_leak_keys(vote)))
 
     # #4309: contests live in the fold, not in the act writers' evidence.
     if contests:

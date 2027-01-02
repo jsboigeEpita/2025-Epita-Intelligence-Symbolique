@@ -37,7 +37,7 @@ _VOTE = {
     "scores": {"arg_1": 0.9, "arg_2": 0.1},
     "winner_provenance": "vote_aggregate",
 }
-#: A decision that is no vote keeps its path: a model recommended a strategy.
+#: A decision that is no vote: a model recommended a strategy to our agents.
 _STRATEGY = {
     "method": "mediation",
     "winner": "compromise",
@@ -90,7 +90,11 @@ _ACTS = [pytest.param(_act2, id="Act II"), pytest.param(_act3, id="Act III")]
 
 
 @pytest.mark.parametrize("prompt_of", _ACTS)
-@pytest.mark.parametrize("decisions", [[], [_VOTE]], ids=["no decision", "a vote"])
+@pytest.mark.parametrize(
+    "decisions",
+    [[], [_VOTE], [_STRATEGY]],
+    ids=["no decision", "a vote", "a strategy"],
+)
 @pytest.mark.parametrize("debate", [[], _DEBATE], ids=["no debate", "a debate"])
 def test_no_prompt_asks_for_a_vote_the_writer_does_not_have(
     prompt_of, decisions, debate
@@ -111,12 +115,11 @@ def test_the_debate_has_its_own_heading_and_leaves_with_its_last_line(prompt_of)
 
 
 @pytest.mark.parametrize("prompt_of", _ACTS)
-def test_a_decision_that_is_handed_over_is_still_asked_for(prompt_of):
+def test_a_strategy_for_our_agents_is_not_told_and_the_debate_stays(prompt_of):
     prompt = prompt_of(
         _state(governance_decisions=[_STRATEGY], debate_transcripts=_DEBATE)
     )
-    assert "DÉLIBÉRATION COLLECTIVE" in prompt
-    assert "compromise" in prompt
+    assert "compromise" not in prompt
     assert "Non prouvé." in prompt
 
 

@@ -31,7 +31,9 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
         text = value.get("text") if isinstance(value, dict) else value
         if isinstance(text, str) and text.strip():
             words = " ".join(text.split())
-            return f"« {words[:160]}{'…' if len(words) > 160 else ''} »"
+            from .cited_units import truncate_at_boundary
+
+            return f"« {truncate_at_boundary(words, 160)} »"
         return "passage non retrouvé"
 
     winner = str(decision["winner"])
@@ -61,7 +63,7 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
         else " ; nombre de méthodes non enregistré"
     )
     rows = [f"Passage placé en tête : {passage(winner)}{size}{count}."]
-    from .cited_units import qualitative_support_band
+    from .cited_units import VOTE_METHOD_LABELS_FR, qualitative_support_band
 
     support = decision.get("support_by_option")
     support = support if isinstance(support, dict) else {}
@@ -111,7 +113,10 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
                     if str(option) == winner
                     else "Autre préférence"
                 )
-                rows.append(f"{label} : {passage(str(option))} ({', '.join(names)}).")
+                translated = [VOTE_METHOD_LABELS_FR.get(name, name) for name in names]
+                rows.append(
+                    f"{label} : {passage(str(option))} ({', '.join(translated)})."
+                )
                 rendered_options.add(str(option))
     winners = decision.get("winners")
     if isinstance(winners, list):
@@ -123,7 +128,8 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
     if isinstance(protocols, dict):
         for protocol, option in protocols.items():
             if isinstance(option, str) and option.strip():
-                rows.append(f"Protocole de consensus {protocol} : {passage(option)}.")
+                name = VOTE_METHOD_LABELS_FR.get(protocol, protocol)
+                rows.append(f"Protocole de consensus {name} : {passage(option)}.")
     from argumentation_analysis.agents.core.governance.coalition_play import (
         coalition_note,
     )

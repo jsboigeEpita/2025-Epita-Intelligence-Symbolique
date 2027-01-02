@@ -1,7 +1,7 @@
 """Offline, aggregate-only census of student contributions (#3549).
 
 The Act III prompt column is measured for every project that has a projector
-in the pipeline's own Act III evidence (six). A project without one says so
+in the pipeline's own Act III evidence (five). A project without one says so
 rather than printing a zero the instrument could never turn non-zero.
 """
 
@@ -24,6 +24,9 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.debate_lines import (  # noqa: E402
+    debate_line,
+)
 
 
 def _weak_point_rendered(source: str) -> Callable[[Any, str], bool]:
@@ -41,19 +44,8 @@ def _weak_point_rendered(source: str) -> Callable[[Any, str], bool]:
 
 def _debate_rendered(evidence: Any, prompt: str) -> bool:
     return any(
-        ex.point
-        and ex.rebuttal
-        and f"position « {ex.point} » / réplique « {ex.rebuttal} »" in prompt
-        for ex in evidence.debate_exchanges
-    )
-
-
-def _governance_rendered(evidence: Any, prompt: str) -> bool:
-    verdict = evidence.governance_verdict
-    return (
-        verdict is not None
-        and bool(verdict.method)
-        and f"« {verdict.method} »" in prompt
+        ex.point and ex.rebuttal and debate_line(number, ex) in prompt
+        for number, ex in enumerate(evidence.debate_exchanges, start=1)
     )
 
 
@@ -76,7 +68,8 @@ PROJECTORS: dict[str, Callable[[Any, str], bool]] = {
     # #4060 — the JTMS counterfactual builder no longer emits a reader
     # sentence: 1.4.1-JTMS has no Act III projector and its row says so.
     "1_2_7_argumentation_dialogique": _debate_rendered,
-    "2.1.6_multiagent_governance_prototype": _governance_rendered,
+    # #4322 — the deliberation's vote is in the annex and no longer in the
+    # prompt: 2.1.6_multiagent_governance_prototype has no projector either.
     "2.3.2-detection-sophismes": _weak_point_rendered("fallacy"),
     "2.3.3-generation-contre-argument": _counter_rendered,
     "2.3.5_argument_quality": _quality_rendered,

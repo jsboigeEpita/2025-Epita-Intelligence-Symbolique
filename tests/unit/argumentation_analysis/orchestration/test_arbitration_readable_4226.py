@@ -115,6 +115,68 @@ def test_new_provenance_names_faults_and_passage():
     assert "écarte faux dilemme" in note
 
 
+def test_unestablished_shared_unit_is_not_rendered():
+    for first, second in [
+        (None, "arg_1"),
+        ("arg_1", None),
+        (None, None),
+        ("arg_1", "arg_2"),
+    ]:
+        state = _state()
+        provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+        for candidate, target in zip(provenance, (first, second)):
+            if target is None:
+                candidate.pop("target_argument")
+            else:
+                candidate["target_argument"] = target
+        for appendix in (False, True):
+            note = arbitration_note(state, appendix=appendix)
+            assert "se contestent sur la même unité" not in note
+            assert "1 concours sans unité commune établie" in note
+        assert arbitration_note(state, decided_only=True) == ""
+
+    state = _state()
+    assert "se contestent sur la même unité" in arbitration_note(state)
+    assert "résiste à" in arbitration_note(state, decided_only=True)
+
+
+def test_appendix_resolves_reading_and_warned_passages_without_internal_ids():
+    state = _state()
+    state.identified_arguments = {}
+    state.raw_text = "Premier passage. Puis passage signalé."
+    state.defining_moves = {"moves": [{"offset": 0, "quote": "Premier passage."}]}
+    state.read_first = {
+        "items": [
+            {
+                "offset": state.raw_text.index("passage signalé."),
+                "quote": "passage signalé.",
+            }
+        ]
+    }
+    provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+    for unit, expected in (
+        ("reading_0", "Premier passage."),
+        ("warned_0", "passage signalé"),
+        ("reading_9", "passage non retrouvé"),
+    ):
+        for candidate in provenance:
+            candidate["target_argument"] = unit
+        note = arbitration_note(state, appendix=True)
+        assert expected in note
+        assert unit not in note
+
+    from argumentation_analysis.reporting.restitution.state_adapter import (
+        state_to_appendix_mapping,
+    )
+    from argumentation_analysis.reporting.restitution.appendix import render_appendix
+
+    for candidate in provenance:
+        candidate["target_argument"] = "warned_0"
+    projection = state_to_appendix_mapping(state)
+    assert "raw_text" not in projection and "read_first" not in projection
+    assert "passage signalé" in render_appendix(projection)
+
+
 def test_long_passage_marks_the_truncation():
     state = _state()
     text = "Une phrase inventée. " * 12 + "Fin du passage."

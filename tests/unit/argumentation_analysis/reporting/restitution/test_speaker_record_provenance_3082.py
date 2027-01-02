@@ -48,8 +48,11 @@ _SPEAKER_DOCUMENTED = "Speaker_enregistre_B"
 # one record, one wording, by construction (the fix renders every prompt from
 # a single formatter — a divergent tag would be a second contract).
 _SEGMENT_INFERRED = f"Locuteur : {_SPEAKER_INFERRED} (provenance : INFÉRÉE du texte"
-_SEGMENT_DOCUMENTED = (
-    f"Locuteur : {_SPEAKER_DOCUMENTED} (provenance : métadonnée enregistrée"
+#: #4322: a recorded name that nothing disputes is stated, with no label; one
+#: the reading of the text disputes says where it comes from.
+_SEGMENT_DOCUMENTED = f"Locuteur : {_SPEAKER_DOCUMENTED}\n"
+_SEGMENT_DISPUTED = (
+    f"Locuteur : {_SPEAKER_DOCUMENTED} (provenance : métadonnée enregistrée)"
 )
 
 # The naming contract every act carries — and the reader-facing sentence its
@@ -122,11 +125,12 @@ def test_the_inferred_line_carries_the_two_voice_caution():
         assert "deux voix" in p, "the #2845 two-voice caution left a prompt"
 
 
-def test_a_documented_speaker_is_labelled_a_recorded_metadata_fact():
-    """Non-vacuity: the documented side keeps its own tag, in all three acts."""
+def test_a_documented_speaker_nobody_disputes_is_stated_as_a_fact():
+    """Non-vacuity: the documented side is told apart from the inferred one, in
+    all three acts."""
     p1, p2, p3 = _prompts(_state(metadata={"speaker": _SPEAKER_DOCUMENTED}))
     for p in (p1, p2, p3):
-        assert _SEGMENT_DOCUMENTED in p, "an act lost the metadata provenance"
+        assert _SEGMENT_DOCUMENTED in p, "an act lost the recorded speaker"
 
 
 def test_the_documented_speaker_wins_over_the_inference():
@@ -138,7 +142,7 @@ def test_the_documented_speaker_wins_over_the_inference():
         )
     )
     for p in (p1, p2, p3):
-        assert _SEGMENT_DOCUMENTED in p
+        assert _SEGMENT_DISPUTED in p
         assert f"Locuteur : {_SPEAKER_INFERRED}" not in p
 
 

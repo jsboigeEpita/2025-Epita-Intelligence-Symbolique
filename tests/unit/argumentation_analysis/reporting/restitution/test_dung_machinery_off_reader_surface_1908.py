@@ -16,6 +16,7 @@ pre-fix artifact in BOTH its July `[tags]` form and its September « » form
 
 from __future__ import annotations
 
+from html import unescape
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution.readability_gate import (
@@ -158,17 +159,15 @@ class TestAct2DungDigest:
 
 
 class TestSharedHelperDivergence:
-    def test_act2_and_act3_import_the_same_meanings(self):
+    def test_act2_takes_its_meanings_from_the_shared_reader(self):
         from argumentation_analysis.reporting.restitution import (
             act2_narrative_plugin,
-            act3_conclusion_plugin,
             dung_reader,
         )
 
         assert act2_narrative_plugin.EPISTEMIC_CAVEAT is dung_reader.EPISTEMIC_CAVEAT
         assert act2_narrative_plugin.REJECTED_MEANS is dung_reader.REJECTED_MEANS
         assert act2_narrative_plugin.ACCEPTED_MEANS is dung_reader.ACCEPTED_MEANS
-        assert act3_conclusion_plugin.REJECTED_MEANS is dung_reader.REJECTED_MEANS
 
 
 class TestDungAppendixReconstructs:
@@ -180,10 +179,14 @@ class TestDungAppendixReconstructs:
         state = _state()
         as_dict = {
             "dung_frameworks": state.dung_frameworks,
+            "identified_arguments": state.identified_arguments,
         }
         html = render_appendix(as_dict)
         assert "Annexe Dung[preferred]" in html
-        assert "arg_1 → arg_3" in html  # decisive edge present
+        assert (
+            "« L'orateur écarte l'opposant par une attaque personnelle. » → « Un procès d'intention sur les motifs de l'opposant. »"
+            in unescape(html)
+        )
         assert "verification_" in html  # protocol / writer provenance
 
     def test_default_mode_withholds_raw_texts(self):

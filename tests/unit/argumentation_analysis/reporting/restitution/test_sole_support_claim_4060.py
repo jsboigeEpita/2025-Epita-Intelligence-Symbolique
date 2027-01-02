@@ -263,7 +263,8 @@ def _multi_dependent_state(count: int = 3) -> SimpleNamespace:
 
 
 def test_a_passage_with_three_links_names_dependents_without_count() -> None:
-    """The writer gets the listed texts, not an unsupported exact count."""
+    """The annex gets the listed texts, not an unsupported exact count, and the
+    writer no exclusive claim."""
     state = _multi_dependent_state(3)
     evidence = build_act3_evidence(state)
     bipolar = next(
@@ -280,7 +281,6 @@ def test_a_passage_with_three_links_names_dependents_without_count() -> None:
     assert "point d'articulation" not in statement
     assert not EXCLUSIVE_RE.search(statement.lower()), statement
     prompt = build_act3_prompt(evidence)
-    assert "au moins un argument parmi" in prompt
     assert "3 arguments s'appuient sur ce passage" not in prompt
     assert not EXCLUSIVE_RE.search(prompt.lower())
 

@@ -3,8 +3,8 @@
   "record_run_id": "51543119085",
   "record_sha": "2f2a4ef7cb488487b724d0a7f086f098d791d68f",
   "recorded_at": "",
-  "cassette_count": 658,
-  "keys_sha256": "a5e4e8bfa9bc05c56b0e82935ab885ba6841886b4b81979f9b988864ca61fc54",
+  "cassette_count": 663,
+  "keys_sha256": "6cddff8f79985b5d9edda2249de9989f63009a51dfabe31b12590079b199d2fd",
   "env_signature": {
     "spacy": "3.8.14",
     "thinc": "8.3.13",
@@ -88,6 +88,20 @@
       },
       "cassette_count": 658,
       "keys_sha256": "a5e4e8bfa9bc05c56b0e82935ab885ba6841886b4b81979f9b988864ca61fc54"
+    },
+    {
+      "note": "debate prompt #4431: 5 answers recorded for the two democratech files of the band (three debates, two votes that read them), synthetic texts only",
+      "at": "2027-01-02T07:36:03Z",
+      "recorded_env": {
+        "spacy": "3.8.14",
+        "thinc": "8.3.13",
+        "srsly": "2.5.3",
+        "fr-core-news-sm": "3.8.0",
+        "openai": "3.3.0",
+        "numpy": "1.25.0"
+      },
+      "cassette_count": 663,
+      "keys_sha256": "6cddff8f79985b5d9edda2249de9989f63009a51dfabe31b12590079b199d2fd"
     }
   ]
 }

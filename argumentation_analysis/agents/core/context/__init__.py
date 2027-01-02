@@ -3,9 +3,13 @@
 Two producers live here, each on its own capability, each read downstream by a
 production phase:
 
-- :mod:`~argumentation_analysis.agents.core.context.historian` — the historical
-  situation: date, place, actors, and what was at stake then
-  (capability ``historical_context``);
+- :mod:`~argumentation_analysis.agents.core.context.historian` — what was
+  at stake when the document was said, and for whom (capability
+  ``historical_context``);
+- :mod:`~argumentation_analysis.agents.core.context.confirmed_details` — the
+  figures and names a statement of the historian carries, looked up in the
+  document and its record (#4442): a statement with one found nowhere is
+  withdrawn;
 - :mod:`~argumentation_analysis.agents.core.context.strategist` — the game being
   played: players, options, preference profile, and the manipulability the
   governance engine actually COMPUTES (capability ``strategic_read``);
@@ -35,10 +39,6 @@ from typing import Any, Dict, Iterable
 #: silently accepting an unlabelled claim.
 MODEL_KNOWLEDGE_BASIS = "model_knowledge"
 
-#: French label the restitution renders. The report is French; the state stays
-#: language-neutral so an English renderer can map it differently.
-MODEL_KNOWLEDGE_LABEL_FR = "savoir du modèle"
-
 #: Basis written by a producer that read the document itself. Kept distinct so
 #: a reader can tell "the text says it" from "the model knows it" without
 #: parsing prose.
@@ -59,26 +59,15 @@ ABSENCE_CLAIM_RULE = (
     "  pas » ni aucune variante de cette négation, SAUF pour une citation\n"
     "  étiquetée non ancrée : là SEULEMENT un contrôle a réellement tourné\n"
     "  (la citation proposée n'a pas été retrouvée telle quelle — jamais\n"
-    "  « le texte ne porte pas ce passage », #3556). Une position « savoir\n"
-    "  du modèle » se présente comme une lecture non vérifiée contre le\n"
-    "  texte — jamais comme une absence dans le texte."
+    "  « le texte ne porte pas ce passage », #3556). Ce qu'on sait par\n"
+    "  ailleurs ne dit rien de ce que le texte contient ou ne contient\n"
+    "  pas."
 )
 
 
-# #3748: shared verbatim by the Act II and Act III writer prompts.
-ABSENCE_SCOPE_RULE = (
-    "- QUESTION — PORTÉE D'UNE ABSENCE : une absence que tu constates ne\n"
-    "  porte JAMAIS sur le texte, toujours sur ce que l'analyse en a\n"
-    "  porté. Dis ce que les unités analysées n'établissent pas (« les\n"
-    "  revendications citées ici n'en portent pas la trace nette »),\n"
-    "  jamais que le texte ne le montre ou ne le contient pas. Tu n'as lu\n"
-    "  que ces unités : une absence dans l'analyse n'est pas une absence\n"
-    "  dans le texte.\n"
-)
-
-# #4322: the same guard for a writer that receives only what speaks of the
-# document. The rule above tells the writer to say what « the analysis » or
-# « the analysed units » did not carry, which is a sentence about our run.
+# #4322: the same guard for the writers of Acts II and III, which receive only
+# what speaks of the document. A rule asking them to say what « the analysis » or
+# « the analysed units » did not carry would ask for a sentence about our run.
 ABSENCE_IN_THE_TEXT_RULE = (
     "- N'AFFIRME AUCUNE ABSENCE DANS LE TEXTE : tu n'en as reçu que les\n"
     "  passages ci-dessus. D'un passage cité, tu peux dire ce qu'il ne donne\n"
@@ -111,9 +100,7 @@ def stamp_basis(items: Iterable[Dict[str, Any]], basis: str = MODEL_KNOWLEDGE_BA
 __all__ = [
     "ABSENCE_CLAIM_RULE",
     "ABSENCE_IN_THE_TEXT_RULE",
-    "ABSENCE_SCOPE_RULE",
     "MODEL_KNOWLEDGE_BASIS",
-    "MODEL_KNOWLEDGE_LABEL_FR",
     "TEXT_BASIS",
     "stamp_basis",
 ]
