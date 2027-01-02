@@ -257,6 +257,11 @@ class GroupChatTurnStrategy(TurnStrategy):
     ``orchestration/base.py`` (project-local) or ``semantic_kernel``
     directly.  Project-local strategies are wrapped automatically via
     ``_wrap_selection_strategy`` / ``_wrap_termination_strategy``.
+
+    ``maximum_iterations`` is the limit the library applies (#4486): the
+    chat is always given a termination strategy that carries it. A
+    project-local termination strategy receives it; a Semantic Kernel one
+    keeps the iterations it declares.
     """
 
     def __init__(
@@ -392,6 +397,7 @@ class GroupChatTurnStrategy(TurnStrategy):
             from semantic_kernel.agents.group_chat.agent_group_chat import (
                 AgentGroupChat,
             )
+            from semantic_kernel.agents.strategies import DefaultTerminationStrategy
             from semantic_kernel.contents.chat_message_content import (
                 ChatMessageContent,
             )
@@ -402,14 +408,23 @@ class GroupChatTurnStrategy(TurnStrategy):
         try:
             selection = self._wrap_selection_strategy(self._selection)
             termination = self._wrap_termination_strategy(self._termination)
+            # #4486: without a termination strategy the library ran its own
+            # default — five iterations — not the ``maximum_iterations`` this
+            # strategy declares.
+            if termination is None:
+                termination = DefaultTerminationStrategy(
+                    maximum_iterations=self._maximum_iterations
+                )
 
-            kwargs: Dict[str, Any] = {"agents": list(self._agents)}
+            options: Dict[str, Any] = {}
             if selection is not None:
-                kwargs["selection_strategy"] = selection
-            if termination is not None:
-                kwargs["termination_strategy"] = termination
+                options["selection_strategy"] = selection
 
-            chat = AgentGroupChat(**kwargs)
+            chat = AgentGroupChat(
+                agents=list(self._agents),
+                termination_strategy=termination,
+                **options,
+            )
 
             # Seed the chat history with the user input so agents have
             # something to respond to.

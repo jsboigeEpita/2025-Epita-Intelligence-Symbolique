@@ -941,6 +941,26 @@ async def run_conversational_analysis(
     2. Formal Analysis (PM, FormalAgent, QualityAgent)
     3. Synthesis (PM, DebateAgent, CounterAgent, GovernanceAgent)
 
+    What bounds a phase, in the order it applies (#4486):
+
+    1. The turn budget shared by the phases (``max_total_turns``): a phase
+    receives the smaller of its limit and the turns left.
+    2. That number is the limit the library applies: the chat is given a
+    termination strategy whose maximum iterations is that number. Before
+    #4486 the chat was built without one and ran the library's default,
+    five, whatever the number asked: a phase asking for seven or ten
+    turns got five.
+    3. After each turn: convergence (the conclusion is set, in the synthesis
+    phase; or the last two answers are empty or shorter than ten
+    characters), then the limit, then the wall clock.
+    4. The wall clock (``max_wall_seconds``) is also read before a phase
+    starts — a phase entered after it has passed runs no turn — and bounds
+    each answer: an answer cut there leaves the partial state as the
+    verdict.
+
+    A re-prompt inside a turn (growth validation, absorbed designation) is
+    another request to the agent that spoke: it is not a turn.
+
     Args:
         text: Input text to analyze.
         max_turns_per_phase: Default max turns per phase (overridden by specific params).
@@ -951,6 +971,8 @@ async def run_conversational_analysis(
         formal_max_turns: Max turns for Formal Analysis & Quality phase.
         synthesis_max_turns: Max turns for Synthesis & Debate phase.
         reanalysis_max_turns: Max turns for Re-Analysis phase (if triggered).
+            The four are ceilings: what bounds a phase, and in which order,
+            is written at the top of this docstring.
         enable_growth_validation: If True, re-prompt agents on zero-growth
             turns in Extraction/Detection/Re-Analysis phases (#597).
         growth_re_prompt_limit: Max re-prompts per turn when growth is absent.
@@ -2548,6 +2570,10 @@ async def _run_phase(
     Uses SK AgentGroupChat if available, otherwise falls back to
     round-robin invocation with PM designation support and convergence detection.
 
+    ``max_turns`` is the limit the library applies (#4486): the chat is built
+    with a termination strategy whose maximum iterations is that number. The
+    loop still leaves on convergence, on the limit and on the deadline.
+
     When ``enable_growth_validation`` is True, after each agent turn in a
     growth-expecting phase (Extraction, Detection, Re-Analysis), the hook
     compares a state fingerprint before/after.  If no growth occurred, the
@@ -2615,6 +2641,7 @@ async def _run_phase(
         from semantic_kernel.agents.group_chat.agent_group_chat import (
             AgentGroupChat,
         )
+        from semantic_kernel.agents.strategies import DefaultTerminationStrategy
 
         # RA-6 #1051: Wire DelegatingSelectionStrategy so PM designation
         # (state._next_agent_designated set via designate_next_agent) is actually
@@ -2646,9 +2673,19 @@ async def _run_phase(
         # AgentGroupChat to force round-robin) — migrating it is scope-creep
         # beyond CD #1534. ERROR (not WARNING) makes a construction regression
         # surface in log monitoring; that is the "loud" DoD #3 requires.
+        #
+        # #4486: the limit asked is the limit the library applies. Its loop is
+        # ``range(termination_strategy.maximum_iterations)``, and without a
+        # strategy it runs its default — five — so a phase asking for more than
+        # five turns got five, and the ``turn >= max_turns`` exit below was
+        # never reached. The strategy never terminates on its own: the early
+        # exits (convergence, budget, deadline) stay where they are.
         chat = AgentGroupChat(
             agents=agents,
             selection_strategy=selection,
+            termination_strategy=DefaultTerminationStrategy(
+                maximum_iterations=max_turns
+            ),
         )
         _chat_constructed = True
         # Add initial prompt to the group chat
