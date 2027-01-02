@@ -161,6 +161,22 @@ def test_delp_reader_passages_check_document_not_interpretation():
     assert census.reader_passages_verdict(state, "« first passage »") == "unknown"
     truncated = "« first passage » et « second […] »"
     assert census.reader_passages_verdict(state, truncated) == "unknown"
+    assert (
+        census.reader_passages_verdict(state, truncated, allow_cut_prefix=True)
+        == "true"
+    )
+    assert (
+        census.reader_passages_verdict(
+            {"raw_text": "first passage only"}, truncated, allow_cut_prefix=True
+        )
+        == "false"
+    )
+    assert (
+        census.reader_passages_verdict(
+            state, "« first passage » et « second… »", allow_cut_prefix=True
+        )
+        == "unknown"
+    )
 
 
 def test_setaf_passages_checked_only_when_writer_statement_visible():
