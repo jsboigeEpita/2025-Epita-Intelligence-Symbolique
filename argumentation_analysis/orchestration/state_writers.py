@@ -1182,7 +1182,12 @@ def _write_debate_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None
 
 
 def _write_governance_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
-    """Write governance results to UnifiedAnalysisState."""
+    """Write the deliberation's decision to UnifiedAnalysisState.
+
+    #4482 — ``method`` is the vote that ran, never a method a model
+    recommended; where no vote could be computed the decision is still
+    written and says so.
+    """
     if not output or not isinstance(output, dict):
         return
 
@@ -1192,51 +1197,35 @@ def _write_governance_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> 
     # light one the invoke layer loads early.
     from argumentation_analysis.agents.core.governance.governance_methods import (
         CONSENSUS_PROTOCOLS,
+        NO_VOTE_METHOD,
+        VOTE_AGGREGATE_METHOD,
     )
 
-    llm_gov = output.get("llm_governance_assessment", {})
-    if not isinstance(llm_gov, dict):
-        llm_gov = {}
+    # #4482 — the record names the vote that ran and reads nothing else. A
+    # model assessment travelling in ``output`` is left where it is: it was
+    # the source of the recommended method the record borrowed for its own
+    # ``method`` (a method that never ran), of the stakeholders' influences,
+    # and of a winner when no vote had decided one.
 
-    # #2969: the record keeps its populations apart. ``scores`` carries the
-    # VOTE's option scores only; the LLM's stakeholder influences (labels
-    # the model invented, not units) are a separate field. Measured on
-    # doc_A, one dict mixed the two and the readers could not tell a party
-    # label from a ranked unit.
-    scores: dict[str, Any] = {}
-    stakeholder_scores: dict[str, float] = {}
-    stakeholders = llm_gov.get("stakeholder_analysis", [])
-    if isinstance(stakeholders, list):
-        for s in stakeholders:
-            if isinstance(s, dict):
-                agent = str(s.get("agent", "unknown"))
-                influence = float(s.get("influence", 0.0))
-                stakeholder_scores[agent] = influence
-
-    has_conflicts = bool(output.get("conflicts"))
-    has_llm = bool(llm_gov)
     # #2969 — a genuine vote is a real population: on main, a vote-only
-    # output (no stakeholders, no LLM) survived only through the
-    # available_methods-as-scores fallback, so removing that fallback without
-    # counting the vote would drop #294's auto-triggered records entirely.
+    # output (no conflicts) survived only through the available_methods-as-
+    # scores fallback, so removing that fallback without counting the vote
+    # would drop #294's auto-triggered records entirely.
+    # ``scores`` keeps its honest shape: no option scores on a GE-4 vote.
+    scores: dict[str, Any] = {}
+    has_conflicts = bool(output.get("conflicts"))
     vote_result = output.get("vote_result", {})
     has_vote = isinstance(vote_result, dict) and bool(vote_result.get("winner"))
-    if not stakeholder_scores and not has_conflicts and not has_llm and not has_vote:
+    phase_ran = isinstance(output.get("governance_verdict"), dict)
+    # #4482 — a run of the phase always leaves a decision: the vote, or the
+    # record that none could be computed. A payload that is neither (a bare
+    # conflict list from another producer) is written on its conflicts.
+    if not has_vote and not has_conflicts and not phase_ran:
         return
 
-    recommended = output.get("recommended_method") or llm_gov.get(
-        "recommended_method", "majority"
-    )
-    method_provenance = (
-        "llm_recommendation"
-        if output.get("recommended_method") or llm_gov.get("recommended_method")
-        else "default"
-    )
-
-    # Determine winner from vote result, LLM assessment, or conflict
-    # resolution — #2969: the branch taken is the winner's provenance, and
-    # a divergent vote keeps ALL distinct winners instead of erasing the
-    # divergence behind one.
+    # Determine winner from vote result or conflict resolution — #2969: the
+    # branch taken is the winner's provenance, and a divergent vote keeps
+    # ALL distinct winners instead of erasing the divergence behind one.
     winner = "N/A"
     winner_provenance = "unresolved"
     winners: list[str] = []
@@ -1338,9 +1327,6 @@ def _write_governance_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> 
             raw_players_play = verdict.get("players_play")
             if isinstance(raw_players_play, dict) and raw_players_play:
                 players_play = dict(raw_players_play)
-    elif llm_gov.get("recommended_resolution"):
-        winner = str(llm_gov["recommended_resolution"])
-        winner_provenance = "llm_resolution"
     elif output.get("resolutions"):
         resolutions = output["resolutions"]
         if isinstance(resolutions, list) and resolutions:
@@ -1363,27 +1349,14 @@ def _write_governance_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> 
             if isinstance(raw_players_play, dict) and raw_players_play:
                 players_play = dict(raw_players_play)
 
-    # Track E #1281 introduced ``extraction_method``; GE-4 #1462 emptied its
-    # original meaning. It now records only whether an LLM assessment ran on the
-    # METHOD recommendation ("llm" | "heuristic") — it is not the verdict's
-    # origin: the genuine verdict is the formal vote aggregation, and the LLM is
-    # at most a prior on the method. The origin travels in
-    # ``winner_provenance``/``method_provenance`` below; framing a verdict on
-    # this field is the defect #2965/#3002 repaired.
-    # Producer: _invoke_governance, invoke_callables.py:2718.
-    extraction_method = output.get("extraction_method")
-    if not isinstance(extraction_method, str):
-        extraction_method = None
-
+    # #4482 — the method IS the vote that ran, under the name the phase gives
+    # its aggregate; where no vote was computed the record says so.
     state.add_governance_decision(
-        method=str(recommended),
+        method=VOTE_AGGREGATE_METHOD if has_vote else NO_VOTE_METHOD,
         winner=winner,
         scores=scores,
-        extraction_method=extraction_method,
         winners=winners,
-        stakeholder_scores=stakeholder_scores,
         winner_provenance=winner_provenance,
-        method_provenance=method_provenance,
         # #3001 — the vote's support population, stored only when the
         # verdict carried it (honest absence for a bare vote_result).
         support_by_option=support_by_option or None,

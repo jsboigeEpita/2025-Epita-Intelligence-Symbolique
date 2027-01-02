@@ -499,38 +499,10 @@ class TestReaderWriterContracts:
         assert ev.debate_exchanges == []
 
     # --- Track E #1281 — the record carries the field; no act is told of a
-    # deliberation of ours (#4322, see test_governance_origin_2965) ---
-
-    def test_governance_carries_llm_extraction_method(self):
-        """The record's `extraction_method` reaches the verdict — as a record of
-        whether an LLM assessment ran on the method, not as the verdict's origin
-        (GE-4 #1462 emptied that meaning; #2965/#3002)."""
-        state = _state(
-            identified_arguments={"arg_1": "Claim."},
-            governance_decisions=[
-                {
-                    "method": "copeland",
-                    "winner": "opt_X",
-                    "scores": {"opt_X": 0.9},
-                    "extraction_method": "llm",
-                }
-            ],
-        )
-        ev = build_act2_evidence(state)
-        assert ev.governance_verdict is not None
-        assert ev.governance_verdict.extraction_method == "llm"
-
-    def test_governance_extraction_method_none_preserves_legacy(self):
-        """Track E #1281 — backward compat: no extraction_method → None."""
-        state = _state(
-            identified_arguments={"arg_1": "Claim."},
-            governance_decisions=[
-                {"method": "copeland", "winner": "opt_X", "scores": {"opt_X": 0.9}}
-            ],
-        )
-        ev = build_act2_evidence(state)
-        assert ev.governance_verdict is not None
-        assert ev.governance_verdict.extraction_method is None
+    # deliberation of ours (#4322, see test_governance_origin_2965).
+    # #4482 — the field itself left: ``extraction_method`` said whether a
+    # model assessment ran, and the assessment left with its call. Its two
+    # witnesses left with it. ---
 
     def test_note_a_unresolved_fallacy_traced_not_dropped(self):
         # A fallacy with no target_argument_id must be counted apart, not lost.

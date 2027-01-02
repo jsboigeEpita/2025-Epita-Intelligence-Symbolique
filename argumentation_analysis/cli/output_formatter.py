@@ -27,7 +27,12 @@ import json
 from typing import Any, Dict, List, Optional
 
 from argumentation_analysis.core.modal_axis import modal_results_readable  # #4301
-from argumentation_analysis.reporting.restitution.cited_units import governance_origin
+from argumentation_analysis.reporting.restitution.cited_units import (
+    NO_VOTE_ORIGIN_FR,
+    VOTE_METHOD_LABELS_FR,
+    VOTE_NAME_FR,
+    governance_origin,
+)
 
 try:
     from rich.console import Console
@@ -272,16 +277,25 @@ def _render_debate(console, state: Dict[str, Any]):
             # winner and the origin that decided it, same vocabulary as the
             # Acts (cited_units.governance_origin).
             winner = str(g.get("winner", "")).strip() or "?"
-            _warning, origin, _note, _kind = governance_origin(
-                g.get("winner_provenance"), g.get("method_provenance")
-            )
-            if origin:
+            origin, kind = governance_origin(g.get("winner_provenance"))
+            if kind == "vote":
+                # #4482 — the vote that ran, by its name: a decision of this
+                # provenance is the aggregation, whatever string an older
+                # record kept in ``method``.
                 console.print(
-                    f"  Governance ({method}): {winner} — désigné par {origin}"
+                    f"  Governance ({VOTE_NAME_FR}): {winner} — désigné par {origin}"
                 )
+            elif kind in ("no_vote", "mediation"):
+                # #4482 — no vote decided on this document: the console says
+                # so and names no method for it.
+                line = f"  Governance : {NO_VOTE_ORIGIN_FR}"
+                if kind == "mediation":
+                    line += f" ; conflits résolus par {origin} (« {winner} »)"
+                console.print(line)
             else:
                 console.print(
-                    f"  Governance ({method}): {winner} — origine non enregistrée"
+                    f"  Governance ({VOTE_METHOD_LABELS_FR.get(method, method)}): "
+                    f"{winner} — origine non enregistrée"
                 )
 
 

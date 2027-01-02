@@ -47,7 +47,7 @@ Le plugin est aussi déclaré dans la carte de chargement paresseux `agents/fact
 
 ## Amont / aval
 
-- **Amont** : sortie de la phase qualité (`per_argument_scores` / `scores_par_vertu`), arguments extraits, `llm_governance_assessment` ; `_resolve_phase_output` absorbe les variantes de nommage de phase (#1472).
+- **Amont** : sortie de la phase qualité (`per_argument_scores` / `scores_par_vertu`) et arguments extraits ; `_resolve_phase_output` absorbe les variantes de nommage de phase (#1472). #4482 : la phase n'appelle plus de modèle — l'évaluation du modèle et les champs qu'elle seule écrivait (`llm_governance_assessment`, `recommended_method`, `consensus_potential`, `stakeholder_scores`, la provenance de la méthode) sont partis avec l'appel ; la décision porte la méthode du vote qui a tourné (`formal-aggregation`), ou `degraded` quand aucun vote n'a pu être calculé.
 - **Aval** : `UnifiedAnalysisState.governance_decisions` (`shared_state.py`) → `governance_decisions` dans le snapshot, consommé par `api/agent_routes.py` et la restitution.
 
 ## Statut d'intégration

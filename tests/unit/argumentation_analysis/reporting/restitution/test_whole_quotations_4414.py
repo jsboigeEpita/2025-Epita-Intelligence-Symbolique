@@ -109,9 +109,7 @@ def test_the_note_on_the_vote_follows_the_whole_sentence():
     """The note used to take its room from the sentence it annotates: on c30
     one first rank read « Graphe de Dung : l'anal […] »."""
     state = _state(_EARLY_STOP, _NO_STOP)
-    verdict = SimpleNamespace(
-        winner="arg_9", winner_provenance="vote_aggregate", method_provenance=None
-    )
+    verdict = SimpleNamespace(winner="arg_9", winner_provenance="vote_aggregate")
     (item,) = cs.assess_conclusion_salience(state, governance_verdict=verdict).ranked
     assert item.statement == _decisive(state) + cs.PREFERENCE_SUFFIX
 

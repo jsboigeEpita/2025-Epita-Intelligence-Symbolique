@@ -656,12 +656,12 @@ class GovernanceVerdict:
     # "leading argument" when the methods disagreed erases the divergence.
     winners: List[str] = field(default_factory=list)
     # #2965 / R1078: the winner's ORIGIN — "vote_aggregate" (a formal vote),
-    # "llm_resolution" (a model-recommended STRATEGY, not a ranked unit),
     # "conflict_resolution" (a mediation TYPE), or "unresolved"/None
-    # (unrecorded). Both Act III branches used to say
+    # (no vote decided). Both Act III branches used to say
     # "vote social-choice" unconditionally; this is what they frame on now.
+    # #4482: ``method`` is the vote that ran; the model-recommended strategy
+    # and the method's provenance left with the call that wrote them.
     winner_provenance: Optional[str] = None
-    method_provenance: Optional[str] = None
     # #3001 (a′) — HOW SOLID the vote was: per-option support across the
     # deciding methods, the count of deciding methods, and the tier that
     # decided (condorcet → majority → plurality, #2300). Rendered
@@ -1643,12 +1643,6 @@ def _collect_governance(state: Any) -> Optional[GovernanceVerdict]:
                 str(d["winner_provenance"]).strip()
                 if isinstance(d.get("winner_provenance"), str)
                 and str(d["winner_provenance"]).strip()
-                else None
-            ),
-            method_provenance=(
-                str(d["method_provenance"]).strip()
-                if isinstance(d.get("method_provenance"), str)
-                and str(d["method_provenance"]).strip()
                 else None
             ),
             # #3001 — the qualitative robustness band's inputs.

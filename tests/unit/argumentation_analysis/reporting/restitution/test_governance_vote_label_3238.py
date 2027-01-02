@@ -14,16 +14,17 @@ Census of the code-written governance lines (the issue's second box —
 every literal the renderer and its callees write, verified per constant):
 
 * ``governance_origin`` labels — ``"le vote social-choice"`` (THE defect,
-  fixed here); ``"une recommandation de stratégie du modèle"`` ✓ French;
-  ``"une médiation de conflit"`` ✓ French; the note
-  ``"méthode de vote recommandée par le modèle"`` ✓;
-  ``GOVERNANCE_MODEL_WARNING`` ✓ French throughout;
+  fixed here); ``"une médiation de conflit"`` ✓ French. The model-strategy
+  label, the note ``"méthode de vote recommandée par le modèle"`` and
+  ``GOVERNANCE_MODEL_WARNING`` left with the governance phase's model call
+  (#4482);
 * the « méthode interne « {method} » » interpolations — the producer's
   method value, measured on this seat's 49 stored states:
-  ``social_choice`` ×15, ``agent_based`` ×33. DELIBERATE (anti-pendulum:
+  ``social_choice`` ×15, ``agent_based`` ×33. DELIBERATE then (anti-pendulum:
   the internal method name stays in the state and on the data side of the
-  prompt), and both acts' consignes forbid copying it by name
-  (act2:2317, act3:3468 : « token snake_case (agent_1, social_choice…) »);
+  prompt), and both acts' consignes forbade copying it by name. #4482: that
+  value was a method the model recommended, never the vote that ran — a
+  decision now records the vote, and the lead prints its French name;
 * the robustness band literals (``qualitative_support_band``) and the vote
   tail — French throughout.
 
@@ -74,9 +75,9 @@ _R1110C_SENTENCE = (
     "l'option arrivée en tête."
 )
 
-# The two other origin labels of the same function, verbatim — the census
-# asserts they already speak the reader's French.
-_LLM_LABEL = "une recommandation de stratégie du modèle"
+# The other origin label of the same function, verbatim — the census asserts
+# it already speaks the reader's French. #4482: the model-strategy label and
+# the model warning left with the governance phase's model call.
 _MEDIATION_LABEL = "une médiation de conflit"
 
 _STORED_STATES = sorted(CAMPAIGN_STATES.glob("state_full_*.json"))
@@ -101,33 +102,36 @@ def _stored_act_bodies() -> list[tuple[str, str]]:
 class TestTheVoteOriginLabelSpeaksTheReadersFrench:
     def test_the_label_names_the_vote_in_reader_terms(self) -> None:
         """Born red: main returns « le vote social-choice » (:267)."""
-        _warning, origin, _note, kind = governance_origin("vote_aggregate")
+        origin, kind = governance_origin("vote_aggregate")
         assert kind == "vote"
         assert origin == "le vote de la délibération"
 
     def test_the_shared_lead_carries_no_hyphenated_english(self) -> None:
         """The one renderer of the line (the R1110c base was 1 + 1 hyphenated
         tokens). No act receives the line any more (#4322)."""
-        _warning, lead = render_governance_lead(
+        lead = render_governance_lead(
             "social_choice",
             "option_a",
             "le texte synthétique de l'unité retenue",
             "vote_aggregate",
         )
         assert "social-choice" not in lead
+        assert "social_choice" not in lead, (
+            "#4482 — the vote prints under its reader-facing name; the "
+            "record's method string is not on this surface"
+        )
         # Anti-pendulum: the vote itself stays spoken, as the deliberation's
         # choice — never hidden.
         assert "vote" in lead.lower()
 
-    def test_the_two_other_origin_labels_are_checked_the_same_way(self) -> None:
-        """The census's remaining labels: French, no hyphenated English."""
-        for provenance, expected in (
-            ("llm_resolution", _LLM_LABEL),
-            ("conflict_resolution", _MEDIATION_LABEL),
-        ):
-            _warning, origin, _note, _kind = governance_origin(provenance)
-            assert origin == expected
-            assert not _method_token_re().search(origin)
+    def test_the_other_origin_label_is_checked_the_same_way(self) -> None:
+        """The census's remaining label (#4482: the model-strategy label
+        left with the call that produced its origin): French, no hyphenated
+        English."""
+        origin, kind = governance_origin("conflict_resolution")
+        assert kind == "mediation"
+        assert origin == _MEDIATION_LABEL
+        assert not _method_token_re().search(origin)
 
 
 class TestTheCheckKnowsTheTokenClass:
@@ -161,7 +165,7 @@ class TestTheCheckKnowsTheTokenClass:
     def test_reinserted_label_is_caught_by_the_check(self) -> None:
         """Mutation (DoD 3): putting the label back — the writer copying
         the old origin label — reddens here and in the class tests."""
-        _warning, lead = render_governance_lead(
+        lead = render_governance_lead(
             "social_choice",
             "option_a",
             "le texte synthétique",
@@ -170,6 +174,11 @@ class TestTheCheckKnowsTheTokenClass:
         reverted = lead.replace("le vote de la délibération", "le vote social-choice")
         assert "social-choice" in reverted, "the mutation did not take"
         assert check_reader_vocabulary(reverted).band == "FAIL"
+        # #4482 — putting the record's method string back on the surface is
+        # the same defect: a snake_case token the reader cannot read.
+        back = lead.replace("agrégation formelle", "social_choice")
+        assert back != lead, "the lead names the vote under its French name"
+        assert check_reader_vocabulary(back).band == "FAIL"
 
 
 class TestTheHierarchyInstructionNamesTheP1Role:

@@ -257,47 +257,45 @@ def render_divergence_clause(
     )
 
 
-GOVERNANCE_MODEL_WARNING = (
-    "ATTENTION : ce verdict governance est une RECOMMANDATION DE STRATÉGIE "
-    "(issue d'un seul appel LLM, pas d'une délibération multi-agent réelle, "
-    "pas un classement d'arguments). Présente-la comme une stratégie de "
-    "résolution recommandée par le modèle, PAS comme une caution de "
-    "légitimité procédurale indépendante."
-)
+#: #4482 — the vote the deliberation ran, in the reader's words: the
+#: aggregation of the scrutins and the consensus protocols. Every decision of
+#: provenance ``vote_aggregate`` is that vote, whatever string an older
+#: record kept in ``method`` — it used to be a method the model recommended,
+#: which never ran.
+VOTE_NAME_FR = "agrégation formelle"
+
+#: #4482 — what the reader is told where no vote could be computed: the
+#: record carries the absence instead of a method a model recommended.
+NO_VOTE_ORIGIN_FR = "aucun vote n'a pu être calculé"
 
 
-def governance_origin(
-    winner_provenance: Any,
-    method_provenance: Any = None,
-) -> Tuple[str, Optional[str], str, str]:
-    """How a governance winner was designated, and the warning it earns.
+def governance_origin(winner_provenance: Any) -> Tuple[Optional[str], str]:
+    """How a governance winner was designated.
 
     The origin is ``winner_provenance`` — written by
-    ``state_writers._write_governance_to_state`` (#2969) — **never**
-    ``extraction_method``. Since GE-4 #1462 an LLM assessment can run *and* a
-    formal vote decide the winner: ``extraction_method == "llm"`` says only
-    that an assessment happened, so framing the verdict on it made Act II tell
-    the reader a vote was a model ranking (R1077 paid pass on ``doc_A``,
-    ``llm`` + ``vote_aggregate`` — the wording was false).
+    ``state_writers._write_governance_to_state`` (#2969). It is the only
+    provenance there is: the model's assessment, which once travelled beside
+    the verdict, left with its call (#4482).
 
-    Returns ``(warning, origin, note, kind)``. ``kind`` says WHAT THE ORIGIN'S
-    PRODUCER WRITES INTO ``winner`` — measured on the real producers (R1078
-    review of #3000): the two fallback paths do not write a ranked unit at
-    all, and framing their winners as ranked arguments was the R1078 blocker.
+    #4482 — the model call is gone, and with it the origin it alone produced
+    (a recommended resolution strategy), the warning that origin earned and
+    the note on a model-recommended method.
 
-    * ``vote_aggregate`` → no warning, ``"le vote de la délibération"``
+    Returns ``(origin, kind)``. ``kind`` says WHAT THE ORIGIN'S PRODUCER WRITES
+    INTO ``winner`` — measured on the real producers (R1078 review of #3000):
+    the two fallback paths do not write a ranked unit at all, and framing
+    their winners as ranked arguments was the R1078 blocker.
+
+    * ``vote_aggregate`` → ``"le vote de la délibération"``
       (#3238 — the label used to be ``"le vote social-choice"``, a
       code-written English token both acts' prompts carried and the writer
-      copied onto the reader surface; a model-recommended *method* is
-      carried in ``note``, not the verdict);
+      copied onto the reader surface);
       ``kind="vote"`` — ``winner`` is a ranked unit id;
-    * ``llm_resolution`` → the model-recommendation warning; ``kind=
-      "llm_strategy"`` — the writer stores the LLM's
-      ``recommended_resolution`` (``"compromise"``/…), a STRATEGY, not an
-      argument;
-    * ``conflict_resolution`` → no warning, ``kind="mediation"`` — the writer
-      stores the mediation's ``resolution_type`` (``"collaborative"``/…),
-      an outcome TYPE, not a unit;
+    * ``conflict_resolution`` → ``kind="mediation"`` — the writer stores the
+      mediation's ``resolution_type`` (``"collaborative"``/…), an outcome
+      TYPE, not a unit;
+    * ``unresolved`` → ``kind="no_vote"``: the writer records that no vote
+      could be computed (#4482) — ``winner`` is the placeholder ``"N/A"``;
     * unrecorded/unknown → ``origin`` is ``None``, ``kind="unrecorded"``: the
       caller states the origin is unrecorded and does NOT guess it
       (anti-#1019 — absence is not a vote, and a vote is not an absence).
@@ -308,22 +306,12 @@ def governance_origin(
         else ""
     )
     if provenance == "vote_aggregate":
-        note = (
-            "méthode de vote recommandée par le modèle"
-            if method_provenance == "llm_recommendation"
-            else ""
-        )
-        return "", "le vote de la délibération", note, "vote"
-    if provenance == "llm_resolution":
-        return (
-            GOVERNANCE_MODEL_WARNING,
-            "une recommandation de stratégie du modèle",
-            "",
-            "llm_strategy",
-        )
+        return "le vote de la délibération", "vote"
     if provenance == "conflict_resolution":
-        return "", "une médiation de conflit", "", "mediation"
-    return "", None, "", "unrecorded"
+        return "une médiation de conflit", "mediation"
+    if provenance == "unresolved":
+        return NO_VOTE_ORIGIN_FR, "no_vote"
+    return None, "unrecorded"
 
 
 #: #3394 cycle 2 — the vote methods' reader-facing names. The aggregate's
@@ -476,7 +464,6 @@ def render_governance_lead(
     winner: str,
     winner_text: str,
     winner_provenance: Any,
-    method_provenance: Any = None,
     tail: str = "",
     support_by_option: Optional[Mapping[str, int]] = None,
     methods_by_option: Optional[Mapping[str, Sequence[str]]] = None,
@@ -484,16 +471,16 @@ def render_governance_lead(
     winner_basis: Optional[str] = None,
     n_consensus_protocols: Optional[int] = None,
     examination: str = "",
-) -> Tuple[str, str]:
-    """The GOUVERNANCE line of both Acts' prompts — one renderer, no drift.
+) -> str:
+    """The GOUVERNANCE line — one renderer, no drift.
 
     Both Acts used to build this line independently (R1077: Act III said
     "vote social-choice" whatever the origin; R1078: both dressed a strategy
     as « l'argument arrivé en tête »). The framing keys on the origin AND on
     the KIND of value the origin's producer writes into ``winner`` (see
-    :func:`governance_origin`): a strategy is named as a strategy, a mediation
-    type as a mediation — the ranked-argument framing is reserved for the
-    kinds whose ``winner`` IS a unit id (``vote``, ``unrecorded``).
+    :func:`governance_origin`): a mediation type is named as a mediation — the
+    ranked-argument framing is reserved for the kinds whose ``winner`` IS a
+    unit id (``vote``, ``unrecorded``).
 
     #3001 (a′) — for ``kind == "vote"`` ONLY, the lead carries a bounded
     robustness clause: the winner's qualitative support band (see
@@ -501,47 +488,49 @@ def render_governance_lead(
     qualitative. It grafts onto the ``kind`` framing of #3000 and never
     fires for a fallback origin, whose winner is not a unit at all.
 
-    Returns ``(warning, lead)`` — the caller appends the divergence clause
-    (#2989, votes only) to the lead, then the warning and the lead to its
-    deliberation lines.
+    #4482 — the vote prints under its reader-facing name: a decision of
+    provenance ``vote_aggregate`` IS the aggregation, whatever string an
+    older record kept in ``method``; and a record that no vote could be
+    computed is said so.
+
+    Returns the lead — the caller appends the divergence clause (#2989,
+    votes only).
     """
-    warning, origin, note, kind = governance_origin(
-        winner_provenance, method_provenance
+    origin, kind = governance_origin(winner_provenance)
+    method_name = (
+        VOTE_NAME_FR if kind == "vote" else VOTE_METHOD_LABELS_FR.get(method, method)
     )
-    if kind == "llm_strategy":
-        lead = (
-            f"  - GOUVERNANCE : sous la méthode interne « {method} », "
-            f"l'évaluation d'un modèle RECOMMANDE la stratégie de résolution "
-            f"« {winner} » — une STRATÉGIE recommandée, PAS un argument "
-            "classé : ne la présente jamais comme « l'argument arrivé en "
-            "tête » ni comme un vote. "
-        )
-    elif kind == "mediation":
+    if kind == "mediation":
         lead = (
             f"  - GOUVERNANCE : les conflits ont été résolus par une "
             f"MÉDIATION de type « {winner} » — une résolution de conflit, "
             "PAS un vote et pas un argument classé. "
         )
+    elif kind == "no_vote":
+        lead = (
+            "  - GOUVERNANCE : aucun vote n'a pu être calculé sur ce "
+            "document — ne présente aucune option comme arrivée en tête. "
+        )
     elif winner_text:
         desig_arg = (
-            f"désigné par {origin}{' (' + note + ')' if note else ''}"
+            f"désigné par {origin}"
             if origin is not None
             else "retenu par la gouvernance (origine non enregistrée)"
         )
         lead = (
-            f"  - GOUVERNANCE : sous la méthode interne « {method} », "
+            f"  - GOUVERNANCE : sous la méthode « {method_name} », "
             f"l'argument {desig_arg} est celui qui dit : « {winner_text} ». "
             "Présente-le par ce qu'il dit (paraphrase fidèle), ne recopie NI "
             "un identifiant technique brut NI le nom de méthode snake_case. "
         )
     else:
         desig_option = (
-            f"désignée par {origin}{' (' + note + ')' if note else ''}"
+            f"désignée par {origin}"
             if origin is not None
             else "retenue par la gouvernance (origine non enregistrée)"
         )
         lead = (
-            f"  - GOUVERNANCE : sous la méthode interne « {method} », "
+            f"  - GOUVERNANCE : sous la méthode « {method_name} », "
             f"l'option d'identifiant interne « {winner} » a été "
             f"{desig_option}. DÉCRIS cette option par son RÔLE dans la "
             "prose (p.ex. « l'argument arrivé en tête »), ne recopie PAS "
@@ -582,11 +571,11 @@ def render_governance_lead(
     # « pas de défaut net » where the pass had never examined them — an
     # absence of examination read as an absence of defect (#2966/#1019).
     # The status travels on the line that designates the unit (#2965's rule),
-    # and only for the origins whose ``winner`` IS a unit id: a strategy or a
-    # mediation type has no fallacy record to report.
+    # and only for the origins whose ``winner`` IS a unit id: a mediation
+    # type has no fallacy record to report.
     if examination and kind in ("vote", "unrecorded"):
         lead += f"Statut d'examen des sophismes de cet argument : {examination}. "
-    return warning, lead + tail
+    return lead + tail
 
 
 def act2_joined_unit_ids(

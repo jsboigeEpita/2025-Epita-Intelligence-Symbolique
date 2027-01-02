@@ -332,8 +332,9 @@ def _deliberation_preference(
     winner had NO route into it.
 
     Enters ONLY when the origin kind is ``vote`` (``governance_origin``,
-    #3000: the fallback origins write a strategy or a mediation type into
-    ``winner``, not a ranked unit — excluded, each with a witness) AND the
+    #3000: the fallback origins write a mediation type into ``winner``, not a
+    ranked unit — excluded, with a witness; and #4482: a record that no vote
+    could be computed writes the placeholder) AND the
     id resolves to an identified argument (``agent_1``-style designation
     ids never resolve). The verdict is PASSED IN by
     ``build_act3_evidence`` — this module never re-reads the
@@ -343,8 +344,7 @@ def _deliberation_preference(
         return None
     winner = getattr(governance_verdict, "winner", None)
     prov = getattr(governance_verdict, "winner_provenance", None)
-    mprov = getattr(governance_verdict, "method_provenance", None)
-    _warning, _origin, _note, kind = governance_origin(prov, mprov)
+    _origin, kind = governance_origin(prov)
     if kind != "vote":
         return None
     wid = str(winner or "").strip()

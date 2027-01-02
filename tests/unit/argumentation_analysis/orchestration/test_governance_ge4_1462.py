@@ -229,7 +229,9 @@ async def test_handler_guard_governance_decides_firsthand_condorcet():
     assert verdict["n_methods_decided"] >= 3
     # The LLM assessment is NOT the verdict (absent here — no LLM).
     assert "llm_governance_assessment" not in result
-    assert result["extraction_method"] == "heuristic"
+    # #4482 — the phase names no extraction method: the field travelled with
+    # the model assessment, and the call is gone.
+    assert "extraction_method" not in result
 
 
 @pytest.mark.asyncio

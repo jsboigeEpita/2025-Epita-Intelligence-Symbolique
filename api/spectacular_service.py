@@ -63,6 +63,8 @@ from argumentation_analysis.core.skip_causes import skip_cause_sentence  # #4420
 from argumentation_analysis.reporting.restitution import native_dung
 from argumentation_analysis.reporting.restitution.cited_units import (
     CUT_MARKER,
+    NO_VOTE_ORIGIN_FR,
+    VOTE_NAME_FR,
     governance_origin,
     qualitative_support_band,
     truncate_at_boundary,
@@ -140,6 +142,8 @@ _ITEM_LABELS = {
     "tombe_avec": "Tombe avec lui",
     "type": "Type",
     "vise": "Vise",
+    # #4482 — the tab names the vote that ran.
+    "vote": "Vote",
     "vertus": "Vertus",
     "vainqueur": "Gagnant",
     "écartés": "Écartés",
@@ -821,27 +825,40 @@ def _other_winners(state: Any, decision: Dict[str, Any]) -> List[str]:
 
 
 def _read_vote(state: Any) -> Dict[str, Any]:
-    """The vote: who won, on what support, and where it diverged.
+    """The vote: which vote ran, who won, on what support, and where it diverged.
 
     The state holds the decision as the phase wrote it (``add_governance_decision``):
     the winner (a unit the page shows by its words, when the verdict is a
     vote), where it came from, the methods that decided, and the support
     they gave it.
+
+    #4482 — the tab names the vote that ran: a decision of provenance
+    ``vote_aggregate`` is the aggregation, whatever string an older record
+    kept in ``method``; a record where no vote could be computed says so,
+    and names no method.
     """
     items: List[Dict[str, Any]] = []
     for decision in _get(state, "governance_decisions", []):
         if not isinstance(decision, dict):
             continue
         item: Dict[str, Any] = {}
-        _warning, origin, _note, kind = governance_origin(
-            decision.get("winner_provenance"), decision.get("method_provenance")
-        )
+        origin, kind = governance_origin(decision.get("winner_provenance"))
         winner = decision.get("winner")
-        if kind == "vote" and isinstance(winner, str):
-            statement = _unit_statement(state, winner)
-            if statement:
-                item["vainqueur"] = statement
-        if origin:
+        if kind == "vote":
+            item["vote"] = VOTE_NAME_FR
+            item["origine"] = origin
+            if isinstance(winner, str):
+                statement = _unit_statement(state, winner)
+                if statement:
+                    item["vainqueur"] = statement
+        elif kind == "mediation":
+            # #4482 — a mediation is not a vote: the tab says no vote ran and
+            # keeps the mediation's own origin.
+            item["vote"] = NO_VOTE_ORIGIN_FR
+            item["origine"] = origin
+        elif kind == "no_vote":
+            item["vote"] = NO_VOTE_ORIGIN_FR
+        elif origin:
             item["origine"] = origin
         support = _support_band(decision, winner)
         if support:

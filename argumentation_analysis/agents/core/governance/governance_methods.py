@@ -148,3 +148,15 @@ GOVERNANCE_METHODS = {
 #: what the method IS. A reader asking "which of these decide like a vote?"
 #: gets the answer from this set, whatever the RNG does.
 CONSENSUS_PROTOCOLS = frozenset({"byzantine", "raft"})
+
+#: #4482 — what a governance decision records as its ``method``: the vote
+#: that DECIDED — the aggregation of the scrutins and the protocols above —
+#: under the name its own result carries. It is never a method a model
+#: recommended: the call that recommended one is gone, and a recommendation
+#: named a method that never ran.
+VOTE_AGGREGATE_METHOD = "formal-aggregation"
+
+#: #4482 — the method a decision records when NO vote could be computed: the
+#: quality profile carried no orderable preferences, the phase degraded, and
+#: the record says so instead of naming a method that did not run.
+NO_VOTE_METHOD = "degraded"

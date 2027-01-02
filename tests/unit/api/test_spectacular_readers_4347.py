@@ -330,6 +330,9 @@ def run() -> SimpleNamespace:
 
     state_writers._write_governance_to_state(
         {
+            # #4482 — the real producer's shape: the aggregate's own verdict.
+            # The model assessment that travelled beside it (and the party's
+            # influences it carried) left with its call.
             "vote_result": {
                 "winner": reservoir,
                 "results": {
@@ -353,13 +356,6 @@ def run() -> SimpleNamespace:
                         "raft": reservoir,
                     },
                 },
-            },
-            "recommended_method": "condorcet",
-            "llm_governance_assessment": {
-                "stakeholder_analysis": [
-                    {"agent": STAKEHOLDER_LABEL, "influence": 0.7}
-                ],
-                "recommended_method": "condorcet",
             },
         },
         state,
@@ -414,12 +410,15 @@ class TestTheRecordIsTheWriters:
         assert transcript["topic"] == DOCUMENT[:100]
         assert transcript["winner"] == "Agent B"
 
-    def test_the_vote_keeps_the_unit_ids_and_the_party_label(
+    def test_the_vote_keeps_the_unit_ids_and_no_party_label(
         self, run: SimpleNamespace
     ) -> None:
+        """#4482 — the record keeps the unit the vote chose. The party's
+        influences left with the model call that produced them: nothing
+        carries them, and the record does not claim them."""
         decision = run.state.governance_decisions[0]
         assert decision["winner"] == run.reservoir
-        assert decision["stakeholder_scores"] == {STAKEHOLDER_LABEL: 0.7}
+        assert "stakeholder_scores" not in decision
 
     def test_the_frame_names_its_nodes_by_their_ids(self, run: SimpleNamespace) -> None:
         frame = next(iter(run.state.dung_frameworks.values()))
@@ -755,6 +754,8 @@ class TestVote:
         assert len(decisions) == 1
         decision = decisions[0]
         assert decision["Gagnant"] == ARG_RESERVOIR
+        # #4482 — the tab names the vote that ran.
+        assert decision["Vote"] == "agrégation formelle"
         assert decision["Origine"] == "le vote de la délibération"
         assert decision["Soutien"] == (
             "par une large majorité des scrutins "
@@ -772,10 +773,12 @@ class TestVote:
         assert run.etude not in body
         assert STAKEHOLDER_LABEL not in body
 
-    def test_a_verdict_that_is_not_a_vote_names_no_winner(
+    def test_a_model_assessment_writes_no_second_decision(
         self, run: SimpleNamespace
     ) -> None:
-        """A model's recommended strategy is not an argument: no « gagnant »."""
+        """#4482 — a model's assessment in the payload names no winner: the
+        call that produced it is gone, and the record it used to feed
+        (a strategy presented as the winner) with it."""
         state_writers._write_governance_to_state(
             {
                 "llm_governance_assessment": {
@@ -787,10 +790,10 @@ class TestVote:
             {},
         )
         decisions = _items(run.state, "vote", "décisions")
-        assert len(decisions) == 2
-        assert "Gagnant" not in decisions[1]
-        assert decisions[1]["Origine"] == "une recommandation de stratégie du modèle"
-        assert "compromise" not in json.dumps(decisions[1], ensure_ascii=False)
+        assert len(decisions) == 1, "the assessment wrote no decision"
+        body = json.dumps(decisions, ensure_ascii=False)
+        assert "compromise" not in body
+        assert "recommandation" not in body
 
 
 class TestTheThreeActs:

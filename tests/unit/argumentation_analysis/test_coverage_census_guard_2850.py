@@ -1088,31 +1088,11 @@ REGISTRY = {
         "first 6 claims become belief-network claims; the rest is unanalysed",
         "recorded via claims_in_network/claims_total on the phase payload and the jtms trace summary (deep-synthesis trace reader) — cap stays debt #2850 (claims are produced facts, not the argument population)",
     ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "raw_fallacies",
-        "5",
-        1,
-    ): (
-        "population_cap",
-        "the governance deliberation context names at most 5 fallacy types; detections beyond the head stay unnamed in the deliberation input",
-        "recorded via fallacy_types_considered/fallacy_types_total on the phase payload and the governance trace summary (when it fires) — cap stays debt #2850 lot 3 (the prompt itself stays byte-identical, cassette-key stability)",
-    ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "selected_text",
-        "_GOVERNANCE_DELIBERATION_WINDOW",
-        1,
-    ): (
-        "window",
-        "2000-char window from the selected offset; the fallback fires only "
-        "on a run with no material at all (no arguments and no debate/counter/"
-        "quality/fallacy/jtms outputs)",
-        "recorded via deliberation_window_chars/deliberation_source_length on "
-        "the governance payload and the governance trace summary (Lecture de "
-        "repli : k de N) — the trace now also fires on a zero-conflict run, "
-        "the only shape that reaches the window. Cap stays debt #2850 lot 4",
-    ),
+    # #4482 — two rows that sat here are GONE with the governance phase's
+    # model call: the fallacy-type head it named in its prompt (``raw_fallacies
+    # [:5]``) and the deliberation window it read through
+    # (``selected_text[_GOVERNANCE_DELIBERATION_WINDOW]``). The phase reads
+    # neither now.
     (
         "argumentation_analysis/orchestration/invoke_callables.py",
         "selected_text",
