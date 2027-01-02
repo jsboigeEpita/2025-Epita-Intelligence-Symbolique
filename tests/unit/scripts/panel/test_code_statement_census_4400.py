@@ -89,6 +89,35 @@ def test_global_boundary_checks_only_exact_writer_statement(monkeypatch):
     assert counts["act3_global_convergence_recorded_fallacy_false"] == 0
 
 
+def test_global_boundary_tracks_relabelled_actual_prompt(monkeypatch):
+    from argumentation_analysis.reporting.restitution.global_projection import (
+        GlobalFinding,
+    )
+
+    view = SimpleNamespace()
+    finding = GlobalFinding(
+        "convergence", "arg_12 : evidence converges", ("arg_12", "sophisme")
+    )
+    act2 = replace(census.build_act2_evidence(view), global_findings=[finding])
+    act3 = replace(census.build_act3_evidence(view), global_findings=[finding])
+    prompts = {
+        "act2": census.build_act2_prompt(act2),
+        "act3": census.build_act3_prompt(act3),
+    }
+    monkeypatch.setattr(census, "global_fallacy_verdict", lambda state, unit: "false")
+    counts = census.writer_boundary_screen(act2, act3, prompts, {})
+    for act in ("act2", "act3"):
+        assert counts[f"{act}_global_convergence_labelled"] == 1
+        assert counts[f"{act}_global_convergence_recorded_fallacy_false"] == 1
+    prompts["act2"] = "no statement here"
+    assert (
+        census.writer_boundary_screen(act2, act3, prompts, {})[
+            "act2_global_convergence_unresolved"
+        ]
+        == 1
+    )
+
+
 def _state(applied):
     return {
         "identified_arguments": {"a": "first", "b": "second"},

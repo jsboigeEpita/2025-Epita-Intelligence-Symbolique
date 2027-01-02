@@ -38,11 +38,13 @@ from argumentation_analysis.orchestration.selection import (  # noqa: E402
 )
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (  # noqa: E402
     _UNATTACHED_MAX_FINDINGS,
+    _assemble_act2_prompt,
     build_act2_evidence,
     build_act2_prompt,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (  # noqa: E402
     _COUNTER_LIST_CAP,
+    _assemble_act3_prompt,
     _collect_structured_arg_findings,
     build_act3_evidence,
     build_act3_prompt,
@@ -68,6 +70,10 @@ from argumentation_analysis.reporting.restitution.reading_record import (  # noq
 from argumentation_analysis.reporting.restitution.specialist_roles import (  # noqa: E402
     ROLE_CORROBORANT,
     classify_specialist_roles,
+)
+from argumentation_analysis.reporting.restitution.unit_labels import (  # noqa: E402
+    RAW_UNIT_ID_RE,
+    unit_letters,
 )
 from argumentation_analysis.reporting.restitution.writer_record import (  # noqa: E402
     act2_document_record,
@@ -1609,8 +1615,13 @@ def writer_boundary_screen(
             elif role.role == "contradictoire":
                 verdict = global_fallacy_verdict(state, role.cites[0])
                 counts[f"{prefix}_recorded_target_{verdict}"] += 1
+    raw_prompts = {
+        "act2": _assemble_act2_prompt(act2_evidence),
+        "act3": _assemble_act3_prompt(act3_evidence),
+    }
     for act, evidence in (("act2", act2), ("act3", act3)):
         prefix = f"{act}_global_convergence"
+        letters = unit_letters(raw_prompts[act])
         for global_finding in evidence.global_findings:
             counts[f"{prefix}_selected"] += 1
             suffix = (
@@ -1618,8 +1629,19 @@ def writer_boundary_screen(
                 if global_finding.statement and global_finding.statement in prompts[act]
                 else "unresolved"
             )
+            if suffix == "unresolved" and global_finding.statement:
+                labelled = RAW_UNIT_ID_RE.sub(
+                    lambda match: letters.get(match.group(), match.group()),
+                    global_finding.statement,
+                )
+                if labelled != global_finding.statement and labelled in prompts[act]:
+                    suffix = "labelled"
             counts[f"{prefix}_{suffix}"] += 1
-            if suffix == "exact" and state is not None and global_finding.cites:
+            if (
+                suffix in ("exact", "labelled")
+                and state is not None
+                and global_finding.cites
+            ):
                 unit, methods = global_finding.cites[0], global_finding.cites[1:]
                 checks = (
                     ("dung", "rejet Dung", global_dung_graph_verdict),
