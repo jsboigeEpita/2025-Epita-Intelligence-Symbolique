@@ -271,6 +271,14 @@ class TestARunInsideASentenceAndARunThatOpensOne:
             "A. Yes, it was very dark in there.",
         ]
 
+    def test_an_interview_that_opens_the_text_keeps_its_first_turn(self) -> None:
+        """The text begins with the run: nothing stands before it, so the run
+        opens the first turn, and the cut right after its first initial stays."""
+        assert _split_sentences("Q. Did you see it?\nA. No.") == [
+            "Q. Did you see it?",
+            "A. No.",
+        ]
+
     def test_a_run_that_opens_a_sentence_is_read_by_the_label_path(self) -> None:
         assert _split_sentences(RUN_OPENING_A_SENTENCE) == [
             "The vote was long.",
