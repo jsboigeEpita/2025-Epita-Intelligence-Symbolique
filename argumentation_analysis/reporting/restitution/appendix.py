@@ -1232,20 +1232,25 @@ def _reader_table_value(value: Any) -> str:
     """Present structured provenance as words, retaining every recorded field."""
     if isinstance(value, Mapping):
         return "; ".join(
-            f"{str(key).replace('_', ' ')} : {_reader_table_value(item)}"
+            f"{_reader_table_value(key)} : {_reader_table_value(item)}"
             for key, item in value.items()
         )
     if isinstance(value, (list, tuple)):
         return ", ".join(_reader_table_value(item) for item in value)
     words = str(value)
     labels = {
+        "sophismes_localises": "sophismes localisés",
+        "scores_qualite": "scores de qualité",
+        "aspic_plus_reasoning": "raisonnement ASPIC+",
+        "belief_revision": "révision des croyances",
+        "evaluated": "évalué",
         "axe_fol": "logique du premier ordre",
         "axe_pl": "logique propositionnelle",
         "setaf_reasoning": "raisonnement sur les attaques collectives",
         "no_genuine_relations": "aucune relation authentique fournie",
     }
     for key, label in labels.items():
-        words = words.replace(key, label)
+        words = re.sub(rf"(?<!\w){re.escape(key)}(?!\w)", lambda _: label, words)
     return (
         words.replace("_", " ")
         .replace("=", " : ")
