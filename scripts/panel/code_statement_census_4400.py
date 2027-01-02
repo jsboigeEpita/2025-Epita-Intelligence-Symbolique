@@ -1599,43 +1599,39 @@ def writer_boundary_screen(
     counts: Counter[str] = Counter()
     act2 = act2_document_record(act2_evidence)
     act3 = act3_document_record(act3_evidence)
+    raw_prompts = {
+        "act2": _assemble_act2_prompt(act2_evidence),
+        "act3": _assemble_act3_prompt(act3_evidence),
+    }
+
+    def presence(statement: str, act: str) -> str:
+        if statement and statement in prompts[act]:
+            return "exact"
+        letters = unit_letters(raw_prompts[act])
+        labelled = RAW_UNIT_ID_RE.sub(
+            lambda match: letters.get(match.group(), match.group()), statement
+        )
+        if labelled and labelled != statement and labelled in prompts[act]:
+            return "labelled"
+        return "unresolved"
+
     for role in act2.role_assignments:
         prefix = f"act2_role_{role.role}"
         counts[f"{prefix}_selected"] += 1
-        suffix = (
-            "exact"
-            if role.statement and role.statement in prompts["act2"]
-            else "unresolved"
-        )
+        suffix = presence(role.statement, "act2")
         counts[f"{prefix}_{suffix}"] += 1
-        if suffix == "exact" and state is not None and role.cites:
+        if suffix != "unresolved" and state is not None and role.cites:
             if role.role == "decisif":
                 verdict = dung_opposition_verdict(state, role.cites[0], role.statement)
                 counts[f"{prefix}_recorded_edge_{verdict}"] += 1
             elif role.role == "contradictoire":
                 verdict = global_fallacy_verdict(state, role.cites[0])
                 counts[f"{prefix}_recorded_target_{verdict}"] += 1
-    raw_prompts = {
-        "act2": _assemble_act2_prompt(act2_evidence),
-        "act3": _assemble_act3_prompt(act3_evidence),
-    }
     for act, evidence in (("act2", act2), ("act3", act3)):
         prefix = f"{act}_global_convergence"
-        letters = unit_letters(raw_prompts[act])
         for global_finding in evidence.global_findings:
             counts[f"{prefix}_selected"] += 1
-            suffix = (
-                "exact"
-                if global_finding.statement and global_finding.statement in prompts[act]
-                else "unresolved"
-            )
-            if suffix == "unresolved" and global_finding.statement:
-                labelled = RAW_UNIT_ID_RE.sub(
-                    lambda match: letters.get(match.group(), match.group()),
-                    global_finding.statement,
-                )
-                if labelled != global_finding.statement and labelled in prompts[act]:
-                    suffix = "labelled"
+            suffix = presence(global_finding.statement, act)
             counts[f"{prefix}_{suffix}"] += 1
             if (
                 suffix in ("exact", "labelled")
@@ -1658,13 +1654,9 @@ def writer_boundary_screen(
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         prefix = f"act3_structured_{name}"
         counts[f"{prefix}_selected"] += 1
-        suffix = (
-            "exact"
-            if finding.statement and finding.statement in prompts["act3"]
-            else "unresolved"
-        )
+        suffix = presence(finding.statement, "act3")
         counts[f"{prefix}_{suffix}"] += 1
-        if suffix == "exact" and state is not None:
+        if suffix != "unresolved" and state is not None:
             if capability == "setaf_reasoning":
                 verdict = setaf_member_verdict(state, finding.statement)
                 counts[f"{prefix}_recorded_members_{verdict}"] += 1
