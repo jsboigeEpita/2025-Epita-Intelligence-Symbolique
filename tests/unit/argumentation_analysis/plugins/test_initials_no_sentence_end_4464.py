@@ -273,13 +273,23 @@ class TestARunInsideASentenceAndARunThatOpensOne:
 
     def test_an_interview_that_opens_the_text_keeps_its_first_turn(self) -> None:
         """The text begins with the run: nothing stands before it, so the run
-        opens the first turn, and the cut right after its first initial stays.
-        The text ends without a full stop: the rule must not be read from the
-        last character of the text."""
+        opens the first turn, and the cut right after its first initial stays."""
         assert _split_sentences("Q. Did you see it?\nA. No") == [
             "Q. Did you see it?",
             "A. No",
         ]
+
+    def test_a_lone_initial_that_opens_the_text_is_a_label(self) -> None:
+        """A lone initial, then a paragraph break, then the first turn: by its
+        form a label that opens the turn. The rule keeps the cut — nothing
+        stands before the run — and the label path reads it: the turn comes
+        out whole, without the break inside it. Measured on 02/01: with that
+        case read the other way, the break is left inside the turn
+        (« Q.\\n\\nDid you see it? »)."""
+        text = "Q.\n\nDid you see it? A. No"
+
+        assert _split_sentences(text) == ["Q. Did you see it?", "A. No"]
+        assert not any("\n" in unit for unit in _units(text))
 
     def test_a_run_that_opens_a_sentence_is_read_by_the_label_path(self) -> None:
         assert _split_sentences(RUN_OPENING_A_SENTENCE) == [
