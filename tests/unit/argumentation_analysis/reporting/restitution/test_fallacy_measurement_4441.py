@@ -1,6 +1,38 @@
 """Controls for the 4441 measurement, using invented records only."""
 
+import pytest
+
 from scripts.panel import measure_fallacy_annex_4441 as measure
+
+
+def test_map_capture_observes_page_card_and_restores_producer(monkeypatch):
+    def original(state, acts):
+        assert acts == "actual acts"
+        return "card with arg_123", "annex"
+
+    def page(state, classification, opaque_id, outcome):
+        card, annex = measure.current.argument_map_and_fallacy_annex(
+            state, "actual acts"
+        )
+        return card + annex
+
+    monkeypatch.setattr(measure.current, "argument_map_and_fallacy_annex", original)
+    monkeypatch.setattr(measure.current, "pipeline_full_text", page)
+    rendered, card = measure.rendered_page_and_map({})
+    assert rendered == "card with arg_123annex"
+    assert card == "card with arg_123"
+    assert measure.internal_id_count(card) == 1
+    assert measure.internal_id_count("reading_1 warned_2") == 2
+    assert measure.internal_id_count("Une carte sans identifiant.") == 0
+    assert measure.current.argument_map_and_fallacy_annex is original
+
+    def broken(*args):
+        raise ValueError("bad state")
+
+    monkeypatch.setattr(measure.current, "pipeline_full_text", broken)
+    with pytest.raises(ValueError):
+        measure.rendered_page_and_map({})
+    assert measure.current.argument_map_and_fallacy_annex is original
 
 
 def test_marker_control_detects_removed_entry_and_removed_reason(monkeypatch):

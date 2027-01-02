@@ -97,6 +97,29 @@ def marker_coverage(state):
     return len(records), entries, reasons
 
 
+def internal_id_count(text):
+    """Count the internal identifier forms forbidden on the measured surfaces."""
+    return len(re.findall(r"\b(?:arg|reading|warned)_\w+\b", text, re.I))
+
+
+def rendered_page_and_map(state):
+    """Capture the exact card produced for the judged page, without changing its budget."""
+    cards = []
+    original = current.argument_map_and_fallacy_annex
+
+    def capture(*args, **kwargs):
+        card, annex = original(*args, **kwargs)
+        cards.append(card)
+        return card, annex
+
+    try:
+        current.argument_map_and_fallacy_annex = capture
+        page = current.pipeline_full_text(state, None, "", {})
+    finally:
+        current.argument_map_and_fallacy_annex = original
+    return page, "\n".join(cards)
+
+
 def main(directory):
     paths = sorted(pathlib.Path(directory).glob("*.json"))
     if not paths:
@@ -112,7 +135,7 @@ def main(directory):
     print(
         f"baseline {BASELINE}; states {len(paths)}; no model calls; labels sorted file order"
     )
-    totals = [0, 0, 0, 0, 0, 0, 0]
+    totals = [0, 0, 0, 0, 0, 0, 0, 0]
     for number, path in enumerate(paths):
         state = json.loads(path.read_text(encoding="utf-8"))
         state = state.get("state") or state
@@ -125,26 +148,29 @@ def main(directory):
                 sys.modules[MAP_MODULE] = saved
             else:
                 del sys.modules[MAP_MODULE]
-        after = current.pipeline_full_text(state, None, "", {})
+        after, card = rendered_page_and_map(state)
         expected, seen, reasons = marker_coverage(state)
         fold = after.partition(
             "<summary>Sophismes relevés, passage par passage</summary>"
         )[2].partition("</details>")[0]
-        ids = len(re.findall(r"\b(?:arg|reading|warned)_\w+\b", fold, re.I))
+        ids = internal_id_count(fold)
         negative = fold.count(
             "Une autre lecture de ce passage n'a retenu aucun procédé."
         )
-        row = [len(before), len(after), expected, seen, reasons, ids, negative]
+        map_ids = internal_id_count(card)
+        row = [len(before), len(after), expected, seen, reasons, ids, negative, map_ids]
         totals = [a + b for a, b in zip(totals, row)]
         print(
             f"s{number} before={row[0]} after={row[1]} records={expected} unique_entries={seen} "
-            f"reasons_or_refs={reasons} internal_ids={ids} zero_outcomes={negative}"
+            f"reasons_or_refs={reasons} internal_ids={ids} zero_outcomes={negative} map_ids={map_ids}"
         )
     print(
         f"total before={totals[0]} after={totals[1]} records={totals[2]} unique_entries={totals[3]} "
-        f"reasons_or_refs={totals[4]} internal_ids={totals[5]} zero_outcomes={totals[6]}"
+        f"reasons_or_refs={totals[4]} internal_ids={totals[5]} zero_outcomes={totals[6]} map_ids={totals[7]}"
     )
-    return 0 if totals[2] == totals[3] == totals[4] and totals[5] == 0 else 3
+    return (
+        0 if totals[2] == totals[3] == totals[4] and totals[5] == totals[7] == 0 else 3
+    )
 
 
 if __name__ == "__main__":
