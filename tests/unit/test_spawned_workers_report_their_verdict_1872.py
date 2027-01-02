@@ -101,7 +101,9 @@ def test_the_population_is_not_empty():
     """Non-vacuity: an empty population would make the guard below pass while
     checking nothing -- the shape a zero from an unproven instrument has."""
     workers = _spawned_workers()
-    assert len(workers) >= 15, (
+    # #4472 retired the Cluedo worker copy and its launcher: the suite runs
+    # in the process of the gate. The population is 14 spawned workers.
+    assert len(workers) >= 14, (
         f"only {len(workers)} spawned worker(s) discovered; the launcher sweep "
         "is not reaching them, so this guard measures nothing"
     )
