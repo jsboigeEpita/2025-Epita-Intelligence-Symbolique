@@ -1609,6 +1609,28 @@ def writer_boundary_screen(
             elif role.role == "contradictoire":
                 verdict = global_fallacy_verdict(state, role.cites[0])
                 counts[f"{prefix}_recorded_target_{verdict}"] += 1
+    for act, evidence in (("act2", act2), ("act3", act3)):
+        prefix = f"{act}_global_convergence"
+        for global_finding in evidence.global_findings:
+            counts[f"{prefix}_selected"] += 1
+            suffix = (
+                "exact"
+                if global_finding.statement and global_finding.statement in prompts[act]
+                else "unresolved"
+            )
+            counts[f"{prefix}_{suffix}"] += 1
+            if suffix == "exact" and state is not None and global_finding.cites:
+                unit, methods = global_finding.cites[0], global_finding.cites[1:]
+                checks = (
+                    ("dung", "rejet Dung", global_dung_graph_verdict),
+                    ("fallacy", "sophisme", global_fallacy_verdict),
+                    ("quality", "qualite faible", penalty_verdict),
+                    ("counter", "contre-argument", global_counter_presence_verdict),
+                )
+                for name, method, check in checks:
+                    if method in methods:
+                        verdict = check(state, unit)
+                        counts[f"{prefix}_recorded_{name}_{verdict}"] += 1
     for finding in act3.structured_findings:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
@@ -2545,7 +2567,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "writer.boundary: selected after document filtering; unresolved is not absence"
     )
     for key in sorted(totals):
-        if key.startswith(("act2_role_", "act3_structured_")):
+        if key.startswith(
+            ("act2_role_", "act3_structured_", "act2_global_", "act3_global_")
+        ):
             print(f"writer.boundary.{key}={totals[key]}")
     print(
         "producer census follows: production alone does not establish writer or page reach"

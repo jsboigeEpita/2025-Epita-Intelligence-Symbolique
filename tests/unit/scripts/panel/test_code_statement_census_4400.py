@@ -71,6 +71,24 @@ def test_writer_boundary_excludes_filtered_records_and_preserves_uncertainty(
     assert hidden["act3_structured_bipolar_argumentation_recorded_pairs_false"] == 0
 
 
+def test_global_boundary_checks_only_exact_writer_statement(monkeypatch):
+    from argumentation_analysis.reporting.restitution.global_projection import (
+        GlobalFinding,
+    )
+
+    view = SimpleNamespace()
+    finding = GlobalFinding("convergence", "visible convergence", ("a", "sophisme"))
+    act2 = replace(census.build_act2_evidence(view), global_findings=[finding])
+    act3 = replace(census.build_act3_evidence(view), global_findings=[finding])
+    monkeypatch.setattr(census, "global_fallacy_verdict", lambda state, unit: "false")
+    counts = census.writer_boundary_screen(
+        act2, act3, {"act2": "visible convergence", "act3": "renamed"}, {}
+    )
+    assert counts["act2_global_convergence_recorded_fallacy_false"] == 1
+    assert counts["act3_global_convergence_unresolved"] == 1
+    assert counts["act3_global_convergence_recorded_fallacy_false"] == 0
+
+
 def _state(applied):
     return {
         "identified_arguments": {"a": "first", "b": "second"},
