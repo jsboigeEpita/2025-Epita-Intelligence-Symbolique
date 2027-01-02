@@ -501,6 +501,9 @@ def compare(states_dir):
         totals["new_dung_sections"] += len(
             re.findall(r"^#### Annexe Dung\[", after, re.M)
         )
+        for section in re.split(r"(?=^#{3,4} )", after, flags=re.M):
+            if section.startswith("#### Annexe Dung["):
+                totals["dung_machine_ids"] += len(re.findall(r"\barg_\d+\b", section))
         old_refs = set(re.findall(r"Annexe Dung\[[^\]\n]+\]", before))
         new_refs = set(re.findall(r"Annexe Dung\[[^\]\n]+\]", after))
         totals["missing_dung_refs"] += len(old_refs - new_refs)
