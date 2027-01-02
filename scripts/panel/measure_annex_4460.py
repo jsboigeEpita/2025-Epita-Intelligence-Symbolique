@@ -172,6 +172,7 @@ def vote_value_coverage(vote):
     borda = game.get("borda") if isinstance(game, dict) else None
     if isinstance(borda, dict):
         for entry in borda.get("single_player", []):
+            counts["borda_moves_seen"] += 1
             if not isinstance(entry, dict) or set(entry) != {
                 "player",
                 "ballot",
@@ -188,6 +189,7 @@ def vote_value_coverage(vote):
             counts["borda_moves_checked"] += 1
             counts["missing_borda_moves"] += expected not in text
         for entry in borda.get("coalitions", []):
+            counts["borda_coalitions_seen"] += 1
             if not isinstance(entry, dict) or set(entry) != {
                 "players",
                 "ballots",
