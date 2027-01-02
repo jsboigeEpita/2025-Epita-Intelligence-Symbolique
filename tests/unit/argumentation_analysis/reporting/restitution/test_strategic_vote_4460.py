@@ -50,6 +50,15 @@ def test_status_words_in_recorded_preferences_are_not_reinterpreted():
     assert "option retenue : capped" in text
 
 
+def test_participant_names_that_match_schema_keys_are_preserved():
+    vote = {
+        "game": {"completed": {"winner": ["ok"]}, "unmatched": {"status": ["capped"]}}
+    }
+    text = "\n".join(strategic_vote_section(vote))
+    assert "winner : ok" in text
+    assert "status : capped" in text
+
+
 def test_unexpected_vote_shapes_remain_visible():
     vote = {
         "preferences": "not a ballot",
