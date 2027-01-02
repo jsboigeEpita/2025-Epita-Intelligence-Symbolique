@@ -576,6 +576,7 @@ def compare(states_dir):
         totals["old_pairs"] += sum(old_pairs.values())
         totals["new_pairs"] += sum(new_pairs.values())
         totals["new_passage_headings"] += len(headings)
+        totals["duplicate_passage_headings"] += len(headings) - len(set(headings))
 
         # Give each (name, taxonomy path) a stable synthetic definition and
         # compare the per-passage sets, independently of actual definition text.
