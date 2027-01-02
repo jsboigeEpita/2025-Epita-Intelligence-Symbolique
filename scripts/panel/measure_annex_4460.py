@@ -8,6 +8,8 @@ The baseline commit must be present in the local Git object database.
 """
 
 import collections
+import contextlib
+import html
 import json
 import os
 import pathlib
@@ -23,6 +25,11 @@ sys.path.insert(0, str(ROOT))
 from argumentation_analysis.reporting.restitution import (
     appendix as current,
 )  # noqa: E402
+from argumentation_analysis.reporting.restitution import (  # noqa: E402
+    act1_framing_plugin,
+    act2_narrative_plugin,
+    act3_conclusion_plugin,
+)
 from argumentation_analysis.reporting.restitution import (
     native_dung as native,
 )  # noqa: E402
@@ -31,6 +38,9 @@ from argumentation_analysis.reporting.restitution.act1_vote_setting import (  # 
 )
 from argumentation_analysis.reporting.restitution.state_adapter import (  # noqa: E402
     state_to_appendix_mapping,
+)
+from argumentation_analysis.reporting.restitution.strategic_vote_appendix import (  # noqa: E402
+    strategic_vote_section,
 )
 from argumentation_analysis.utils import taxonomy_loader  # noqa: E402
 
@@ -47,6 +57,97 @@ def baseline_module(name):
     module.__package__ = PACKAGE[:-1]
     exec(compile(source, path, "exec"), module.__dict__)
     return module
+
+
+@contextlib.contextmanager
+def baseline_bindings(old_native, old_appendix):
+    """Temporarily use the baseline modules, including direct imported functions."""
+    changed = []
+    replacements = ((native, old_native), (current, old_appendix))
+    for module_name, module in list(sys.modules.items()):
+        if not module_name.startswith(PACKAGE) or module is None:
+            continue
+        for key, value in list(vars(module).items()):
+            for new, old in replacements:
+                if getattr(value, "__module__", None) == new.__name__ and hasattr(
+                    old, key
+                ):
+                    changed.append((module, key, value))
+                    setattr(module, key, getattr(old, key))
+                    break
+    saved = {PACKAGE + "native_dung": native, PACKAGE + "appendix": current}
+    sys.modules[PACKAGE + "native_dung"] = old_native
+    sys.modules[PACKAGE + "appendix"] = old_appendix
+    try:
+        yield
+    finally:
+        sys.modules.update(saved)
+        for module, key, value in reversed(changed):
+            setattr(module, key, value)
+
+
+def writer_prompts(state):
+    prompts = []
+    for n, module in enumerate(
+        (act1_framing_plugin, act2_narrative_plugin, act3_conclusion_plugin), 1
+    ):
+        evidence = getattr(module, f"build_act{n}_evidence")(state)
+        prompts.append(getattr(module, f"build_act{n}_prompt")(evidence))
+    return prompts
+
+
+def vote_value_coverage(vote):
+    """Check leaf presence, not multiplicity or each leaf's association."""
+    text = "\n".join(strategic_vote_section(vote))
+    game = vote.get("game")
+    options = game.get("options", []) if isinstance(game, dict) else []
+    options = options if isinstance(options, list) else []
+    translations = {
+        "ok": "calcul effectué",
+        "ok_completed": "calcul effectué avec classements complétés",
+        "insufficient_profile": "profil insuffisant",
+        "no_condorcet_winner": "pas de vainqueur Condorcet",
+        "no_borda_winner": "pas de vainqueur Borda",
+        "capped": "limite atteinte",
+        "entry": "à l'entrée",
+        "pair_search": "pendant la recherche de paires",
+        "governance.social_choice.condorcet_winner": "règle de Condorcet",
+        "governance.social_choice.borda_winner": "règle de Borda",
+    }
+    counts = collections.Counter()
+
+    def visit(value, field="", in_options=False):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                if field in {"preferences", "ballot_matches", "unmatched", "completed"}:
+                    counts["vote_player_names_checked"] += 1
+                    label = (
+                        html.escape(str(k)).replace("|", "&#124;").replace("\n", " ")
+                    )
+                    counts["missing_vote_player_names"] += label not in text
+                    visit(v)
+                else:
+                    visit(v, str(k), field == "game" and k == "options")
+        elif isinstance(value, list):
+            for item in value:
+                visit(item, field, in_options)
+        else:
+            counts["vote_values_checked"] += 1
+            if value is None:
+                rendered = "non enregistré"
+            elif isinstance(value, bool):
+                rendered = "oui" if value else "non"
+            elif isinstance(value, str) and not in_options and value in options:
+                rendered = f"option {options.index(value) + 1}"
+            elif isinstance(value, str) and field in {"status", "engine", "cut"}:
+                rendered = translations.get(value, value)
+            else:
+                rendered = str(value)
+            rendered = html.escape(rendered).replace("|", "&#124;").replace("\n", " ")
+            counts["missing_vote_values"] += rendered not in text
+
+    visit(vote)
+    return counts
 
 
 def compare(states_dir):
@@ -77,7 +178,18 @@ def compare(states_dir):
         )
     )
     for path in paths:
-        state = state_to_appendix_mapping(json.loads(path.read_text(encoding="utf-8")))
+        raw_state = json.loads(path.read_text(encoding="utf-8"))
+        state = state_to_appendix_mapping(raw_state)
+        vote = state.get("strategic_vote")
+        if isinstance(vote, dict) and vote:
+            totals.update(vote_value_coverage(current._strip_nested_leak_keys(vote)))
+        with baseline_bindings(old_native, old):
+            old_prompts = writer_prompts(raw_state)
+        new_prompts = writer_prompts(raw_state)
+        totals["writer_prompts_compared"] += len(new_prompts)
+        totals["writer_prompt_differences"] += sum(
+            a != b for a, b in zip(old_prompts, new_prompts)
+        )
         sys.modules[PACKAGE + "native_dung"] = old_native
         try:
             before = old.render_appendix(state)
