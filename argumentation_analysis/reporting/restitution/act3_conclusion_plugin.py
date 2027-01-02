@@ -197,6 +197,9 @@ from .act3_render_contract import (  # #3560 ask 3 — carried or counted
 )
 from .fr_accord import accord
 from .virtue_labels import VIRTUE_DISPLAY_FR as _VIRTUE_DISPLAY_FR  # #3244, #4347
+from .virtue_labels import (  # #4475
+    VIRTUE_SAID_OF_ARGUMENTS_FR as _VIRTUE_SAID_OF_ARGUMENTS_FR,
+)
 from .global_projection import (
     GlobalFinding,
     _MAX_CONVERGENCE_FINDINGS,
@@ -710,6 +713,9 @@ class QualityStrength:
     args_at_top: int
     args_evaluated: int
     units_total: int
+    #: The arguments the quality pass scored at all (#4475). A virtue may be
+    #: measured on fewer: some need a longer passage than most units hold.
+    args_scored: int = 0
 
 
 @dataclass
@@ -1246,6 +1252,7 @@ def _collect_quality_strengths(
     best: Dict[str, float] = {}
     at_top: Dict[str, set] = {}
     evaluated: Dict[str, set] = {}
+    scored: set = set()
     group_for = {unit: i for i, group in enumerate(groups or []) for unit in group}
     for _arg, qs in quality.items():
         group_id = group_for.get(str(_arg), str(_arg))
@@ -1264,6 +1271,7 @@ def _collect_quality_strengths(
             if not isinstance(vval, (int, float)):
                 continue
             evaluated.setdefault(vname_s, set()).add(group_id)
+            scored.add(group_id)
             if float(vval) >= _STRENGTH_MIN_SCORE:
                 best[vname_s] = max(best.get(vname_s, 0.0), float(vval))
                 at_top.setdefault(vname_s, set()).add(group_id)
@@ -1274,6 +1282,7 @@ def _collect_quality_strengths(
             args_at_top=len(at_top[k]),
             args_evaluated=len(evaluated[k]),
             units_total=units_total,
+            args_scored=len(scored),
         )
         for k, v in sorted(best.items(), key=lambda kv: kv[1], reverse=True)
     ]
@@ -1361,11 +1370,14 @@ def discourse_virtue_sentence(strengths: List[QualityStrength]) -> str:
 
 
 def discourse_virtue_reader_sentence(strengths: List[QualityStrength]) -> str:
-    """The verdict sentence the pipeline prints itself, or ``""`` (#3335).
+    """The verdict sentence the WRITER is handed, or ``""`` (#3335).
 
-    Empty when no virtue reaches the bar: the absent case has no reader
-    sentence — its prompt keeps the coding instruction, and no passage is
-    grafted (the DoD's positive control).
+    Empty when no virtue reaches the bar: the absent case has no such
+    sentence — its prompt keeps the coding instruction.
+
+    #4475 — it is no longer what the reader gets. The pipeline prints
+    :func:`scored_arguments_passage` instead; this form stays in the prompt,
+    and what the prose restates of it is still removed.
 
     #4115 — the sentence states what was measured and stops there. It used to
     close on « Aucune autre vertu ne se dit du discours. », a rule of ours
@@ -1377,10 +1389,68 @@ def discourse_virtue_reader_sentence(strengths: List[QualityStrength]) -> str:
     return f"Le discours tient sur {named}."
 
 
-#: Reader-facing heading of the grafted verdict, #3335. No issue number on a
-#: reader surface (#3225), and no word about our own machinery (#4115): the
-#: figures carry their base in the sentence itself.
+#: The heading the prompt names, and the one recorded acts carry (#3335).
 VERDICT_HEADING = "Verdict sur les vertus"
+
+#: The heading the reader gets (#4475): what follows is measured on the
+#: arguments that were scored, not a verdict on the speech.
+SCORED_ARGUMENTS_HEADING = "Qualité des arguments notés"
+
+
+def _said_of_the_scored(strengths: List[QualityStrength]) -> List[QualityStrength]:
+    """The passed virtues measured widely enough to be told (#4475).
+
+    At least two arguments, and at least half of those that were scored. Some
+    virtues need a longer passage than most units hold: on a short document
+    « exhaustivité » was measured on one argument, and 1 of 1 passed the bar.
+    """
+    return [
+        s
+        for s in _passed_strengths(strengths)
+        if s.args_evaluated >= 2 and 2 * s.args_evaluated >= s.args_scored
+    ]
+
+
+def scored_arguments_passage(strengths: List[QualityStrength]) -> str:
+    """What the reader is told of the scored arguments, or ``""`` (#4475).
+
+    The former sentence said « Le discours tient sur faible redondance (8/8
+    arguments évalués — barre : 3/4 des arguments évalués, 106 unités) »: a
+    statement on the whole speech in front, its base behind, in the words of
+    the pipeline. The base now comes first, in plain words, and what follows
+    is said of the scored arguments alone. The three figures stay: how many
+    hold, out of how many measured, out of how many found.
+    """
+    told = _said_of_the_scored(strengths)
+    if not told:
+        return ""
+    scored = max(max(s.args_scored, s.args_evaluated) for s in told)
+    total = max(max(s.units_total for s in told), scored)
+    if scored == total:
+        base = f"Les {total} arguments relevés ont tous été notés"
+    elif 2 * scored >= total:
+        base = f"{scored} des {total} arguments relevés ont été notés"
+    else:
+        base = (
+            f"Seuls {scored} des {total} arguments relevés ont été notés, et ce "
+            "qui suit ne vaut que pour eux"
+        )
+    by_count: Dict[Tuple[int, int], List[str]] = {}
+    for s in told:
+        by_count.setdefault((s.args_at_top, s.args_evaluated), []).append(
+            _VIRTUE_SAID_OF_ARGUMENTS_FR.get(s.virtue, s.virtue)
+        )
+    clauses = []
+    for (held, measured), said in by_count.items():
+        what = said[0] if len(said) == 1 else f"{', '.join(said[:-1])} et {said[-1]}"
+        out_of = (
+            f"{held} sur {measured}"
+            if measured == scored
+            else f"{held} sur les {measured} où cela se mesure"
+        )
+        clauses.append(f"{out_of} {what}")
+    return f"{base} : {' ; '.join(clauses)}."
+
 
 #: The closing clause the pipeline sentence carried until #4115, AS PROSE
 #: REPRODUCES IT (#3335) — the writer still composes it unasked.
@@ -1462,9 +1532,11 @@ def restated_verdict_sentences(text: str, passed_virtues: Iterable[str]) -> List
     rejected = [_VIRTUE_PROSE_RE[k] for k in _VIRTUE_PROSE_RE if k not in set(passed)]
     caught: List[str] = []
     for paragraph in re.split(r"\n\s*\n", text or ""):
-        if paragraph.lstrip().startswith(f"**{VERDICT_HEADING}"):
-            # The pipeline's own grafted passage (#3335) — never food. The
-            # opening only: a recorded act's heading goes on (#4115).
+        if paragraph.lstrip().startswith(
+            (f"**{VERDICT_HEADING}", f"**{SCORED_ARGUMENTS_HEADING}")
+        ):
+            # The pipeline's own grafted passage (#3335, #4475) — never food.
+            # The opening only: a recorded act's heading goes on (#4115).
             continue
         sentences = [s.strip() for s in _SENTENCE_RE.findall(paragraph) if s.strip()]
         for index in range(len(sentences) - 1, -1, -1):
@@ -1500,14 +1572,14 @@ def restated_verdict_sentences(text: str, passed_virtues: Iterable[str]) -> List
 
 
 def format_verdict_passage(sentence: str) -> str:
-    """The verdict passage the act grafts after its prose (#3335).
+    """The passage on the scored arguments, grafted after the prose (#3335).
 
-    Empty when the state names no virtue above the bar: no measured verdict →
-    no sentence, never a fabricated one.
+    Empty when the state names no virtue measured widely enough to be told:
+    nothing measured → no sentence, never a fabricated one.
     """
     if not (sentence or "").strip():
         return ""
-    return f"**{VERDICT_HEADING}**\n{sentence.strip()}"
+    return f"**{SCORED_ARGUMENTS_HEADING}**\n{sentence.strip()}"
 
 
 def _collect_governance(state: Any) -> Optional[GovernanceVerdict]:
@@ -6019,7 +6091,6 @@ async def build_act3_conclusion(
     # #3335 — the verdict restatement removal happened inside the dress (both
     # drafts are laundered the same way); the retained draft's count is the
     # one the auditor reads.
-    _verdict_sentence = discourse_virtue_reader_sentence(evidence.quality_strengths)
     _verdict_removed = _dressed.verdict_removed
     if _verdict_removed:
         logger.info(
@@ -6152,10 +6223,11 @@ async def build_act3_conclusion(
     # sentence is code-written, carries its own measured base, and states no
     # claim about an absent axis, so no gate applies to it — it is rendered
     # after the ones that judge the prose.
-    if _verdict_sentence:
-        narrative = (
-            narrative.rstrip() + "\n\n" + format_verdict_passage(_verdict_sentence)
-        )
+    _scored_passage = format_verdict_passage(
+        scored_arguments_passage(evidence.quality_strengths)
+    )
+    if _scored_passage:
+        narrative = narrative.rstrip() + "\n\n" + _scored_passage
 
     # #3134 — the record's own bounds close the act, after the prose: the
     # numbers the reader receives come from the record, not from the model.

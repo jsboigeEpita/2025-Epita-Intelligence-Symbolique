@@ -712,7 +712,7 @@ class TestBuildConclusion:
         # (three paid passes paraphrased it and dropped its base). The woven
         # prose itself is untouched.
         assert result.narrative.startswith(_WOVEN_CONCLUSION.rstrip())
-        assert "**Verdict sur les vertus**\n" in result.narrative
+        assert "**Qualité des arguments notés**\n" in result.narrative
         assert result.gate_verdict is not None
         assert result.gate_verdict.band == "PASS", result.gate_verdict.reasons
 

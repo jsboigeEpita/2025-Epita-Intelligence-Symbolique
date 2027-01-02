@@ -81,6 +81,14 @@ _VERDICT_RENDER = (
 )
 
 
+#: What the reader gets for ``_state()`` since #4475.
+_PRINTED_BLOCK = (
+    "**Qualité des arguments notés**\n"
+    "Les 8 arguments relevés ont tous été notés : 7 sur 8 sont clairs et "
+    "répondent à une objection."
+)
+
+
 def _stub_llm(text: str):
     async def _call(_prompt: str) -> str:
         return text
@@ -117,8 +125,7 @@ class TestTheClauseLessVerdictIsRemoved:
     def test_the_rest_of_the_beats_survive(self):
         result = _act3(_WOVEN_R1133A, _state())
         assert "Le lecteur gardera ce qui est étayé" in result.narrative
-        assert _VERDICT_HEADING_LINE in result.narrative
-        assert _VERDICT_RENDER in result.narrative
+        assert _PRINTED_BLOCK in result.narrative
 
     def test_the_removal_is_recorded_with_counts_never_the_sentence(self):
         """#3249 — the motive is counts only; #3348 reuses the #3335 key."""
@@ -134,6 +141,7 @@ class TestTheClauseLessVerdictIsRemoved:
         for heading in (
             _VERDICT_HEADING_LINE,
             "**Verdict sur les vertus (chiffres du pipeline)**",
+            _PRINTED_BLOCK.splitlines()[0],
         ):
             block = f"{heading}\n{_VERDICT_RENDER}"
             assert restated_verdict_sentences(block, _VIRTUES) == []
