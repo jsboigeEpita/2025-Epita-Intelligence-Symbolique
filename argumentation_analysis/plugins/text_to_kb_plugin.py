@@ -92,8 +92,11 @@ _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 # convenience, not the guarantee: a missed abbreviation merges two sentences,
 # it never drops text (the JOIN rule below is what guarantees no word is
 # lost — #2982).
+# #4464 — ``Gen`` is the one title the ten documents of the last cycle use
+# (three times, a name follows each time); the seven others the issue names
+# do not occur there, so they are not added.
 _ABBREVIATION_TAIL = re.compile(
-    r"(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|al|cf|no|art|p|pp|M|Mme|Mlle)\.|"
+    r"(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Gen|vs|etc|al|cf|no|art|p|pp|M|Mme|Mlle)\.|"
     r"(?:e\.g|i\.e|etc)\.)$",
     re.IGNORECASE,
 )
@@ -102,6 +105,52 @@ _ABBREVIATION_TAIL = re.compile(
 # It is a JOIN threshold, never a drop threshold (#2982 — a piece of 20
 # characters or fewer used to be discarded, losing the attribution words).
 _MIN_SENTENCE_CHARS = 20
+
+# #4464 — a run of initials ("U.", "U. S.", "U.S.") is a NAME, not the end of a
+# sentence. The cut the splitter makes after such a run is wrong whenever the
+# text goes on: the piece that follows is the rest of the name, and it was
+# read as the label of a speaker ("S." as a tag of its own). Where the run
+# really ends a sentence ("... in the U.S. Then ..."), two sentences together
+# lose nothing — the same rule already written above ``_ABBREVIATION_TAIL``.
+# The class is read by its form: a capital letter and a period, alone or in a
+# row. No word of any corpus is consulted.
+_INITIAL_RUN = re.compile(r"(?:\b[A-ZÀ-ÖØ-Þ]\.[ \t]*)+$")
+
+# A piece that IS only a run of initials ("S."): the end of a name, never the
+# label of a speaker, and never a sentence of its own.
+_INITIAL_ONLY = re.compile(r"^(?:[A-ZÀ-ÖØ-Þ]\.[ \t]*)+$")
+
+# « M. » has the form of an initial and is not one: the list above says it is
+# a French title, and it keeps that reading here as in the tag one.
+_MISTER = "M."
+
+
+def _is_initial_run(run: str) -> bool:
+    """True when ``run`` ("U. S.") is a run of initials and not « M. »."""
+    return bool(run) and not run.strip().endswith(_MISTER)
+
+
+def _ends_on_initial_run(text: str) -> bool:
+    """True when ``text`` ends on a run of initials ("U.", "U. S.", "U.S.")."""
+    match = _INITIAL_RUN.search(text)
+    return match is not None and _is_initial_run(match.group(0))
+
+
+def _sentence_cuts(text: str) -> List[Tuple[int, int]]:
+    """The sentence boundaries of ``text`` — the ones after a run of initials left out.
+
+    #4464 — the same boundaries as ``_SENTENCE_SPLIT``, except that a cut
+    whose text ends on a run of initials is not a sentence end when the text
+    goes on. The rule reads the FORM of what precedes the cut and the FORM of
+    what follows it — never a word of the corpus, never a length of its own.
+    """
+    cuts: List[Tuple[int, int]] = []
+    for m in _SENTENCE_SPLIT.finditer(text):
+        if m.end() < len(text) and _ends_on_initial_run(text[: m.start()]):
+            continue
+        cuts.append((m.start(), m.end()))
+    return cuts
+
 
 # #3625 — a paragraph break (a blank line, spaces allowed on the blank line).
 _PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n")
@@ -122,6 +171,10 @@ def _paragraph_tag_cuts(text: str) -> List[Tuple[int, int]]:
     """
     cuts: List[Tuple[int, int]] = []
     for break_match in _PARAGRAPH_BREAK.finditer(text):
+        # #4464 — a break that falls inside a name is not a turn: the text
+        # before it ends on a run of initials, and the name goes on after it.
+        if _ends_on_initial_run(text[: break_match.start()]):
+            continue
         rest = text[break_match.end() :]
         stripped = rest.lstrip()
         if not stripped:
@@ -153,9 +206,9 @@ def _split_sentences_with_offsets(text: str) -> List[Tuple[str, int]]:
     # splits (lookbehind, no capture groups) partition the text exactly the
     # way .split() pieces do; the #3625 paragraph cuts interleave with them
     # as additional boundaries — same partition discipline, more events.
-    bounds: List[Tuple[int, int]] = [
-        (m.start(), m.end()) for m in _SENTENCE_SPLIT.finditer(text)
-    ]
+    # #4464 — a cut after a run of initials is left out (``_sentence_cuts``):
+    # the text is still partitioned exactly, on one boundary fewer.
+    bounds: List[Tuple[int, int]] = _sentence_cuts(text)
     bounds.extend(_paragraph_tag_cuts(text))
     bounds.sort()
     pieces: List[Tuple[str, int]] = []
@@ -173,8 +226,11 @@ def _split_sentences_with_offsets(text: str) -> List[Tuple[str, int]]:
     # #3623 — une étiquette de locuteur OUVRE le tour suivant : elle ne
     # referme jamais le précédent. Une pièce courte qui EST une étiquette est
     # retenue ici et préfixe la pièce suivante ; sa phrase démarre À
-    # l'étiquette (#2973).
-    pending_tags: List[Tuple[str, int]] = []
+    # l'étiquette (#2973). #4464 — une pièce qui n'est qu'une suite d'initiales
+    # (« S. » après « U. ») est la fin d'un nom, pas une étiquette : elle est
+    # retenue pareillement (le nom ne se rouvre pas sur un tour), mais elle ne
+    # survit jamais seule.
+    pending_tags: List[Tuple[str, int, bool]] = []
     for piece, piece_at in pieces:
         stripped = piece.strip()
         if not stripped:
@@ -182,11 +238,14 @@ def _split_sentences_with_offsets(text: str) -> List[Tuple[str, int]]:
         content_at = piece_at + (len(piece) - len(piece.lstrip()))
         form = speaker_tag_form(stripped)
         is_short = len(stripped) <= _MIN_SENTENCE_CHARS
+        # #4464 — the FORM of a speaker label is also the form of an initial:
+        # a piece that is only a run of initials is read as the end of a name.
+        is_initial = bool(_INITIAL_ONLY.match(stripped)) and _is_initial_run(stripped)
         if form == "tag_only" and is_short:
-            pending_tags.append((stripped, content_at))
+            pending_tags.append((stripped, content_at, is_initial))
             continue
         if pending_tags:
-            prefix = " ".join(tag for tag, _ in pending_tags)
+            prefix = " ".join(tag for tag, _, _ in pending_tags)
             first_at = pending_tags[0][1]
             pending_tags = []
             sentences.append((f"{prefix} {stripped}", first_at))
@@ -203,8 +262,13 @@ def _split_sentences_with_offsets(text: str) -> List[Tuple[str, int]]:
     # Une étiquette sans tour après elle (fin de texte ou de chunk) survit
     # seule : #2982 interdit de la perdre, et la porte #3584 la refuse comme
     # non propositionnelle plutôt que de la laisser refermer le dernier tour.
-    for tag, tag_at in pending_tags:
-        sentences.append((tag, tag_at))
+    # #4464 — une initiale sans rien après elle referme la phrase d'avant :
+    # une unité ne doit jamais tenir seulement la fin d'un nom.
+    for tag, tag_at, is_initial in pending_tags:
+        if is_initial and sentences:
+            sentences[-1] = (f"{sentences[-1][0]} {tag}", sentences[-1][1])
+        else:
+            sentences.append((tag, tag_at))
     return sentences
 
 
