@@ -67,6 +67,34 @@ def test_quote_position_does_not_inherit_a_different_map_placement():
     assert "raison présentée dans la carte (mouvement 1)" in result
 
 
+def test_repeated_quote_uses_verified_provenance_or_stays_unplaced():
+    passage = "Une phrase répétée."
+    prefix = passage + " Entre les deux. "
+    second = "Début " + passage + " fin."
+    finding = {
+        "type": "Exemple",
+        "problematic_quote": passage,
+        "target_argument_id": "unit",
+        "justification": "Raison.",
+    }
+    state = {
+        "raw_text": prefix + second,
+        "identified_fallacies": {"f": finding},
+        "argument_provenance": {
+            "unit": {"offset": len(prefix), "source_quote": second}
+        },
+    }
+    movements = [{"start": 0, "fallacies": []}, {"start": len(prefix), "fallacies": []}]
+    result = render_fallacy_annex(state, movements, {}, set())
+    assert "**Mouvement 2**" in result
+    assert passage in result
+    state["argument_provenance"] = {}
+    result = render_fallacy_annex(state, movements, {}, set())
+    assert "Emplacement non établi" in result
+    assert "Passage exact non retrouvé" in result
+    assert passage not in result
+
+
 def test_reason_removes_navigation_but_keeps_document_children_and_reason():
     from argumentation_analysis.reporting.restitution.reference_map import (
         reader_fallacy_reason,

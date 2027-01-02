@@ -96,15 +96,24 @@ def render_fallacy_annex(
         ):
             if not isinstance(candidate, str) or not candidate.strip():
                 continue
-            offset = review_item.get("offset") if review_item else None
-            at = (
-                offset
-                if isinstance(offset, int)
+            offset = review_item.get("offset") if review_item else target.get("offset")
+            source = review_quote if review_item else target.get("source_quote")
+            at = -1
+            if (
+                isinstance(offset, int)
                 and not isinstance(offset, bool)
                 and offset >= 0
-                and doc.startswith(candidate, offset)
-                else doc.find(candidate)
-            )
+                and isinstance(source, str)
+                and source
+                and doc.startswith(source, offset)
+            ):
+                local = source.find(candidate)
+                if local >= 0 and local == source.rfind(candidate):
+                    at = offset + local
+            if at < 0:
+                first = doc.find(candidate)
+                if first >= 0 and first == doc.rfind(candidate):
+                    at = first
             if at >= 0:
                 position, passage = at, candidate
                 break
@@ -192,7 +201,7 @@ def render_fallacy_annex(
         if passage:
             lines += [f"> « {_reader_text(passage)} »", ""]
         else:
-            lines += ["Passage exact non retrouvé dans le texte.", ""]
+            lines += ["Passage exact non retrouvé ou emplacement ambigu.", ""]
         lines += entries + [""]
     lines.append("</details>")
     return "\n".join(lines) + "\n"
