@@ -361,18 +361,29 @@ def render_spectacular_restitution(
         degraded=acts.degraded,
         read_first=acts.read_first,
     )
+    from .fallacy_annex import render_fallacy_annex
+    from .reference_map import Candidate
+
+    raw_state = state if isinstance(state, dict) else vars(state)
+    movements: list[dict[str, Any]] = []
+    unplaced: dict[str, Any] = {}
+    selected: set[Candidate] = set()
     map_builder = None
     if reference_reading is not None:
         import copy
-        from .reference_map import fill, join, map_budget
+        from .reference_map import fill_with_selection, join, map_budget
 
-        raw_state = state if isinstance(state, dict) else vars(state)
         reading = copy.deepcopy(dict(reference_reading))
         movements, _, _, unplaced = join(raw_state, reading)
 
         def map_builder(budget: int) -> str:
             # The engine heading has one fewer character than the panel heading.
-            part, _, _ = fill(reading, movements, unplaced, map_budget(budget + 1))
+            part, _, _, chosen = fill_with_selection(
+                reading, movements, unplaced, map_budget(budget + 1)
+            )
+            selected.update(chosen)
+            if raw_state.get("identified_fallacies"):
+                part += "Les sophismes enregistrés figurent dans l'annexe repliée.\n\n"
             return part.replace(
                 "### Le document, mouvement par mouvement",
                 "## Le document, mouvement par mouvement",
@@ -384,6 +395,9 @@ def render_spectacular_restitution(
         state=appendix_state,
         include_full_state_json=include_full_state_json,
         map_builder=map_builder,
+        fallacy_annex_builder=lambda: render_fallacy_annex(
+            raw_state, movements, unplaced, selected
+        ),
         # #3560 (item 108): the annex closes the document with what the act
         # does not print whole. Read from the full state, on the act as it is
         # rendered.

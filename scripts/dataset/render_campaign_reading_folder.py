@@ -770,6 +770,40 @@ def argument_map_card(st: Dict[str, Any], acts_text: str) -> str:
         return ""
 
 
+def argument_map_and_fallacy_annex(
+    st: Dict[str, Any], acts_text: str
+) -> Tuple[str, str]:
+    """Build the judged map and inventory from the same selected details."""
+    import copy
+    from argumentation_analysis.reporting.restitution.fallacy_annex import (
+        render_fallacy_annex,
+    )
+    from argumentation_analysis.reporting.restitution.reference_map import (
+        fill_with_selection,
+        join,
+        map_budget,
+    )
+
+    reading = st.get("argument_map_reading")
+    if not isinstance(reading, dict) or not reading.get("mouvements"):
+        return "", render_fallacy_annex(st, [], {}, set())
+    try:
+        reading = copy.deepcopy(reading)
+        movements, _, _, unplaced = join(st, reading)
+        card, _, _, chosen = fill_with_selection(
+            reading, movements, unplaced, map_budget(_acts_length(acts_text))
+        )
+        annex = render_fallacy_annex(st, movements, unplaced, chosen)
+        if annex:
+            card += "Les sophismes enregistrés figurent dans l'annexe repliée.\n\n"
+        return card, annex
+    except Exception as exc:  # noqa: BLE001 — preserve the existing card fallback
+        logger.warning(
+            "argument map and fallacy annex not rendered: %s", type(exc).__name__
+        )
+        return "", render_fallacy_annex(st, [], {}, set())
+
+
 def pipeline_full_text(
     st: Dict[str, Any],
     classification: Optional[str],
@@ -845,10 +879,12 @@ def pipeline_full_text(
                     f"*(absent de l'état — {heading.lower()} non produit pour ce document)*"
                 )
             acts_blocks.append("")
-        card = argument_map_card(st, "\n".join(acts_blocks))
+        card, fallacy_annex = argument_map_and_fallacy_annex(st, "\n".join(acts_blocks))
         if card:
             body += [card.rstrip(), ""]
         body += acts_blocks
+        if fallacy_annex:
+            body += [fallacy_annex.rstrip(), ""]
         # #3468 — a wall-clock cut recovers the state but not the acts (they
         # are DAG-tail phases): when every act is absent yet the state carries
         # analysis material, that material is rendered honestly, or four
