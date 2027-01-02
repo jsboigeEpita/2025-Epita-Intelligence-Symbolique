@@ -19541,6 +19541,37 @@ async def _invoke_external_modal_solver(
             "modal_status": "unavailable:no-translation",
         }
 
+    # #4454: the pair must not contradict itself. Since #4301 the sibling
+    # phase (``_invoke_modal_logic``, same file) records a base with no
+    # modal operator as NOT ASKED — the lens was pointed at a propositional
+    # base, so no modal question was asked and no verdict may be decided.
+    # This lane read no predicate: it routed the same base to the solver and
+    # wrote "valid: true — Knowledge base is consistent" into
+    # ``state.modal_analysis_results``. The reader then saw a modal verdict
+    # about a base that carries no modal operator, next to the phase that
+    # had said the opposite. The predicate is the one every reader uses
+    # (``core.modal_axis``) and the wording is the phase's own.
+    if not has_modal_operator(formulas):
+        logger.warning(
+            "External modal solver: the base holds no modal operator ([] / <>) "
+            "— no modal question was asked; recorded as not asked, never as a "
+            "verdict (#4454)."
+        )
+        return {
+            "formulas": formulas,
+            "valid": None,
+            "modalities": ["none_detected"],
+            "logic_type": "modal",
+            "solver": "not-asked",
+            "degraded": False,
+            "message": (
+                "not-asked:no-modal-operator — the base holds no modal "
+                "operator ([] / <>), so no modal question was asked and no "
+                "verdict was decided (#4454)."
+            ),
+            "modal_status": "not-asked:no-modal-operator",
+        }
+
     modalities = modal_output.get("modalities", ["none_detected"])
 
     # #982/#2971: ONE availability probe per tool — the registry
