@@ -594,7 +594,7 @@ class TestPerformanceComparison:
         # outcomes with unseeded random.choice, and over 5 draws the old
         # `>= 3 distinct` assertion failed by chance ~0.15 % of runs (it
         # reddened an unrelated PR, run 41343120753). Over 50 draws,
-        # P(≤ 2 distinct of 27) ≈ 351 · (2/27)⁵⁰ ≈ 10⁻³¹: the same
+        # P(≤ 2 distinct of 27) ≈ 351 · (2/27)⁵⁰ ≈ 10⁻⁵⁴: the same
         # assertion stops being luck and starts measuring diversity.
         for i in range(50):  # 50 instances de chaque (mesuré : ~0.003 s)
             # Workflow 2-agents

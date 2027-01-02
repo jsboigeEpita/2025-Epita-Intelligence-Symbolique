@@ -396,8 +396,8 @@ def test_a_contest_reaches_the_writer_when_one_reading_wins():
     # Told once, and a name the taxonomy knows comes with its definition (#4309).
     assert note.count("» résiste à « ") == 1
     assert "(Bromure) »" in note and "(Flatterie) »" in note
-    assert "sans noms résolus" in arbitration_note(won)
-    assert "sans noms résolus" not in note
+    assert "1 concours sans unité commune établie" in arbitration_note(won)
+    assert "sans unité commune établie" not in note
     neither = _arbitrated([], {"a": "x", "b": "x"}, [["a", "b"]])
     assert "écarte" in arbitration_note(neither)
     assert arbitration_note(neither, decided_only=True) == ""

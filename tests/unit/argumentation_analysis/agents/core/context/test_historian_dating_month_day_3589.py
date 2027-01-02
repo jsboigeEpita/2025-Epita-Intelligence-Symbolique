@@ -59,31 +59,41 @@ _TEXT_WITH_BARE_DAY = (
 )
 
 _SAME_DAY_PAYLOAD = {
-    "situation": "Allocution prononcée le 14 mars, devant l'assemblée.",
+    "situation": "Une allocution prononcée le 14 mars, devant l'assemblée.",
     "blind_spot": "",
     "items": [],
 }
 _TWO_DAYS_PAYLOAD = {
-    "situation": ("Allocution du 20 mars, en réponse au discours prononcé le 14 mars."),
+    "situation": ("Une allocution du 20 mars, en réponse au discours prononcé le 14 mars."),
     "blind_spot": "",
     "items": [],
 }
 _EARLIER_DAY_PAYLOAD = {
-    "situation": "Allocution prononcée le 10 mars, devant l'assemblée.",
+    "situation": "Une allocution prononcée le 10 mars, devant l'assemblée.",
     "blind_spot": "",
     "items": [],
 }
 _LATER_DAY_PAYLOAD = {
-    "situation": "Allocution prononcée le 20 mars, devant l'assemblée.",
+    "situation": "Une allocution prononcée le 20 mars, devant l'assemblée.",
     "blind_spot": "",
     "items": [],
 }
+
+
+#: #4442 — a situation keeps only the figures and the names its document or its
+#: record holds. The record of these tests holds the ones the replies below
+#: use, so what is read here is the confrontation, not the withdrawal.
+_RECORDED_EVENT = "le 10, le 14, le 20, 2004"
 
 
 def _state(**fields):
     base = dict(
         raw_text=_TEXT_WITH_PAST_DAY,
-        source_metadata={"speaker": "Speaker_A", "venue": "assembly"},
+        source_metadata={
+            "speaker": "Speaker_A",
+            "venue": "assembly",
+            "event": _RECORDED_EVENT,
+        },
         stakes_and_stakeholders={"stakes": [], "stakeholders": []},
     )
     base.update(fields)
@@ -261,7 +271,7 @@ class TestAClaimedCitedDayIsDegradedAndNamed:
         state = SimpleNamespace(historical_context={})
         _write_historical_context_to_state(
             {
-                "situation": "Allocution prononcée le 14 mars.",
+                "situation": "Une allocution prononcée le 14 mars.",
                 "items": [],
                 "status": "ok",
                 "dating": {
@@ -343,7 +353,7 @@ class TestTheControlsPassThroughByteIdentical:
         result = await build_historical_context(_state(), _llm(_LATER_DAY_PAYLOAD))
 
         assert result.to_state() == {
-            "situation": "Allocution prononcée le 20 mars, devant l'assemblée.",
+            "situation": "Une allocution prononcée le 20 mars, devant l'assemblée.",
             "blind_spot": "",
             "items": [],
             "status": "ok",
@@ -374,7 +384,7 @@ class TestTheControlsPassThroughByteIdentical:
             "Le rappel ouvre sur le congrès du 14 mars 2019, déjà passé. "
             + "Une prose neutre continue, sans chiffre. " * 30
         )
-        payload = {"situation": "Rédigé autour de 2004.", "items": []}
+        payload = {"situation": "Ce texte a été rédigé autour de 2004.", "items": []}
 
         result = await build_historical_context(_state(raw_text=text), _llm(payload))
 

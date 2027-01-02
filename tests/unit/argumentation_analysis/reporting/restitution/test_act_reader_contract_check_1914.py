@@ -449,12 +449,13 @@ class TestRendererWiring:
             note="constat de test",
         )
         report = self._render(body_check=[finding])
-        assert "Contrôles de contrat lecteur (#1914, critères 2-4)" in report.markdown
-        assert "formal_citation_without_derivation" in report.markdown
+        assert "Contrôles de lisibilité des actes" in report.markdown
+        assert "formal_citation_without_derivation" not in report.markdown
+        assert "**Acte II**, ligne 7 — constat de test" in report.markdown
         # the fold starts after the acts — the finding never leaks to the
         # reader surface
         fold_at = report.markdown.index("<details>")
-        section_at = report.markdown.index("Contrôles de contrat lecteur")
+        section_at = report.markdown.index("Contrôles de lisibilité des actes")
         assert section_at > fold_at
 
     def test_acts_are_byte_identical_with_and_without_findings(self):
@@ -502,23 +503,15 @@ class TestRendererWiring:
         )
         report = self._render(body_check=[c2_finding, c3_finding])
         md = report.markdown
-        assert (
-            "diagnostic faible mesuré" in md
-        ), "c3 findings must render under their own measured-weak line"
-        assert (
-            "0/5" in md and "4/17" in md
-        ), "the weak line states both seats' re-measured precision (R1062)"
-        assert md.count("label_without_function") == 1, (
-            "the c3 kind appears exactly once: rendered twice means the c3 "
-            "bullet also sits in the unreserved list above the banner — the "
-            "exact regression R1062's mutation measured (rindex only read "
-            "the LAST occurrence)"
-        )
-        banner_at = md.index("diagnostic faible mesuré")
-        c3_at = md.index("label_without_function")
-        c2_at = md.index("formal_citation_without_derivation")
-        assert c3_at > banner_at, "the FIRST c3 occurrence sits under its banner"
-        assert c2_at < banner_at, "the c2 bullet stays above the banner"
+        assert "indications peu fiables" in md
+        assert "po-2025" not in md and "ai-01" not in md
+        assert "label_without_function" not in md
+        assert "formal_citation_without_derivation" not in md
+        assert md.count("**Acte II**, ligne 9 — constat") == 1
+        banner_at = md.index("indications peu fiables")
+        assert md.index("**Acte II**, ligne 9") > banner_at
+        assert md.index("**Acte II**, ligne 7") < banner_at
+        assert "Acte Acte II" not in md
 
     def test_empty_case_no_longer_claims_the_weak_control(self):
         """R1061 (d): the empty case may not assert « procédés porteurs de

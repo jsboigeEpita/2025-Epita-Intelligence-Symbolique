@@ -1759,9 +1759,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "rhetorical_register": "",
             "discursive_arena": "",
         }
-        # #3377 (Epic #3374) — the historian persona's read: date, place,
-        # actors, and what was at stake THEN. MODEL KNOWLEDGE, never the
-        # document's content: every item carries ``basis="model_knowledge"``
+        # #3377 (Epic #3374) — the historian persona's read: what was at
+        # stake THEN, and for whom (#4442: no date, place or name that the
+        # document does not give, except ``setting``, a country and a decade
+        # or a century, written only when the model gave one). MODEL
+        # KNOWLEDGE, never the document's content: every item carries
+        # ``basis="model_knowledge"``
         # and the restitution renders the label. Written by the
         # ``historical_context`` phase; read by the NL→KB translators. Empty
         # defaults are honest absence (no LLM, or nothing to say) — a persona
@@ -2718,10 +2721,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
     def record_semantic_index_status(self, status: str, cause: str = "") -> None:
         """Record what the semantic lens did (#4420).
 
-        ``status`` is ``ran`` or ``skipped``; ``cause`` says why it was
-        skipped, in the words of the provider's refusal, already redacted by
-        the writer that records it. A lens that was refused is not a lens that
-        was silent: the state keeps the difference, and the report's
+        ``status`` is ``ran`` or ``skipped``; ``cause`` is the CODE of the
+        closed list (``skip_causes.SKIP_CAUSE_SENTENCES``) that says why it
+        was skipped, or ``not_declared`` — never the provider's message, which
+        may carry an address or a key. A lens that was refused is not a lens
+        that was silent: the state keeps the difference, and the report's
         provenance annex reads it.
         """
         self.semantic_index_status = {"status": str(status), "cause": str(cause)}

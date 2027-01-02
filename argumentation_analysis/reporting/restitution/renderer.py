@@ -26,6 +26,7 @@ itself is agnostic (file-disjoint lane, per the coordinator dispatch).
 from __future__ import annotations
 
 from dataclasses import dataclass
+import html
 import re
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
@@ -41,7 +42,7 @@ from .appendix import render_appendix
 from .factual_consistency_check import check_factual_consistency
 from .formal_cause_check import check_formal_cause_attribution  # #3237
 from .readability_gate import GateVerdict, ReadabilityGate
-from .reader_vocabulary_check import check_reader_vocabulary
+from .reader_vocabulary_check import _ISSUE_NUMBER_RE, check_reader_vocabulary
 from .surplus_grounding_check import check_surplus_grounding
 
 # Minimum substantive length for an act body, below which we treat it as
@@ -77,6 +78,15 @@ _MISSING_ACT_WORDING = {
         "Le rapport s'arrête sans synthèse."
     ),
 }
+
+
+def _reader_reason(reason: str) -> str:
+    """Remove internal issue references without hiding the recorded reason."""
+    reason = re.sub(
+        r"\s*\(\s*#\d{3,4}(?:\s*,\s*(?:c\.|critère)\s*\d+)?\s*\)", "", reason
+    )
+    reason = _ISSUE_NUMBER_RE.sub("", reason)
+    return re.sub(r"\(\s*\)", "", reason).strip()
 
 
 @dataclass
@@ -155,7 +165,9 @@ class RestitutionReportRenderer:
                 if motif:
                     body_parts.append(f"_{_MISSING_ACT_LEAD[n]}._")
                     body_parts.append("")
-                    body_parts.append(f"> ⚠️ **Acte dégradé** — {motif}")
+                    body_parts.append(
+                        f"> ⚠️ **Acte dégradé** — {_reader_reason(motif)}"
+                    )
                     body_parts.append("")
                 else:
                     body_parts.append(f"_{_MISSING_ACT_WORDING[n]}_")
@@ -168,7 +180,9 @@ class RestitutionReportRenderer:
             # degradation provenance — surface honestly, don't hide
             key = RestitutionActs.act_key(n)
             if key in acts.degraded:
-                body_parts.append(f"> ⚠️ **Acte dégradé** — {acts.degraded[key]}")
+                body_parts.append(
+                    f"> ⚠️ **Acte dégradé** — {_reader_reason(acts.degraded[key])}"
+                )
                 body_parts.append("")
 
             # thin act — present but suspiciously short (likely a stub)
@@ -242,6 +256,19 @@ class RestitutionReportRenderer:
             refused_findings,
             reading_ledger,
         )
+        # The page decodes entities into text nodes; count the same visible text.
+        issue_count = len(_ISSUE_NUMBER_RE.findall(html.unescape(doc)))
+        doc = self._assemble(
+            acts,
+            body,
+            verdict,
+            state,
+            include_full_state_json,
+            contract_findings,
+            refused_findings,
+            reading_ledger,
+            issue_count=issue_count,
+        )
         return RenderedReport(markdown=doc, verdict=verdict)
 
     # -- assembly -------------------------------------------------------------
@@ -256,6 +283,7 @@ class RestitutionReportRenderer:
         contract_findings: Optional[List[Any]] = None,
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
         reading_ledger: Optional[Sequence[str]] = None,
+        issue_count: Optional[int] = None,
     ) -> str:
         source = (acts.source_id or "corpus_anonyme").strip()
         parts: list[str] = []
@@ -292,7 +320,7 @@ class RestitutionReportRenderer:
             render_appendix(
                 state,
                 include_full_state_json=include_full_state_json,
-                gate_block=self._render_verdict_block(verdict),
+                gate_block=self._render_verdict_block(verdict, issue_count),
                 contract_findings=contract_findings,
                 reading_ledger=reading_ledger,
             )
@@ -309,7 +337,9 @@ class RestitutionReportRenderer:
         return "\n".join(parts).rstrip() + "\n"
 
     @staticmethod
-    def _render_verdict_block(verdict: GateVerdict) -> str:
+    def _render_verdict_block(
+        verdict: GateVerdict, issue_count: Optional[int] = None
+    ) -> str:
         icon = {"PASS": "✅", "WARN": "⚠️", "FAIL": "❌"}.get(verdict.band, "•")
         lines = [
             "---",
@@ -321,14 +351,24 @@ class RestitutionReportRenderer:
             lines.append("Contrôles structurels (règle de tissage) :")
             lines.append("")
             for r in verdict.reasons:
-                lines.append(f"- {r}")
+                lines.append(f"- {_reader_reason(r)}")
         else:
             lines.append(
                 "Tous les contrôles structurels passent : 3 actes présents et "
                 "non-triviaux, aucune référence de cadre nue (énumération)."
             )
         lines.append("")
-        lines.append("_Verdict honnête reporté par le gate — non truqué (#1019)._")
+        if issue_count is not None:
+            noun = (
+                "référence interne numérotée"
+                if issue_count == 1
+                else "références internes numérotées"
+            )
+            lines.append(
+                f"Le rapport entier contient {issue_count} {noun}, annexes comprises."
+            )
+            lines.append("")
+        lines.append("_Verdict du contrôle de lisibilité._")
         return "\n".join(lines)
 
 

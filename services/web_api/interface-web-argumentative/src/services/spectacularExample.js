@@ -174,10 +174,6 @@ export const EXAMPLE_SPECTACULAR = {
     // #4349 (queue row 411) — the argument our fallacy search set aside, with
     // its author named; and what rests on what.
     // The two sentences are the route's own wording.
-    // #4374 — the section « Arguments acceptés ensemble » is not in the
-    // example either: it says nothing of the text, and #4370 names the cause.
-    // The reader and its trip-wire stay in the code and in the tests —
-    // #4370's fix brings the section back.
     {
       key: 'retraits',
       title: 'Arguments mis de côté',
@@ -218,6 +214,45 @@ export const EXAMPLE_SPECTACULAR = {
               'Le reste': 'tient',
             },
           ],
+        },
+      ],
+    },
+    // #4370 — the one set that says something of the text: the set that
+    // leaves out the argument our fallacy search flagged, with the argument
+    // it keeps. The sentence is the route's own wording. The example's two
+    // arguments give three sets: both, the one without the flagged argument,
+    // the first alone.
+    {
+      key: 'ensembles',
+      title: 'Arguments acceptés ensemble',
+      status: 'written',
+      cause: null,
+      fields: [
+        {
+          key: 'constat',
+          label: "Ce que l'analyse a enregistré",
+          kind: 'text',
+          value:
+            "L'analyse a essayé 3 ensembles d'arguments acceptés ensemble, " +
+            'bâtis sur 2 arguments : 1 tient, 2 se contredisent. ' +
+            'Un ensemble ne se contredit ici que ' +
+            "parce qu'il accepte un argument que notre recherche de sophismes a signalé. " +
+            'Notre recherche de sophismes signale 1 des 2 arguments retenus ; ' +
+            "sans lui, l'autre ne se contredit pas. " +
+            "L'ensemble entier, lui, se contredit. " +
+            'Ce que ces ensembles disent du texte vient de là : ' +
+            'ici, un ensemble ne se contredit que ' +
+            "s'il garde un argument signalé. " +
+            'Les ensembles formés par rang et par note — tous sauf le dernier, ' +
+            'les mieux notés, le premier seul — ne sont pas montrés : ' +
+            "ce qu'ils en concluent s'appuie sur la place des arguments " +
+            "dans le texte, non sur ce qu'ils disent.",
+        },
+        {
+          key: 'ensemble',
+          label: 'Les arguments qui restent quand on écarte ceux que notre recherche signale',
+          kind: 'items',
+          value: [{ Argument: EXAMPLE_ARGUMENT }],
         },
       ],
     },

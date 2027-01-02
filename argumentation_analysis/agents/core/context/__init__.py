@@ -3,9 +3,13 @@
 Two producers live here, each on its own capability, each read downstream by a
 production phase:
 
-- :mod:`~argumentation_analysis.agents.core.context.historian` — the historical
-  situation: date, place, actors, and what was at stake then
-  (capability ``historical_context``);
+- :mod:`~argumentation_analysis.agents.core.context.historian` — what was
+  at stake when the document was said, and for whom (capability
+  ``historical_context``);
+- :mod:`~argumentation_analysis.agents.core.context.confirmed_details` — the
+  figures and names a statement of the historian carries, looked up in the
+  document and its record (#4442): a statement with one found nowhere is
+  withdrawn;
 - :mod:`~argumentation_analysis.agents.core.context.strategist` — the game being
   played: players, options, preference profile, and the manipulability the
   governance engine actually COMPUTES (capability ``strategic_read``);

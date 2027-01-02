@@ -35,6 +35,7 @@ first-reading surface is untouched.
 """
 
 import json
+import re
 from types import SimpleNamespace
 
 from argumentation_analysis.agents.core.context.historian import (
@@ -112,7 +113,7 @@ class TestThePromptsAskTheQuestion:
                 "the blind spot rides the personas' existing guarantee: the "
                 "model_knowledge label"
             )
-            assert "never a quote" in prompt.lower(), (
+            assert re.search(r"never (a quote|quote the document)", prompt.lower()), (
                 "the omission is not in the text by construction — a quote "
                 "would make it look textual"
             )

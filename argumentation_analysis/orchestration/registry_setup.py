@@ -674,8 +674,8 @@ def setup_registry(
             capabilities=["historical_context"],
             metadata={
                 "description": (
-                    "Historien : situe le document (date, lieu, acteurs, enjeux "
-                    "d'alors) AVANT l'analyse. Savoir du modèle, étiqueté comme "
+                    "Historien : dit ce qui se jouait au moment du document, et "
+                    "pour qui, AVANT l'analyse. Savoir du modèle, étiqueté comme "
                     "tel dans l'état et dans le rendu. Lu par les traducteurs "
                     "NL→KB (nl_to_logic)."
                 )
@@ -760,6 +760,10 @@ def setup_registry(
         ),
         (
             "external_modal_solver_service",
+            # #4301 — asked for by the ``modal_solver`` phase, which follows
+            # the ``modal`` phase it routes into ``formal_extended`` (the
+            # workflow that chains every formal extension): the spectacular
+            # workflow no longer has that phase.
             ["external_modal_solving"],
             "Route modal formulas to SPASS with TweetyBridge fallback",
             _invoke_external_modal_solver,

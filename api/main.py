@@ -9,6 +9,7 @@ from pathlib import Path
 import argumentation_analysis.core.environment  # noqa: F401
 
 from .factory import create_app
+from .auth import warn_when_refusing_every_request
 from .endpoints import router as api_router, framework_router, informal_router
 from .proposal_endpoints import proposal_router
 from .mobile_endpoints import mobile_router
@@ -65,6 +66,9 @@ async def startup_event():
     logging.info(
         "Événement de démarrage de FastAPI: initialisation de l'environnement du projet..."
     )
+    # #4396 — un serveur qui refusera toute route adossée à un modèle le dit
+    # maintenant, dans son journal, et non à la première visite.
+    warn_when_refusing_every_request()
     project_context = initialize_project_environment()
     app.state.project_context = project_context
     logging.info(
