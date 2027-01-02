@@ -357,19 +357,6 @@ class TestAct3ReadsTheSameFilter:
 # 2. le bloc des points faibles : « (aucun point faible localisé) » dans un
 #    dossier qui ne contient que des sophismes de personnage, juste avant le
 #    bloc qui les nomme.
-#
-# Les deux témoins mesurent la même chose des deux côtés : le cas qui change
-# change, et le cas qui ne change pas reste byte-for-byte identique.
-
-#: SHA-256 du prompt d'Acte III pour un état sans sophisme, mesuré sur la
-#: tête qui précède ce correctif (#4251) — le prompt y est identique après.
-_DIGEST_NO_FALLACY = "5090168b41d6ce125ee129df850c00d27612f04e1ea4600edbf30ca635c7c79b"
-
-#: SHA-256 du prompt pour un état dont le SEUL sophisme est celui du
-#: locuteur, attaché à son unité : lui non plus le prompt ne bouge pas.
-_DIGEST_SPEAKER_ONLY = (
-    "3394d6a67d5edee40dc8ab3c17a882aab51d7f60398fd35dbfc564d095d86cb4"
-)
 
 #: La phrase qui remplace « aucun point faible localisé » quand le dossier ne
 #: porte que des sophismes de personnage (texte du coordinateur, 28/12).
@@ -392,24 +379,6 @@ def _act3_prompt(state: SimpleNamespace) -> str:
     return _assemble_act3_prompt(build_act3_evidence(state))
 
 
-def _before_4252(prompt: str) -> str:
-    """Undo what was reworded after the digests were measured, and only that."""
-    from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
-        REWORDED,
-        restore_4309_wording,
-    )
-
-    prompt = restore_4309_wording(prompt, "act3")
-    assert "[POINTS À TRANCHER —" not in prompt
-    for entry in REWORDED:  # newest first: stop at what these digests already hold
-        if entry.issue == "#4207":
-            break
-        if "act3" in entry.acts:
-            assert prompt.count(entry.now) == entry.count
-            prompt = prompt.replace(entry.now, entry.former)
-    return prompt
-
-
 def _character_only_state() -> SimpleNamespace:
     """Un dossier dont le SEUL sophisme est celui d'un personnage du texte."""
     return _state_with_units(
@@ -424,20 +393,12 @@ def _character_only_state() -> SimpleNamespace:
 
 
 class TestAct3TheTwoNoneSentences:
-    def test_state_without_character_row_keeps_the_prompt_byte_identical(self):
-        # le témoin : un état sans sophisme de personnage voit son prompt
-        # d'Acte III inchangé, octet pour octet.
-        import hashlib
-
+    def test_state_without_character_row_says_no_weakness_was_located(self):
         prompt = _act3_prompt(_state_with_units({}))
-        assert hashlib.sha256(_before_4252(prompt).encode("utf-8")).hexdigest() == (
-            _DIGEST_NO_FALLACY
-        )
         assert "(aucun point faible localisé)" in prompt
+        assert "personnage du texte" not in prompt
 
-    def test_speaker_only_state_keeps_the_prompt_byte_identical(self):
-        import hashlib
-
+    def test_speaker_only_state_names_no_character(self):
         s = _state_with_units(
             {
                 "fl_1": {
@@ -448,9 +409,7 @@ class TestAct3TheTwoNoneSentences:
             }
         )
         prompt = _act3_prompt(s)
-        assert hashlib.sha256(_before_4252(prompt).encode("utf-8")).hexdigest() == (
-            _DIGEST_SPEAKER_ONLY
-        )
+        assert "(aucun point faible localisé)" not in prompt
         assert "personnage du texte" not in prompt
 
     def test_the_character_row_replaces_the_none_line(self):

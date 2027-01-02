@@ -22,7 +22,7 @@ What this file pins, end to end:
 * BOTH orchestration writers persist it (a field the writer drops dies in the
   act that produced it — the exact defect of #3432 ask 3's cousin);
 * Acte III READS it from the state and renders one block, one line per
-  persona, labelled connaissance du modèle, in both states — the honest
+  persona, labelled as known from elsewhere, in both states — the honest
   absence renders per persona, so a persona that named nothing cannot be
   silently filled by the writer.
 
@@ -35,6 +35,7 @@ first-reading surface is untouched.
 """
 
 import json
+import re
 from types import SimpleNamespace
 
 from argumentation_analysis.agents.core.context.historian import (
@@ -112,7 +113,7 @@ class TestThePromptsAskTheQuestion:
                 "the blind spot rides the personas' existing guarantee: the "
                 "model_knowledge label"
             )
-            assert "never a quote" in prompt.lower(), (
+            assert re.search(r"never (a quote|quote the document)", prompt.lower()), (
                 "the omission is not in the text by construction — a quote "
                 "would make it look textual"
             )
@@ -335,9 +336,9 @@ def test_act3_prompt_renders_one_line_per_persona_labelled():
         )
     )
     assert "CE QUE LA THÈSE LAISSE DE CÔTÉ" in prompt, "the block must be labelled"
-    assert "connaissance du modèle" in prompt, (
-        "the block header carries the label — this is model knowledge, never "
-        "the text's content"
+    assert "connu par ailleurs, pas lu dans le texte" in prompt, (
+        "the block header carries the label — this is known from elsewhere, "
+        "never the text's content"
     )
     assert "l'historien : L'absent du récit." in prompt
     assert "le stratège : Le coût invisible." in prompt, (
@@ -397,14 +398,12 @@ def test_the_consigne_binds_the_label_and_forbids_the_quote():
     )
     flattened = " ".join(prompt.split())
     assert (
-        "CONNAISSANCE DU MODÈLE" in flattened
-    ), "the consigne must name the label the state already carries"
+        "ce bloc est connu par ailleurs" in flattened
+    ), "the consigne must name the label the block already carries"
     assert "sans citer le texte à l'appui" in flattened, (
         "a quote would make the omission look textual — it is not, by " "construction"
     )
-    assert "sans le présenter comme une extraction" in flattened or (
-        "jamais un contenu du texte" in flattened
-    )
+    assert "ce n'est jamais un contenu du texte" in flattened
 
 
 # ============================================================================

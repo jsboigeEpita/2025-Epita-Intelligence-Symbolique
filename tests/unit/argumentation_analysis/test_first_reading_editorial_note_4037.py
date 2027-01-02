@@ -402,10 +402,12 @@ class TestActTwoNeverPresentsTheNoteAsTheSpeakers:
         assert "thèse centrale" not in mechanism_line
         assert "pilier" not in mechanism_line
 
-    def test_the_writer_is_told_how_many_lines_and_what_they_are(self):
+    def test_the_writer_is_told_what_the_lines_are(self):
+        """The slots a note took are the record's count, not the writer's
+        (#4322): ``test_the_note_names_the_lost_slot_in_plain_french``."""
         prompt = self._prompt()
         assert "3 ligne(s) relèvent d'une note de l'édition" in prompt
-        assert "citation prise dans une note de l'édition" in prompt
+        assert "citation prise dans une note de l'édition" not in prompt
 
     def test_act_three_reads_the_same_block(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (

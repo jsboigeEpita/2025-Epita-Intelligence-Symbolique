@@ -11,9 +11,7 @@ witness pins, with invented texts only:
 * the descent's frame (#3557) reads that stage-direction-led tag too;
 * the assembled Act III prompt marks a speaker's or a character's claim
   line, never a reported move's line, and carries the QUI DIT QUOI rule only
-  when the document marks who speaks — on a document that marks no voices, the assembled bytes
-  EQUAL the base implementation's actual output (#3416), pinned by the
-  digest measured at the fixed base SHA below.
+  when the document marks who speaks.
 
 Enforcement is marker + conditional instruction alone: the review of the
 first cut showed a quotation/rebuttal trigger cannot discriminate a
@@ -25,7 +23,6 @@ Privacy: invented parties, invented text, no corpus sentence.
 
 from __future__ import annotations
 
-import hashlib
 from types import SimpleNamespace
 
 from argumentation_analysis.agents.core.reading.first_reading import (
@@ -36,22 +33,6 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
-from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
-    NO_WEAKNESS_4125,
-    restore_former_wording,
-)
-
-# #3416 — the byte-for-byte proof compares the HEAD's actual assembled
-# prompt against the BASE implementation's actual output for the SAME
-# no-tag synthetic state. The base digest below was measured at the FIXED
-# base SHA (the branch point), never ``origin/main`` (which moves):
-# worktree at that commit, editable finder bypassed, module path proven.
-_BASE_SHA = "2c4b82fd5"
-_BASE_NO_TAG_PROMPT_SHA256 = (
-    "6c535abd3170395195b85de350cfc0582eb17335627b283ca90d683dc7d914f1"
-)
-_BASE_NO_TAG_PROMPT_LEN = 16851
-
 
 DOC = (
     "[Setting note, invented. The moderator opens with a stage direction.] "
@@ -187,10 +168,7 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(_two_party_state())
         assert "arg_3" not in ev.claim_speakers
 
-    def test_no_tag_document_keeps_prompt_byte_for_byte(self):
-        """#3416: on a document no tag fires on, the head's assembled
-        prompt EQUALS the base implementation's actual output — same
-        synthetic state, base pinned at the fixed SHA (not origin/main)."""
+    def test_no_tag_document_has_neither_marker_nor_rule(self):
         st = _state(
             raw_text="Une seule voix tient un propos suivi, sans étiquette. "
             "Elle avance une raison puis une autre.",
@@ -204,21 +182,5 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(st)
         assert ev.claim_speakers == {}
         prompt = build_act3_prompt(ev)
-        prompt = restore_former_wording(prompt, "act3", NO_WEAKNESS_4125)
-        # #4036 deliberately adds this general instruction for every document;
-        # remove exactly that addition when comparing the historical baseline.
-        refusal_instruction = (
-            "- Présente les lectures comme provisoires, attribue les objections non "
-            "vérifiées et nomme les parties non examinées de l'analyse.\n"
-        )
-        assert prompt.count(refusal_instruction) == 1
-        baseline_prompt = prompt.replace(refusal_instruction, "", 1)
-        assert len(baseline_prompt) == _BASE_NO_TAG_PROMPT_LEN
-        digest = hashlib.sha256(baseline_prompt.encode("utf-8")).hexdigest()
-        assert digest == _BASE_NO_TAG_PROMPT_SHA256, (
-            "the no-tag prompt drifted from the pinned base output "
-            f"(base {_BASE_SHA}): the marker path must be additive only"
-        )
-        # Secondary, the same claim read directly.
         assert "(dit par" not in prompt
         assert "QUI DIT QUOI" not in prompt

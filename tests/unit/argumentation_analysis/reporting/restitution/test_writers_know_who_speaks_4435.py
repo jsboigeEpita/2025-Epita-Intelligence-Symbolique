@@ -136,9 +136,7 @@ class TestTheSpeakerLineNamesEveryVoice:
     @pytest.mark.parametrize("act", ["I", "II", "III"])
     def test_a_speech_reads_neither(self, act):
         prompt = _prompts(_state(SPEECH, author="speaker"))[act]
-        assert _speaker_line(prompt) == (
-            "Locuteur : Autrice enregistrée (provenance : métadonnée enregistrée)"
-        )
+        assert _speaker_line(prompt) == "Locuteur : Autrice enregistrée"
         assert "QUI DIT QUOI" not in prompt
         assert "dit par" not in prompt
 

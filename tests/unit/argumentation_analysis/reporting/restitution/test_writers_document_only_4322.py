@@ -10,10 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from argumentation_analysis.agents.core.context import (
-    ABSENCE_IN_THE_TEXT_RULE,
-    ABSENCE_SCOPE_RULE,
-)
+from argumentation_analysis.agents.core.context import ABSENCE_IN_THE_TEXT_RULE
 from argumentation_analysis.agents.core.reading.coverage_review import (
     COVERAGE_PROCEDE_LEAD,
 )
@@ -53,7 +50,6 @@ from argumentation_analysis.reporting.restitution.global_projection import (
 )
 from argumentation_analysis.reporting.restitution.movement_render_contract import (
     MOVEMENT_BEAT_RULE,
-    MOVEMENT_COUNT_RULE,
     apply_render_contract,
 )
 from argumentation_analysis.reporting.restitution.native_dung import arbitration_note
@@ -64,10 +60,8 @@ from argumentation_analysis.reporting.restitution.specialist_roles import (
 )
 from argumentation_analysis.reporting.restitution.writer_record import (
     SCOPE_IS_SAID_ELSEWHERE,
-    WRITERS_DOCUMENT_ONLY_ENV,
     act2_document_record,
     act3_document_record,
-    writers_document_only_enabled,
 )
 
 AGREEMENT = GlobalFinding(
@@ -185,31 +179,7 @@ OUR_INSTRUMENTS = (
 )
 
 
-def test_unset_and_off_are_the_same_prompts(monkeypatch):
-    monkeypatch.delenv(WRITERS_DOCUMENT_ONLY_ENV, raising=False)
-    unset = build_act2_prompt(_act2()), build_act3_prompt(_act3())
-    monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, "off")
-    assert (build_act2_prompt(_act2()), build_act3_prompt(_act3())) == unset
-    for value in OUR_INSTRUMENTS:
-        if value not in (
-            "ARBITRAGE DUNG",
-            "Bromure",
-            "revue de couverture",
-            "GOUVERNANCE",
-            "copeland",
-        ):
-            assert value in unset[0], value
-    assert "ARBITRAGE DUNG" not in unset[0]
-    assert "GOUVERNANCE" not in unset[0]
-    assert MOVEMENT_COUNT_RULE in unset[0]
-    assert all(ABSENCE_SCOPE_RULE in prompt for prompt in unset)
-    for value in ("ligne de règle 10", "SURPLUS MULTI-AGENTS"):
-        assert value in unset[1], value
-    assert "Vote témoin." not in unset[1]
-
-
-def test_act2_writer_receives_the_document_only(monkeypatch):
-    monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, "on")
+def test_act2_writer_receives_the_document_only():
     evidence = _act2()
     before = copy.deepcopy(evidence)
     prompt = build_act2_prompt(evidence)
@@ -230,7 +200,6 @@ def test_act2_writer_receives_the_document_only(monkeypatch):
         ABSENCE_IN_THE_TEXT_RULE,
     ):
         assert value in prompt, value
-    assert ABSENCE_SCOPE_RULE not in prompt
     # Everything that runs after the writer keeps reading the full record.
     assert evidence == before
     # The bounded rewrite asks the same writer: it receives the same record.
@@ -238,8 +207,7 @@ def test_act2_writer_receives_the_document_only(monkeypatch):
     assert not [value for value in OUR_INSTRUMENTS if value in retry]
 
 
-def test_act3_writer_receives_the_document_only(monkeypatch):
-    monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, "on")
+def test_act3_writer_receives_the_document_only():
     evidence = _act3()
     before = copy.deepcopy(evidence)
     prompt = build_act3_prompt(evidence)
@@ -253,7 +221,6 @@ def test_act3_writer_receives_the_document_only(monkeypatch):
         "DIMENSIONS NON ÉVALUÉES",
         "VERDICT GATED",
         "SOLVEUR",
-        ABSENCE_SCOPE_RULE,
     ):
         assert value not in prompt, value
     for value in (
@@ -268,9 +235,8 @@ def test_act3_writer_receives_the_document_only(monkeypatch):
     assert evidence == before
 
 
-def test_a_heading_goes_with_its_last_line(monkeypatch):
+def test_a_heading_goes_with_its_last_line():
     """An empty section asks for a sentence about our instruments."""
-    monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, "on")
     act2, act3 = _act2(), _act3()
     act2.formal_findings, act2.global_findings = [CONSISTENT], []
     act2.role_assignments = act2.role_assignments[:1]
@@ -402,11 +368,3 @@ def test_a_contest_reaches_the_writer_when_one_reading_wins():
     assert "écarte" in arbitration_note(neither)
     assert arbitration_note(neither, decided_only=True) == ""
     assert arbitration_note(_arbitrated(["a", "b"], {}, []), decided_only=True) == ""
-
-
-def test_the_setting_rejects_a_misspelling(monkeypatch):
-    monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, " ON ")
-    assert writers_document_only_enabled()
-    monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, "onn")
-    with pytest.raises(ValueError):
-        build_act2_prompt(_act2())

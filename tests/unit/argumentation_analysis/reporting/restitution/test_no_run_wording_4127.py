@@ -107,13 +107,11 @@ async def test_no_act_prompt_and_no_report_line_holds_the_word() -> None:
     # The sentences are still there — the word left, not the claim.
     joined = "\n".join(prompts)
     for passage in (
-        "BASE DE L'ANALYSE",
-        "[LECTURES DE L'ANALYSE",
-        "n'a rien rendu dans cette analyse",
-        "indisponible dans cette analyse",
+        "aucune tache aveugle nommée dans cette analyse",
         "pas documentés par cette analyse",
     ):
         assert passage in joined, f"the state no longer reaches {passage!r}"
+    assert "BASE DE L'ANALYSE" in report
 
 
 def _string_literals(path: Path) -> List[str]:

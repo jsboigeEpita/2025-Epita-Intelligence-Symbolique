@@ -57,16 +57,26 @@ _EARLY_PAYLOAD = {
     "items": [{"claim": "Le cadre est parlementaire.", "confidence": 0.7}],
 }
 _CONSISTENT_PAYLOAD = {
-    "situation": "Rédigé en 2024, au lendemain du congrès.",
+    "situation": "Ce texte a été rédigé en 2024, au lendemain du congrès.",
     "blind_spot": "",
     "items": [{"claim": "Le cadre est parlementaire.", "confidence": 0.7}],
 }
 
 
+#: #4442 — a situation keeps only the figures and the names its document or its
+#: record holds. The record of these tests holds the ones the replies below
+#: use, so what is read here is the confrontation, not the withdrawal.
+_RECORDED_EVENT = "1904, 1914, 1930, 2004, 2018, 2024"
+
+
 def _state(**fields):
     base = dict(
         raw_text=_TEXT_WITHOUT_DATE,
-        source_metadata={"speaker": "Speaker_A", "venue": "assembly"},
+        source_metadata={
+            "speaker": "Speaker_A",
+            "venue": "assembly",
+            "event": _RECORDED_EVENT,
+        },
         stakes_and_stakeholders={"stakes": [], "stakeholders": []},
     )
     base.update(fields)
@@ -291,7 +301,7 @@ class TestAFloorIsACalendarDate:
             + "A neutral sentence follows, without any digit. " * 30
         )
         payload = {
-            "situation": "Written in early 2018, before the answer.",
+            "situation": "It was written in early 2018, before the answer.",
             "items": [],
         }
 
@@ -310,7 +320,7 @@ class TestAFloorIsACalendarDate:
             + "A neutral sentence follows, without any digit. " * 30
         )
         payload = {
-            "situation": "Written in 2019, weeks after the speech.",
+            "situation": "It was written in 2019, weeks after the speech.",
             "items": [],
         }
 
@@ -377,7 +387,7 @@ class TestAnImpossibleDatingIsDegradedAndNamed:
         situation's DATING is right; its earliest year is context, not the
         document's date. The confrontation must not fire."""
         payload = {
-            "situation": "Rédigé en 2024, dix ans après la crise de 1914.",
+            "situation": "Ce texte a été rédigé en 2024, dix ans après la crise de 1914.",
             "items": [],
         }
 
@@ -427,7 +437,7 @@ class TestAnImpossibleDatingIsDegradedAndNamed:
         state = SimpleNamespace(historical_context={})
         _write_historical_context_to_state(
             {
-                "situation": "Rédigé autour de 2004.",
+                "situation": "Ce texte a été rédigé autour de 2004.",
                 "items": [],
                 "status": "ok",
                 "dating": {
@@ -461,7 +471,7 @@ class TestAConsistentDatingPassesThroughByteIdentical:
         )
 
         assert result.to_state() == {
-            "situation": "Rédigé en 2024, au lendemain du congrès.",
+            "situation": "Ce texte a été rédigé en 2024, au lendemain du congrès.",
             "blind_spot": "",
             "items": [
                 {
@@ -485,7 +495,8 @@ class TestAConsistentDatingPassesThroughByteIdentical:
         )
 
         assert _format_historical_block(result.to_state()) == (
-            "  Situation : Rédigé en 2024, au lendemain du congrès.\n"
+            "  Situation : Ce texte a été rédigé en 2024, au lendemain du "
+            "congrès.\n"
             "  - Le cadre est parlementaire. (confiance 0.70)"
         )
 

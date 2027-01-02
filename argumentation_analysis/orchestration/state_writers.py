@@ -4187,6 +4187,18 @@ def _write_external_modal_solver_to_state(
     """
     if not output or not isinstance(output, dict):
         return
+    # #4454: the « not asked » answer is not a verdict — the lane decided
+    # nothing (the base holds no modal operator), so the state gets nothing.
+    # The sibling phase keeps its own record of the question that was not
+    # asked; this writer stays silent and says why it wrote nothing.
+    modal_status = output.get("modal_status")
+    if isinstance(modal_status, str) and modal_status.startswith("not-asked:"):
+        logger.info(
+            "External modal solver: %s — no verdict was decided, nothing is "
+            "written to the state (#4454).",
+            modal_status,
+        )
+        return
     formulas = output.get("formulas", [])
     if not isinstance(formulas, list):
         formulas = []
@@ -4321,6 +4333,14 @@ def _write_historical_context_to_state(
     # state and nothing downstream has to read an empty dict as a finding.
     if output.get("place"):
         payload["place"] = output["place"]
+    # #4442 — the country and the decade or the century, when the model gave
+    # them in that form and the document's own dates allow them.
+    if output.get("setting"):
+        payload["setting"] = output["setting"]
+    # #4442 — same convention: which fields lost a statement, and the details
+    # the document does not hold. Never the withdrawn sentence.
+    if output.get("withdrawn"):
+        payload["withdrawn"] = output["withdrawn"]
     # #3576 — same convention for the second chance and the parse cause: each
     # key is written only when it carries something, so a first-try success
     # persists the pre-#3576 shape byte for byte.

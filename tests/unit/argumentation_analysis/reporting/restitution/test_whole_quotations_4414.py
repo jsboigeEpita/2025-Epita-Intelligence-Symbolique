@@ -135,41 +135,29 @@ def _prompt(findings) -> str:
     )
 
 
-def _established(prompt: str) -> list:
-    """The lines of the « ÉTABLI » list, as the writer reads them."""
-    block = prompt.split("  ÉTABLI (ce qu'une lecture simple ne peut pas produire) :\n")
-    assert len(block) == 2
-    return block[1].split("  PUREMENT PROCÉDURAL")[0].strip("\n").split("\n")
+def _ranked(prompt: str) -> list:
+    """The ranked lines, as the writer reads them."""
+    return [line for line in prompt.split("\n") if line.startswith("  - P")]
 
 
 def test_each_fact_is_told_once_and_whole():
     finding = StructuredArgFinding(
-        capability="bipolar_argumentation", label=_LABEL, statement=_RELATION
+        capability="bipolar_argumentation",
+        label=_LABEL,
+        statement=_RELATION,
+        reader_statement=_RELATION,
     )
     prompt = _prompt([finding])
     assert prompt.count(_RELATION) == 1
     assert prompt.count(_decisive(_state(_EARLY_STOP, _NO_STOP))) == 1
     assert prompt.count(_RELATION[:60]) == 1, "no head of the relation is copied"
-
-
-def test_the_surplus_block_says_which_facts_count_and_where_they_are():
-    finding = StructuredArgFinding(
-        capability="bipolar_argumentation", label=_LABEL, statement=_RELATION
-    )
-    prompt = _prompt([finding])
-    decisive, relations = _established(prompt)
-    assert "HIÉRARCHIE DU VERDICT" in decisive
-    assert "CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT" in relations
-    assert _LABEL in relations
-    # The two blocks it points at are printed, before it.
-    surplus = prompt.index("[SURPLUS MULTI-AGENTS")
-    assert prompt.index("[HIÉRARCHIE DU VERDICT") < surplus
-    assert prompt.index("[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]") < surplus
     assert f"  - {_LABEL} : {_RELATION}" in prompt
 
 
-def test_a_block_without_a_relation_does_not_point_at_one():
-    """Counter-test: the line on the structured relations is there because a
-    relation is, not because the block exists."""
-    (decisive,) = _established(_prompt([]))
-    assert "HIÉRARCHIE DU VERDICT" in decisive
+def test_the_ranked_line_holds_the_whole_sentence():
+    """The ranked line holds the sentence as it was written, and a prompt
+    without a structured relation prints no heading for one."""
+    prompt = _prompt([])
+    (line,) = _ranked(prompt)
+    assert _decisive(_state(_EARLY_STOP, _NO_STOP)) in line
+    assert "CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT" not in prompt

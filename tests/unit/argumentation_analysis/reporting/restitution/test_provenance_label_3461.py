@@ -86,7 +86,7 @@ class TestAProvenanceLabelNeverSaysWhatTheTextLacks:
         block = _format_strategic_block(_no_quote_player_read())
 
         assert (
-            "savoir du modèle" in block
+            "position connue par ailleurs, sans citation du texte" in block
         ), "anti-pendulum: the provenance itself stays — #3457 was right"
         assert _OLD_LABEL not in block, (
             "« le texte ne l'énonce pas » asserts an absence NO control "
@@ -94,7 +94,7 @@ class TestAProvenanceLabelNeverSaysWhatTheTextLacks:
         )
 
     def test_the_strategic_header_defines_model_knowledge_as_unchecked(self):
-        """The block header defined « savoir du modèle » by the same
+        """The block header defined its no-citation label by the same
         unverified negation — the writer relayed it to the reader."""
         prompt = build_act1_prompt(Act1Evidence(strategic_read=_no_quote_player_read()))
 
@@ -190,7 +190,7 @@ class TestTheNamingSentenceQuote:
         )
         # The stance stays an unverified reading — the naming quote did not
         # turn it into a citation.
-        assert "le texte n'a pas été vérifié pour cette position" in block
+        assert "position connue par ailleurs, sans citation du texte" in block
 
     def test_without_a_recorded_sentence_the_label_keeps_its_shape(self):
         read = {

@@ -1,20 +1,13 @@
-"""#2850 lot 6 — the recorded reading bounds reach Acts II and III.
+"""#2850 lot 6 — the recorded reading bounds are told once, in the appendix.
 
-The "Acts silent" family: the trace has spoken each reading window since lot
-4 (``Lecture : k des N``) and the #1737 table records every selection a
-state-carrying site makes — but the restitution acts quoted none of it, so a
-reader of the acts could not learn that the specialists read a bounded head
-of the document. The fix is one record (``reading_record``, mirror of the
-#3082 speaker record) grafted on Acts II and III: the act speaks the k of N
-of every recorded site, and its rule's absent case forbids inventing a bound
-when nothing was recorded.
+The trace has spoken each reading window since lot 4 (``Lecture : k des N``) and
+the #1737 table records every selection a state-carrying site makes. Lot 6 had
+Acts II and III quote them; the reports then told the reader our windows in
+place of the document. The code now writes what was read after the writer
+(#4115) and the folded appendix keeps every recorded line; the prompts hold
+neither the lines nor the rule about them (#4322).
 
-Mutations that must redden it (rendered in the PR): dropping the reading
-block from Acte II's prompt, and from Acte III's.
-
-Every assertion is on the prompt string, from the #3082 harness — the test
-touches no attribute a fix introduces, so a reverted production fails on the
-behaviour, never on an import. Synthetic opaque values only.
+Synthetic opaque values only.
 """
 
 from types import SimpleNamespace
@@ -27,13 +20,14 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.reading_record import (
+    build_reading_record,
+    format_reading_ledger,
+)
 
 _DOC_CHARS = 50_000
 _EXTRACT_WINDOW = 3000
 _COLLAB_WINDOW = 1500
-
-_BLOCK_MARKER = "[LECTURES DE L'ANALYSE"
-_RULE_MARKER = "LES BORNES DE LECTURE SE DISENT PAR LES LIGNES LECTURES DE L'ANALYSE"
 
 
 def _state(recorded=True):
@@ -68,55 +62,33 @@ def _state(recorded=True):
     return state
 
 
-def _prompts(state):
-    return (
+def _ledger(state):
+    return "\n".join(format_reading_ledger(build_reading_record(state)))
+
+
+def test_the_ledger_quotes_every_recorded_bound():
+    """One record: the k-of-N of every recorded site, the collaborative
+    debate's fallback window (lot 5) with the others."""
+    ledger = _ledger(_state())
+    assert f"{_EXTRACT_WINDOW} des {_DOC_CHARS}" in ledger
+    assert "débat collaboratif" in ledger
+    assert f"{_COLLAB_WINDOW} des {_DOC_CHARS}" in ledger
+
+
+def test_no_prompt_hands_our_windows_to_the_writer():
+    state = _state()
+    for prompt in (
         build_act2_prompt(build_act2_evidence(state)),
         build_act3_prompt(build_act3_evidence(state)),
-    )
+    ):
+        assert "LECTURES DE L'ANALYSE" not in prompt
+        assert str(_EXTRACT_WINDOW) not in prompt
+        assert str(_COLLAB_WINDOW) not in prompt
 
 
-def test_both_acts_quote_the_recorded_bounds():
-    """One record, two prompts: the k-of-N of every recorded site."""
-    p2, p3 = _prompts(_state())
-    for name, p in (("Acte II", p2), ("Acte III", p3)):
-        assert _BLOCK_MARKER in p, (
-            f"{name} quoted none of the recorded readings — the trace named "
-            "each window since lot 4, the act must speak the basis"
-        )
-        assert (
-            f"{_EXTRACT_WINDOW} des {_DOC_CHARS}" in p
-        ), f"{name} dropped the extraction window's k of N"
-
-
-def test_the_collaborative_fallback_window_is_quoted():
-    """The row lot 5 measured live: its Acts clause arrives here."""
-    p2, p3 = _prompts(_state())
-    for name, p in (("Acte II", p2), ("Acte III", p3)):
-        assert "débat collaboratif" in p, (
-            f"{name} does not quote the collaborative_debate site the #1737 "
-            "table recorded"
-        )
-        assert (
-            f"{_COLLAB_WINDOW} des {_DOC_CHARS}" in p
-        ), f"{name} dropped the collaborative window's k of N"
-
-
-def test_the_naming_rule_travels_with_both_acts():
-    """The contract ships unconditionally — its absent case is the guard
-    against a fabricated bound."""
-    p2, p3 = _prompts(_state(recorded=False))
-    assert _RULE_MARKER in p2, "Acte II must carry the reading-basis rule"
-    assert _RULE_MARKER in p3, "Acte III must carry the reading-basis rule"
-
-
-def test_no_recorded_reading_no_block():
-    """Control: nothing recorded → no block (and never an invented bound)."""
-    p2, p3 = _prompts(_state(recorded=False))
-    assert _BLOCK_MARKER not in p2, (
-        "an empty #1737 table must not produce a reading block — there is "
-        "no bound to quote"
-    )
-    assert _BLOCK_MARKER not in p3, "same for Acte III"
+def test_no_recorded_reading_no_line():
+    """Control: nothing recorded → nothing said (and never an invented bound)."""
+    assert _ledger(_state(recorded=False)) == ""
 
 
 def test_a_short_document_read_whole_says_so():
@@ -124,9 +96,6 @@ def test_a_short_document_read_whole_says_so():
     such — never as a truncation."""
     state = _state()
     state.raw_text = "y" * 1000
-    p2, _ = _prompts(state)
-    assert "lu en entier" in p2, (
-        "a 3000-char window over a 1000-char document read the whole "
-        "document — the line must say so"
-    )
-    assert "lecture de 3000 des 1000" not in p2
+    ledger = _ledger(state)
+    assert "lu en entier" in ledger
+    assert "lecture de 3000 des 1000" not in ledger

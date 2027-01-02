@@ -24,6 +24,12 @@ return; the assert fails.
 #2971: availability is now probed in the REGISTRY
 (``jvm_setup.EXTERNAL_TOOL_PATHS``) — the one surface the handlers read —
 so the stub registers there instead of on PATH.
+
+#4454: the lane answers ``not-asked:no-modal-operator`` on a base that
+carries no modal operator, and it reaches no solver there. The two probes
+below are about the LOAN of ``settings.modal_solver``, which happens after
+that gate, so their base carries an operator: the probe asks the question
+the lane now accepts.
 """
 
 import asyncio
@@ -93,9 +99,11 @@ class TestExternalModalSolverRestoresTheSetting:
             # KB (no-translation guard) — provide a translated KB explicitly
             # so the test exercises the SPASS → Tweety fallback it was
             # written for, not the no-translation exit.
+            # #4454: and a base that holds a modal operator — without one the
+            # lane calls no solver at all.
             result = await invoke_callables._invoke_external_modal_solver(
                 "[](p => q)",
-                {"phase_modal_output": {"formulas": ["p", "q"]}},
+                {"phase_modal_output": {"formulas": ["[](p => q)", "p"]}},
             )
 
         # The call completed via the Tweety fallback — the witness is not
@@ -128,7 +136,7 @@ class TestExternalModalSolverRestoresTheSetting:
             # valid formula (no-translation guard, anti-pendule).
             result = await invoke_callables._invoke_external_modal_solver(
                 "[](p => q)",
-                {"phase_modal_output": {"formulas": ["p", "q"]}},
+                {"phase_modal_output": {"formulas": ["[](p => q)", "p"]}},
             )
 
         assert result["solver"] == "spass"

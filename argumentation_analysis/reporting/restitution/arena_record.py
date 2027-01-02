@@ -69,7 +69,7 @@ ARENA_CAP = 160
 _LABEL_METADATA = "métadonnée enregistrée"
 # #3556 — the writers copy this label into the report, so it names no stage of
 # ours: seven texts of ten told the reader about « l'extracteur d'enjeux ».
-_LABEL_INFERRED = "INFÉRÉE du texte — jamais une donnée vérifiée"
+_LABEL_INFERRED = "INFÉRÉE du texte"
 
 
 @dataclass
@@ -238,7 +238,11 @@ def arena_naming_clause(record: ArenaRecord) -> str:
             "une arène « dite par le document lui-même »\n"
             "  s'énonce comme un fait du document, sans réserve."
         )
-    return "une arène INFÉRÉE du texte ne s'annonce\n  jamais comme vérifiée."
+    return (
+        "une arène INFÉRÉE du texte\n"
+        "  s'écrit comme ce que le texte laisse lire (« le texte se présente\n"
+        "  comme … »)."
+    )
 
 
 def format_arena_line(record: ArenaRecord) -> str:

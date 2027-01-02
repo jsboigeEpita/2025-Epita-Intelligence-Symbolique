@@ -1,22 +1,11 @@
-"""#3505 — a coverage finding binds to the prose it was named for.
+"""#3505, #4322: what the coverage review leaves on the prompt of Act II.
 
-The coordinator's measure: 0 of 33 coverage-only labels reach Act II/III while
-about half of the deep-phase labels do — the prompt CARRIES the review's block
-but the consigne never binds it, and movements come from deep detections only.
-The fix is structural: a finding whose span maps to an extracted unit enters
-ITS movement's grouping (the review's own line, attribution riding the line);
-the findings no movement carries stay in the block and receive one closing
-beat. These witnesses pin that, per the issue:
-
-* (a) a non-empty review BINDS — the movement block of the named unit carries
-  the finding, once, and the consigne carries the rule; what no movement
-  carries stays in the block;
-* (b) an empty review leaves the prompt byte-identical — no channel line, no
-  rule: the same prompt a state with NO record renders;
-* (c) a state whose only detection comes from the coverage walk still gets a
-  movement that NAMES it;
-* a consistency verdict stays a consistency verdict on the movement's line;
-* a named absence stays « nommé, non examiné » on the movement's line.
+The review's own sentences (the passage it named, its reason, the status of
+the lens it asked) reported our instruments, and the act repeated them to the
+reader. The writer no longer receives them: a review whose items kept no
+fallacy leaves the prompt byte-identical, whatever the lens answered. What the
+review finds IN the text still reaches the writer, as a fallacy of its unit
+(``test_act2_coverage_procedes_3505``); the rest stays in the appendix.
 
 The document and its passages are made up: no corpus text, no source name.
 """
@@ -24,6 +13,8 @@ The document and its passages are made up: no corpus text, no source name.
 from __future__ import annotations
 
 from types import SimpleNamespace
+
+import pytest
 
 from argumentation_analysis.agents.core.reading.coverage_review import LENS_BY_CLASS
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
@@ -115,67 +106,14 @@ def make_state(coverage_review: dict | None = None) -> SimpleNamespace:
     return state
 
 
-def movement_block_of(prompt: str, unit_text: str) -> str:
-    """The movement block whose bullets carry the unit's text.
-
-    #3296 relabels every ``arg_N`` to a Greek letter before the prompt leaves
-    ``build_act2_prompt``, so ids cannot be searched; the unit's own text
-    appears in exactly one movement block (blocks are blank-line separated,
-    and the movement blocks precede the legend, which carries it too).
-    """
-    for block in prompt.split("\n\n"):
-        if unit_text in block:
-            return block
-    return ""
-
-
 # --- witness (a): a non-empty review BINDS ----------------------------------
 
 
-def test_a_bound_finding_reaches_its_movements_line():
-    """The passage's own movement carries the finding — once, attributed."""
-    bound = coverage_item(quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2")
-    orphan = coverage_item(
-        quote=UNANCHORED, offset=UNANCHORED_OFFSET, unit_id="", rank=2
-    )
-    state = make_state(record(bound, orphan))
-
-    prompt = build_act2_prompt(build_act2_evidence(state))
-
-    block_arg2 = movement_block_of(prompt, UNITS["arg_2"])
-    assert "Examen de couverture" in block_arg2
-    assert PASSAGE in block_arg2
-    # The line keeps its attribution: the review, never a lens.
-    assert "pas une lentille" in block_arg2
-    # Bound to the movement means DROPPED from the block: the quote appears
-    # exactly once in the whole prompt.
-    assert prompt.count(PASSAGE) == 1
-    # What no movement carries stays in the block.
-    assert "[ARGUMENTS QU'AUCUNE LENTILLE" in prompt
-    assert UNANCHORED in prompt
-    # And the consigne carries the binding rule.
-    assert "regroupe les autres dans une seule phrase finale" in prompt
-
-
-def test_a_finding_no_argument_carries_stays_in_the_block_only():
-    """An orphan does not leak onto any movement's line."""
-    orphan = coverage_item(quote=UNANCHORED, offset=UNANCHORED_OFFSET, unit_id="")
-    state = make_state(record(orphan))
-
-    prompt = build_act2_prompt(build_act2_evidence(state))
-
-    # The CHANNEL line is absent (the consigne may name the channel by its
-    # label — only the channel line carries the colon and the passage).
-    assert "Examen de couverture :" not in prompt
-    assert UNANCHORED in prompt
-    assert "regroupe les autres dans une seule phrase finale" in prompt
-
-
-# --- witness (b): an empty review leaves the prompt byte-identical ----------
+# --- the review leaves no sentence of its own on the prompt ------------------
 
 
 def test_an_empty_review_leaves_the_prompt_byte_identical():
-    """No channel line, no rule — the same prompt a bare state renders."""
+    """The same prompt a bare state renders."""
     with_empty_review = make_state(record())
     without_record = make_state()
 
@@ -183,69 +121,54 @@ def test_an_empty_review_leaves_the_prompt_byte_identical():
     prompt_bare = build_act2_prompt(build_act2_evidence(without_record))
 
     assert prompt_empty == prompt_bare
-    assert "Examen de couverture" not in prompt_empty
-    assert "paragraphe de clôture" not in prompt_empty
+
+
+_CONSISTENT = {
+    "lens": "fol",
+    "status": "answered",
+    "finding": {
+        "status": "answered",
+        "verdict": "consistent_with_run_kb",
+        "formula": "p => q",
+        "shared_symbols": 3,
+    },
+}
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        [dict(quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2")],
+        [dict(quote=UNANCHORED, offset=UNANCHORED_OFFSET)],
+        [dict(quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2", kind="modal")],
+        [
+            dict(
+                quote=PASSAGE,
+                offset=PASSAGE_OFFSET,
+                unit_id="arg_2",
+                kind="inferential",
+                routed=_CONSISTENT,
+            )
+        ],
+    ],
+    ids=["lens-not-wired", "no-unit", "modal", "consistent"],
+)
+def test_a_review_without_a_fallacy_adds_nothing_to_the_prompt(items):
+    """A named absence or a consistency verdict is a fact about our lenses."""
+    state = make_state(record(*(coverage_item(**item) for item in items)))
+
+    evidence = build_act2_evidence(state)
+    assert evidence.coverage_review or any(
+        argument.coverage_lines
+        for movement in evidence.movements
+        for argument in movement.arguments
+    ), "the record itself still holds the review"
+    assert build_act2_prompt(evidence) == build_act2_prompt(
+        build_act2_evidence(make_state())
+    )
 
 
 # --- witness (c): the coverage walk's finding IS the movement ---------------
 
 
-def test_the_only_detection_of_a_state_comes_from_the_coverage_walk():
-    """No fallacy, no verdict — the walk's finding still has its movement."""
-    bound = coverage_item(quote=PASSAGE, offset=PASSAGE_OFFSET, unit_id="arg_2")
-    state = make_state(record(bound))
-
-    prompt = build_act2_prompt(build_act2_evidence(state))
-
-    # Every item is bound: the standalone block disappears (the consigne may
-    # name the block — only the block itself carries the header's tail).
-    assert "N'AVAIT EXAMINÉS — revue de couverture]" not in prompt
-    # The movement names the finding — the quote, on the argument's own block.
-    block_arg2 = movement_block_of(prompt, UNITS["arg_2"])
-    assert PASSAGE in block_arg2
-    assert "Examen de couverture" in block_arg2
-
-
 # --- what a bound line says stays what it is --------------------------------
-
-
-def test_a_consistency_verdict_stays_a_consistency_verdict():
-    """Bound to a movement, the lens answer keeps its own vocabulary."""
-    routed = {
-        "lens": "fol",
-        "status": "answered",
-        "finding": {
-            "status": "answered",
-            "verdict": "consistent_with_run_kb",
-            "formula": "p => q",
-            "shared_symbols": 3,
-        },
-    }
-    bound = coverage_item(
-        quote=PASSAGE,
-        offset=PASSAGE_OFFSET,
-        kind="inferential",
-        unit_id="arg_2",
-        routed=routed,
-    )
-    state = make_state(record(bound))
-
-    prompt = build_act2_prompt(build_act2_evidence(state))
-
-    block_arg2 = movement_block_of(prompt, UNITS["arg_2"])
-    assert "ne contredit pas la base formelle" in block_arg2
-    assert "cohérence, pas implication" in block_arg2
-
-
-def test_a_named_absence_stays_named_not_examined():
-    """An unwired lens on a bound line is still an absence, never a verdict."""
-    bound = coverage_item(
-        quote=PASSAGE, offset=PASSAGE_OFFSET, kind="modal", unit_id="arg_2"
-    )
-    state = make_state(record(bound))
-
-    prompt = build_act2_prompt(build_act2_evidence(state))
-
-    block_arg2 = movement_block_of(prompt, UNITS["arg_2"])
-    assert "nommé, non examiné" in block_arg2
-    assert "ne lui prête pas de verdict" in block_arg2

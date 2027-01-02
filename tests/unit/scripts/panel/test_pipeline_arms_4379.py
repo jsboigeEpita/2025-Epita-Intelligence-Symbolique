@@ -77,7 +77,6 @@ def test_a_seat_that_sets_nothing_runs_every_default() -> None:
         ("ARGUMENTATION_SPEAKER_PARTY_CHECK", "on"),
         ("ARGUMENTATION_RESTS_ON", False),
         ("ARGUMENTATION_ACT1_VOTE_APPENDIX", True),
-        ("ARGUMENTATION_WRITERS_DOCUMENT_ONLY", False),
         ("ARGUMENTATION_UNIT_CUT", "markers"),
         ("ARGUMENTATION_SKIP_PHASES", []),
         ("TAXONOMY_REGIME", "one_shot"),
