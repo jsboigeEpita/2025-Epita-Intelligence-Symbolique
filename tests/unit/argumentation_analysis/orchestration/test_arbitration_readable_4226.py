@@ -165,6 +165,17 @@ def test_appendix_resolves_reading_and_warned_passages_without_internal_ids():
         assert expected in note
         assert unit not in note
 
+    from argumentation_analysis.reporting.restitution.state_adapter import (
+        state_to_appendix_mapping,
+    )
+    from argumentation_analysis.reporting.restitution.appendix import render_appendix
+
+    for candidate in provenance:
+        candidate["target_argument"] = "warned_0"
+    projection = state_to_appendix_mapping(state)
+    assert "raw_text" not in projection and "read_first" not in projection
+    assert "passage signalé" in render_appendix(projection)
+
 
 def test_long_passage_marks_the_truncation():
     state = _state()

@@ -725,6 +725,10 @@ def arbitration_note(
             else argument if isinstance(argument, str) else ""
         )
         if appendix and not raw_text:
+            resolved = getattr(state, "arbitration_passages", None)
+            if isinstance(resolved, dict):
+                raw_text = str(resolved.get(unit) or "")
+        if appendix and not raw_text:
             from argumentation_analysis.agents.core.reading import defining_moves
             from argumentation_analysis.orchestration.selection import (
                 _read_first_passages,
