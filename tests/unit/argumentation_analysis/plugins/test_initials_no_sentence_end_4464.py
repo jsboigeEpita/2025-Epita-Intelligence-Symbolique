@@ -8,14 +8,20 @@ quotation as « truncated »: the reader was told the speaker's words had been
 cut, when the cut was ours.
 
 The repair is by FORM, as a class: a cut after a run of initials ("U.",
-"U. S.", "U.S.") is not a sentence end when the text goes on, and a piece that
-is only a run of initials is the end of a name, never the label of a speaker.
-No word of any corpus is consulted and no new length rule is introduced —
-the class is a capital letter and a period, alone or in a row.
+"U. S.", "U.S.") is not a sentence end when the run stands INSIDE a sentence —
+a word stands before it, or a title that precedes a name ("Mr. J. Harbour").
+A run that OPENS a sentence ("... was long. J. P. Harbour ...") has the form
+of a label, and the label path reads it as it always did: the cut before it
+stays, and an interview written with initials keeps its turns. No word of any
+corpus is consulted and no new length rule is introduced — the class is a
+capital letter and a period, alone or in a row.
 
 Where the run really ends a sentence ("... in the U.S. Then ..."), two
 sentences together lose nothing: the rule already written above
 ``_ABBREVIATION_TAIL`` says the same of a missed abbreviation.
+
+The rule reads walking back from the cut, never from the start of the text:
+what a cut costs does not grow with the length of what precedes it.
 
 Invented sentences only. Deterministic: no JVM, no LLM, no corpus.
 """
@@ -23,6 +29,7 @@ Invented sentences only. Deterministic: no JVM, no LLM, no corpus.
 from __future__ import annotations
 
 import re
+import time
 
 from argumentation_analysis.plugins.text_to_kb_plugin import (
     _ends_on_initial_run,
@@ -73,7 +80,32 @@ PARAGRAPH_BREAK_INSIDE_A_NAME = (
     "single objection from the members of the council that afternoon."
 )
 
-# A lone initial at the very end: it is the end of a name, not a turn.
+# The two shapes the first version of the repair got wrong (review of 02/01).
+# An interview written with initials: the turns are cut one by one, on `main`
+# and here; the first version joined three of them.
+INTERVIEW_WITH_INITIALS = (
+    "Q. Did you see it? A. No. Q. Was it dark? A. Yes, it was very dark in there."
+)
+
+# A run that OPENS a sentence: the label path glues it to what follows, and
+# the cut before it must stay.
+RUN_OPENING_A_SENTENCE = (
+    "The vote was long. J. P. Harbour did not think the plan would hold for long."
+)
+
+# The initials that follow a title are inside the sentence.
+NAME_AFTER_A_TITLE = (
+    "He met Mr. J. Harbour at the quay and they spoke about the old harbour "
+    "of the town for hours."
+)
+# The same form on a capital that is not the initial of a name: the sentence
+# goes on, and the two sentences together lose nothing.
+LETTER_OF_A_PLAN = (
+    "They chose plan B. It failed two years later and nobody spoke of it again."
+)
+
+# A single initial after a sentence end, with nothing after it: by its form a
+# label that opens a turn with nothing in it. It closes no sentence (#3623).
 LONE_INITIAL_AT_THE_END = "The council met the officer in the hall of the building. A."
 
 # What the repair must leave alone.
@@ -101,6 +133,19 @@ A_FRENCH_TITLE = (
 
 def _units(text: str) -> list[str]:
     return [argument.text for argument in _heuristic_extract_arguments(text)]
+
+
+# One paragraph of the long text, and the long text itself: at least a
+# million characters, the length of a whole document handed to the splitter.
+LONG_PARAGRAPH = " ".join(
+    (
+        NAME_WITH_SPACED_INITIALS,
+        NAME_WITH_SPACED_NAMES,
+        NAME_WITH_JOINED_INITIALS,
+        " ",
+    )
+)
+LONG_TEXT_REPEATS = 1_000_000 // len(LONG_PARAGRAPH) + 1
 
 
 class TestARunOfInitialsIsNotASentenceEnd:
@@ -141,6 +186,46 @@ class TestARunOfInitialsIsNotASentenceEnd:
         assert not ends_on("He saw M.")
         assert not ends_on("The council agreed.")
         assert not ends_on("MARA.")
+        assert not ends_on("1964A.")
+
+    def test_a_run_that_opens_a_sentence_is_not_inside_one(self) -> None:
+        """The cut before the run stays, and so does the one inside it: the
+        label path reads the whole run."""
+
+        def ends_on(text: str, piece: str) -> bool:
+            at = text.index(piece)
+            return any(_ends_on_initial_run(text, at + n) for n in range(1, len(piece)))
+
+        assert not ends_on(RUN_OPENING_A_SENTENCE, "J. P.")
+        assert not ends_on(INTERVIEW_WITH_INITIALS, "A. No.")
+        assert not ends_on(INTERVIEW_WITH_INITIALS, "Q. Was")
+
+    def test_a_break_between_two_initials_is_still_one_name(self) -> None:
+        text = PARAGRAPH_BREAK_INSIDE_A_NAME
+        assert text.count("\n\n") == 1 and "U.\n\nS. Mayor" in text
+        at_break = text.index("\n\n")
+        after_second_initial = text.index("S. Mayor") + len("S.")
+        assert _ends_on_initial_run(text, at_break)
+        assert _ends_on_initial_run(text, after_second_initial)
+
+    def test_the_initials_after_a_title_are_inside_the_sentence(self) -> None:
+        assert _ends_on_initial_run("He met Mr. J.", len("He met Mr. J."))
+        assert _ends_on_initial_run("He met Mme. J.", len("He met Mme. J."))
+        assert _ends_on_initial_run("(Dr. J.)", len("(Dr. J."))
+
+    def test_a_word_that_ends_like_a_title_is_not_one(self) -> None:
+        """« letter. », « calendar. »: the letters of a title at the end of a
+        longer word do not make one."""
+        assert not _ends_on_initial_run(
+            "He read the letter. J.", len("He read the letter. J.")
+        )
+        assert not _ends_on_initial_run("He met mister. J.", len("He met mister. J."))
+
+    def test_a_closing_quote_may_stand_between_the_end_and_the_run(self) -> None:
+        assert not _ends_on_initial_run("He left.” J.", len("He left.” J."))
+        assert not _ends_on_initial_run("He left). J.", len("He left). J."))
+        assert _ends_on_initial_run("He said: “J.", len("He said: “J."))
+        assert _ends_on_initial_run("He said: “J. P.", len("He said: “J. P."))
 
 
 class TestTheUnitNoLongerEndsOnAnInitial:
@@ -161,14 +246,64 @@ class TestTheUnitNoLongerEndsOnAnInitial:
         assert not any(ENDS_ON_INITIAL.search(unit.strip()) for unit in units)
         assert not any(STARTS_WITH_RUN.match(unit.strip()) for unit in units)
 
-    def test_a_lone_initial_at_the_end_joins_the_sentence_before(self) -> None:
-        """The end of a name is not a turn of its own: it must not become a
-        unit alone."""
-        units = _units(LONE_INITIAL_AT_THE_END)
-        assert len(units) == 1
-        assert not any(
-            unit.strip() == "A." for unit in units
-        ), "a lone initial must not stand as a unit of its own"
+    def test_a_lone_initial_at_the_end_closes_no_sentence(self) -> None:
+        """A single initial after a sentence end is, by its form, a label that
+        opens a turn with nothing in it: it stays alone, as every label does
+        (#3623), and the sentence before it is left as it was cut."""
+        assert _split_sentences(LONE_INITIAL_AT_THE_END) == [
+            "The council met the officer in the hall of the building.",
+            "A.",
+        ]
+        units = [unit.strip() for unit in _units(LONE_INITIAL_AT_THE_END)]
+        assert [unit for unit in units if ENDS_ON_INITIAL.search(unit)] == ["A."]
+        assert "The council met the officer in the hall of the building." in units
+
+
+class TestARunInsideASentenceAndARunThatOpensOne:
+    """The defect exists only when the run stands INSIDE a sentence. The two
+    shapes the first version of the repair got wrong."""
+
+    def test_an_interview_written_with_initials_keeps_its_turns(self) -> None:
+        assert _split_sentences(INTERVIEW_WITH_INITIALS) == [
+            "Q. Did you see it?",
+            "A. No.",
+            "Q. Was it dark?",
+            "A. Yes, it was very dark in there.",
+        ]
+
+    def test_a_run_that_opens_a_sentence_is_read_by_the_label_path(self) -> None:
+        assert _split_sentences(RUN_OPENING_A_SENTENCE) == [
+            "The vote was long.",
+            "J. P. Harbour did not think the plan would hold for long.",
+        ]
+
+    def test_the_initials_after_a_title_are_one_name(self) -> None:
+        assert _split_sentences(NAME_AFTER_A_TITLE) == [NAME_AFTER_A_TITLE]
+
+    def test_a_capital_that_is_not_an_initial_is_read_the_same_way(self) -> None:
+        """« plan B. »: the same form, read the same way."""
+        assert _split_sentences(LETTER_OF_A_PLAN) == [LETTER_OF_A_PLAN]
+
+
+class TestTheCostDoesNotGrowWithWhatPrecedes:
+    """The panel holds a document of 179,000 characters, and ``unit_cut.py``
+    hands whole blocks to the splitter. The first version of the rule gave the
+    whole prefix to ``search`` at every sentence end, so its cost grew with
+    the square of the length: measured on 02/01, twice the length took four
+    times longer. The rule now walks back from the cut."""
+
+    def test_a_million_characters_are_read_in_under_thirty_seconds(self) -> None:
+        text = LONG_PARAGRAPH * LONG_TEXT_REPEATS
+        assert len(text) >= 1_000_000
+        started = time.perf_counter()
+        sentences = _split_sentences(text)
+        elapsed = time.perf_counter() - started
+        assert elapsed < 30, f"a million characters took {elapsed:.1f} s"
+        assert len(sentences) == 3 * LONG_TEXT_REPEATS
+
+    def test_no_word_of_the_long_text_is_lost(self) -> None:
+        text = LONG_PARAGRAPH * LONG_TEXT_REPEATS
+        assert " ".join(_split_sentences(text)).split() == text.split()
 
 
 class TestWhatTheRepairLeavesAlone:
@@ -207,6 +342,10 @@ class TestWhatTheRepairLeavesAlone:
             NAME_THEN_A_REAL_END,
             UNIT_ENDING_ON_AN_INITIAL,
             PARAGRAPH_BREAK_INSIDE_A_NAME,
+            INTERVIEW_WITH_INITIALS,
+            RUN_OPENING_A_SENTENCE,
+            NAME_AFTER_A_TITLE,
+            LETTER_OF_A_PLAN,
             LONE_INITIAL_AT_THE_END,
         ):
             assert " ".join(_split_sentences(text)).split() == text.split()
