@@ -648,6 +648,82 @@ def whose_move(f: Record) -> str:
     return f"{said} ({name})" if name else said
 
 
+_TREE_CHILD_CONTEXT = re.compile(
+    r"\b(?:(?:aucun(?:e|s)?(?:\s+des)?|les|ses|son|un)\s+|l['’])"
+    r"(?:enfants?|children|child)\b",
+    re.IGNORECASE,
+)
+
+
+def reader_fallacy_reason(value: Any) -> str:
+    """Remove the recorder's trace and navigation commentary, not the finding."""
+    text = reason_of(value)
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        # A navigation preamble may be followed by the actual explanation.
+        # Retain the explanation, rather than dropping the whole sentence.
+        preamble = re.match(
+            r"^aucun des enfants ne s['’]applique mieux\s*:\s*(.+)$",
+            sentence,
+            re.I,
+        )
+        if preamble:
+            explanation = preamble.group(1)
+            kept.append(explanation[0].upper() + explanation[1:])
+            continue
+        trailing_category = re.search(
+            r",\s*non\s+d['’](?:une?\s+[^.!?]+?\s+ou\s+d['’])?"
+            r"une autre sous.catégorie listée[.!?]?$",
+            sentence,
+            re.I,
+        )
+        if trailing_category:
+            kept.append(
+                sentence.removesuffix(trailing_category.group()).rstrip(" ,;") + "."
+            )
+            continue
+        child_navigation = _TREE_CHILD_CONTEXT.search(sentence) and re.search(
+            r"plus sp[ée]cifi|plus pr[ée]cis|sous.cas|niveau|taxonomie|"
+            r"n[œo]ud|instanci",
+            sentence,
+            re.I,
+        )
+        if not child_navigation or not re.search(
+            r"\b(?:ne\s+)?(?:décrit|décrivent|précise|s['’]applique(?:nt)?|"
+            r"instanci\w*)\b",
+            sentence,
+            re.I,
+        ):
+            # Child references and taxonomy terms alone do not establish that
+            # the sentence is navigation rather than part of the argument.
+            kept.append(sentence)
+            continue
+        # When navigation is only a trailing subordinate clause, retain the
+        # finding that precedes it rather than discarding the whole sentence.
+        parts = re.split(
+            r"[,;]\s*(?:sans que|alors que|et aucun|et non de|que ses)\b",
+            sentence,
+            maxsplit=1,
+            flags=re.I,
+        )
+        if len(parts) == 2:
+            prefix, suffix = parts
+            if re.search(r"[,;:]", suffix) or re.match(
+                r"\s*aucun(?:e|s)?\b.*\benfants?\b", prefix, re.I
+            ):
+                # A later clause may carry the actual argument. Do not silently
+                # discard it just because the intervening words mention a tree.
+                kept.append(sentence)
+            elif prefix.strip():
+                kept.append(prefix.rstrip(" ,;") + ".")
+        elif re.search(r"[;:]", sentence):
+            # The clause following the navigation may be the finding itself.
+            kept.append(sentence)
+    # The heuristic cannot establish that an entire recorded reason is merely
+    # navigation. Keep it rather than reporting a recorded reason as missing.
+    return " ".join(kept) or text
+
+
 def fallacy_line(f: Record) -> str:
     """One fallacy, as the map prints it: its type, whose it is, its reason."""
     family, who = one_line(f.get("family")), whose_move(f)
@@ -659,7 +735,7 @@ def fallacy_line(f: Record) -> str:
     return (
         f"- Sophisme relevé — {one_line(f.get('type'))} "
         f"({' ; '.join(k for k in known if k)}) : "
-        f"{head_sentences(reason_of(f.get('justification')), REASON_CAP)}"
+        f"{head_sentences(reader_fallacy_reason(f.get('justification')), REASON_CAP)}"
     )
 
 
@@ -927,9 +1003,10 @@ def greedy(
     return chosen, part, skeleton
 
 
-def fill(
+def fill_with_selection(
     sp: Record, mv: list[Record], outcomes: Record, budget: int
-) -> tuple[str, int, dict[str, list[int]]]:
+) -> tuple[str, int, dict[str, list[int]], set[Candidate]]:
+    """Render the map and return the exact candidates whose details it prints."""
     cands = candidates(mv, min(len(outcomes["fallacy"]), UNPLACED_NAMED))
     chosen, part, skeleton = greedy(sp, mv, outcomes, budget, cands, False)
     lb_fait = [c for c in cands if c[0] == "fait" and not is_narr(mv[c[1]])]
@@ -945,6 +1022,14 @@ def fill(
         t = kinds.setdefault(c[0], [0, 0])
         t[1] += 1
         t[0] += c in chosen
+    return part, skeleton, kinds, chosen
+
+
+def fill(
+    sp: Record, mv: list[Record], outcomes: Record, budget: int
+) -> tuple[str, int, dict[str, list[int]]]:
+    """Render the map, preserving the established three-value interface."""
+    part, skeleton, kinds, _ = fill_with_selection(sp, mv, outcomes, budget)
     return part, skeleton, kinds
 
 

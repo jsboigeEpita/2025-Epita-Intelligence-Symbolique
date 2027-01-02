@@ -379,7 +379,10 @@ class TestTheReportCarriesTheAnnex:
     def test_nothing_refused_no_annex(self) -> None:
         document = render_spectacular_restitution(_report_state([]), "doc_X").markdown
         assert REFUSED_ANNEX_TITLE not in document
-        assert document.count("<details>") == 1
+        # A separate fold now lists the recorded fallacies, independently of
+        # whether a formal finding was refused.
+        assert document.count("<details>") == 2
+        assert "<summary>Sophismes relevés, passage par passage</summary>" in document
 
     def test_the_annex_does_not_move_the_report_verdict(self) -> None:
         state = _report_state([["arg_7", "arg_8"]])

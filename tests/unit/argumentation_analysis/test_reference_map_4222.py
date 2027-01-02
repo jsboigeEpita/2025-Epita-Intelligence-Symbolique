@@ -10,6 +10,7 @@ from argumentation_analysis.reporting.restitution.pipeline_adapter import (
 )
 from argumentation_analysis.reporting.restitution.reference_map import (
     fill,
+    fill_with_selection,
     join,
     render_forms,
     report_boundaries,
@@ -126,6 +127,16 @@ def test_frozen_measured_map_and_two_assembled_forms():
         "- Sophisme relevé — introuvable (confiance du détecteur : 0,9 — lecture "
         "ferme) :"
     ).encode()
+    import copy
+
+    reading = copy.deepcopy(sp)
+    movements, _, _, unplaced = join(state, reading)
+    rendered, skeleton, kinds, selected = fill_with_selection(
+        reading, movements, unplaced, 100000
+    )
+    assert (rendered, skeleton, kinds) == fill(reading, movements, unplaced, 100000)
+    assert ("fal", 0, 0) in selected
+    assert "Une justification." in rendered
     # So does the opening (#4322): it says once, before the first objection,
     # what the lines of the map no longer say one by one.
     old_opening = "puis ce que l'analyse y relève.".encode()

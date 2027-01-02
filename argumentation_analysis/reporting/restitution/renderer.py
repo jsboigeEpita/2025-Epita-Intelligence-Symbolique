@@ -122,6 +122,7 @@ class RestitutionReportRenderer:
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
         reading_ledger: Optional[Sequence[str]] = None,
         map_builder: Optional[Callable[[int], str]] = None,
+        fallacy_annex_builder: Optional[Callable[[], str]] = None,
     ) -> RenderedReport:
         """Render the full restitution report.
 
@@ -245,6 +246,9 @@ class RestitutionReportRenderer:
             budget = act3_start + closing.start() if closing else len(body)
             body = map_builder(budget) + body
 
+        # The map has now selected its details; build the inventory once.
+        fallacy_annex = fallacy_annex_builder() if fallacy_annex_builder else ""
+
         # assemble the final document
         doc = self._assemble(
             acts,
@@ -255,6 +259,7 @@ class RestitutionReportRenderer:
             contract_findings,
             refused_findings,
             reading_ledger,
+            fallacy_annex=fallacy_annex,
         )
         # The page decodes entities into text nodes; count the same visible text.
         issue_count = len(_ISSUE_NUMBER_RE.findall(html.unescape(doc)))
@@ -268,6 +273,7 @@ class RestitutionReportRenderer:
             refused_findings,
             reading_ledger,
             issue_count=issue_count,
+            fallacy_annex=fallacy_annex,
         )
         return RenderedReport(markdown=doc, verdict=verdict)
 
@@ -284,6 +290,7 @@ class RestitutionReportRenderer:
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
         reading_ledger: Optional[Sequence[str]] = None,
         issue_count: Optional[int] = None,
+        fallacy_annex: str = "",
     ) -> str:
         source = (acts.source_id or "corpus_anonyme").strip()
         parts: list[str] = []
@@ -333,6 +340,8 @@ class RestitutionReportRenderer:
         annex = render_refused_annex(refused_findings or [])
         if annex:
             parts.append(annex)
+        if fallacy_annex:
+            parts.append(fallacy_annex)
 
         return "\n".join(parts).rstrip() + "\n"
 
@@ -381,6 +390,7 @@ def render_restitution_report(
     refused_findings: Optional[Sequence[RefusedFinding]] = None,
     reading_ledger: Optional[Sequence[str]] = None,
     map_builder: Optional[Callable[[int], str]] = None,
+    fallacy_annex_builder: Optional[Callable[[], str]] = None,
 ) -> RenderedReport:
     """Shorthand entry point: render a restitution report in one call.
 
@@ -400,4 +410,5 @@ def render_restitution_report(
         refused_findings=refused_findings,
         reading_ledger=reading_ledger,
         map_builder=map_builder,
+        fallacy_annex_builder=fallacy_annex_builder,
     )

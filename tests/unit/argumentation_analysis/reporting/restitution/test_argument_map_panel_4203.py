@@ -336,7 +336,10 @@ def test_the_printed_card_is_the_one_the_report_route_prints():
     inserted = render_forms(acts_text, st, st["argument_map_reading"])["long"]
     card = inserted[a : len(inserted) - (len(acts_text) - a)]
     assert card.index(CARD_HEADING) == 0 and "Sophisme relevé" in card
-    assert _card_of(st).rstrip() == card.rstrip()
+    printed = _card_of(st).rstrip()
+    pointer = "Les sophismes enregistrés figurent dans l'annexe repliée."
+    assert printed.endswith(pointer)
+    assert printed[: -len(pointer)].rstrip() == card.rstrip()
     assert len(card) <= map_budget(b - a)  # #4275: 1.5 times the acts
 
 
