@@ -93,9 +93,11 @@ class TestExternalModalSolverRestoresTheSetting:
             # KB (no-translation guard) — provide a translated KB explicitly
             # so the test exercises the SPASS → Tweety fallback it was
             # written for, not the no-translation exit.
+            # #4454: and a base that holds a modal operator — without one the
+            # lane calls no solver at all.
             result = await invoke_callables._invoke_external_modal_solver(
                 "[](p => q)",
-                {"phase_modal_output": {"formulas": ["p", "q"]}},
+                {"phase_modal_output": {"formulas": ["[](p => q)", "p"]}},
             )
 
         # The call completed via the Tweety fallback — the witness is not
@@ -128,7 +130,7 @@ class TestExternalModalSolverRestoresTheSetting:
             # valid formula (no-translation guard, anti-pendule).
             result = await invoke_callables._invoke_external_modal_solver(
                 "[](p => q)",
-                {"phase_modal_output": {"formulas": ["p", "q"]}},
+                {"phase_modal_output": {"formulas": ["[](p => q)", "p"]}},
             )
 
         assert result["solver"] == "spass"

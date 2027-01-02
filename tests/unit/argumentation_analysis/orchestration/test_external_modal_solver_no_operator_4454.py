@@ -13,7 +13,7 @@ the state writer writes nothing for that answer.
 
 The two other lines of the table — a base that DOES carry an operator, decided
 True and decided False — need the JVM and live in
-``tests/integration/test_external_modal_solver_decides_4454.py``.
+``tests/integration/orchestration/test_external_modal_solver_decides_4454.py``.
 
 This witness needs no JVM and no model: the whole point is that no solver is
 called. Privacy HARD: synthetic atoms only (``type(rain)``, ``type(wet)``),
