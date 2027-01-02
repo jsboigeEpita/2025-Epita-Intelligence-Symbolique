@@ -3096,7 +3096,7 @@ async def _invoke_debate_analysis(
                         _deb_state, _deb_selection.priority_taken
                     ),
                 )
-                _deb_units = _deb_selection.selected
+                _deb_units = list(_deb_selection.selected)
             else:
                 _deb_units = merged_population_units(None, raw_arguments[:6])
 
