@@ -157,7 +157,9 @@ def render_fallacy_annex(
             )
         )
         if detailed and reason:
-            label += f" — raison présentée dans la carte ({where})."
+            label += (
+                f" — raison présentée dans la carte (classement de la carte : {where})."
+            )
         else:
             label += f" — {reason}" if reason else " — raison non enregistrée."
         verdict = outcomes.get(target_id) if isinstance(target_id, str) else None

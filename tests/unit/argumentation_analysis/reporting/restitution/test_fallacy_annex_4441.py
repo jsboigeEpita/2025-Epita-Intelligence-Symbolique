@@ -73,7 +73,10 @@ def test_quote_position_does_not_inherit_a_different_map_placement():
     ]
     result = render_fallacy_annex(state, movements, {}, {("fal", 0, 0)})
     assert "**Mouvement 2**" in result
-    assert "raison présentée dans la carte (mouvement 1)" in result
+    assert (
+        "raison présentée dans la carte (classement de la carte : mouvement 1)"
+        in result
+    )
 
 
 def test_repeated_quote_uses_verified_provenance_or_stays_unplaced():
@@ -191,7 +194,10 @@ def test_coverage_review_refers_to_the_exact_selected_map_entry():
     movements = [{"start": 0, "fallacies": review_fallacies(item)}]
     result = render_fallacy_annex(state, movements, {}, {("fal", 0, 0)})
     assert "**Fausse cause**" in result
-    assert "raison présentée dans la carte (mouvement 1)" in result
+    assert (
+        "raison présentée dans la carte (classement de la carte : mouvement 1)"
+        in result
+    )
     assert "Le lien causal n'est pas établi." not in result
 
 
