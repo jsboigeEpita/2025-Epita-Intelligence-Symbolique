@@ -679,7 +679,14 @@ class TestPerformanceComparison:
         solutions_2 = []
         solutions_3 = []
 
-        for i in range(5):  # 5 instances de chaque
+        # #3346: the secret solution is drawn by unseeded random.choice over
+        # 27 equally likely outcomes, and over 5 draws the old
+        # `>= 3 distinct` assertion failed by chance ~0.10 % of runs
+        # (measured on this seat: 5 failures in 5000 draws) — it reddened
+        # the gate of an unrelated PR (run 53225360439). Over 50 draws,
+        # P(≤ 2 distinct of 27) ≈ 351 · (2/27)⁵⁰ ≈ 10⁻³¹: the same
+        # assertion stops being luck and starts measuring diversity.
+        for i in range(50):  # 50 instances de chaque (mesuré : ~0.003 s)
             # Workflow 2-agents
             state_2 = EnqueteCluedoState(
                 nom_enquete_cluedo=f"Quality Test 2-Agents {i}",
@@ -724,11 +731,13 @@ class TestPerformanceComparison:
         )
 
         # Toutes les solutions devraient être valides
-        assert valid_solutions_2 == 5
-        assert valid_solutions_3 == 5
+        assert valid_solutions_2 == 50
+        assert valid_solutions_3 == 50
 
-        # La diversité devrait être présente (génération aléatoire)
-        assert unique_solutions_2 >= 3  # Au moins 3 solutions différentes sur 5
+        # La diversité devrait être présente (génération aléatoire) —
+        # seuil inchangé (#3346 : pas d'abaissement), échantillon porté à 50
+        # pour que l'échec par hasard disparaisse.
+        assert unique_solutions_2 >= 3
         assert unique_solutions_3 >= 3
 
 
