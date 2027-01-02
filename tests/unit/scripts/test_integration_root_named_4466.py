@@ -45,12 +45,28 @@ INTEGRATION = REPO / "tests" / "integration"
 # An entry has no state. A change that moves a file into a directory the gate
 # runs is merged whole, so it removes the entry in the same commit: there is
 # no "closing" to tolerate between the two.
+# #4468 (coordinator's decision, 02/01): the directory entry became one entry
+# per file that stayed, with the reason it stayed. Measured in the gate's
+# environment (the lock env, the gate's filter, no browser, no built page),
+# each file alone: the four files that moved to ``tests/integration/services/``
+# pass there; the two below are the ones that could not.
 KNOWN_GAPS = {
-    "tests/integration/webapp/": {
+    "tests/integration/webapp/test_playwright_integration.py": {
         "reason": (
-            "the seven test files of this directory are not in the gate's "
-            "pytest line; naming it there is the user's perimeter (#1867), so "
-            "the decision is not taken here"
+            "launches a real browser: the gate's runner has no binary for the "
+            "Playwright version the lock pins, the workflow installs none, and "
+            "the test fails instead of skipping when it is missing (#2330, by "
+            "design) — naming it would redden the gate; its second test needs "
+            "no browser and stays with it"
+        ),
+        "carried_by": "#4468",
+    },
+    "tests/integration/webapp/test_port_failover_integration.py": {
+        "reason": (
+            "boots the live backend twice (JVM included): 63 s of tests "
+            "measured in the gate's environment on 02/01, above the minute the "
+            "decision of #4468 allows for a move; the four other files that "
+            "need no browser moved to tests/integration/services/"
         ),
         "carried_by": "#4468",
     },

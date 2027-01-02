@@ -1,6 +1,11 @@
 import pytest
 from pathlib import Path
 
+# #4468: four of the six test files of this directory moved to
+# tests/integration/services/, which the gate runs. Their conftest imports
+# the two fixtures below from here — they are defined once, in the directory
+# of the tests that stayed (the browser test and the port failover test).
+
 
 @pytest.fixture
 def webapp_config():
