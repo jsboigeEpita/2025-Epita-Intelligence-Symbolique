@@ -70,7 +70,7 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
     def cell(value: Any) -> str:
         return html.escape(str(value)).replace("|", "&#124;").replace("\n", " ")
 
-    def scalar(value: Any) -> str:
+    def scalar(value: Any, field: str = "") -> str:
         if value is None:
             return "non enregistré"
         if isinstance(value, bool):
@@ -78,20 +78,24 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
         if isinstance(value, str):
             if value in refs:
                 return f"option {refs[value]}"
-            return cell(_VALUES.get(value, value))
+            return cell(
+                _VALUES.get(value, value)
+                if field in {"status", "engine", "cut"}
+                else value
+            )
         return cell(value)
 
-    def describe(value: Any) -> str:
+    def describe(value: Any, field: str = "") -> str:
         if isinstance(value, dict):
             if not value:
                 return "aucun"
             return "; ".join(
-                f"{cell(_LABELS.get(str(k), str(k)))} : {describe(v)}"
+                f"{cell(_LABELS.get(str(k), str(k)))} : {describe(v, str(k))}"
                 for k, v in value.items()
             )
         if isinstance(value, list):
-            return " ; ".join(describe(v) for v in value) if value else "aucun"
-        return scalar(value)
+            return " ; ".join(describe(v, field) for v in value) if value else "aucun"
+        return scalar(value, field)
 
     lines = [
         "### Calcul de gouvernance (préférences supposées)",

@@ -39,6 +39,17 @@ def test_options_are_named_once_and_ballot_references_and_results_survive():
     assert "| Participant |" in text
 
 
+def test_status_words_in_recorded_preferences_are_not_reinterpreted():
+    vote = {
+        "preferences": {"Alice": ["ok", "capped"]},
+        "game": {"status": "ok", "winner": "capped"},
+    }
+    text = "\n".join(strategic_vote_section(vote))
+    assert "ok ; capped" in text
+    assert "état : calcul effectué" in text
+    assert "option retenue : capped" in text
+
+
 def test_unexpected_vote_shapes_remain_visible():
     vote = {
         "preferences": "not a ballot",
