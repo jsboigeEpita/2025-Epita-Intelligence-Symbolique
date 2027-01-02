@@ -24,7 +24,7 @@
 ## Points d'entrée valides
 
 - Production : [`scripts/orchestration/pipelines/run_web_e2e_pipeline.py:29`](../../scripts/orchestration/pipelines/run_web_e2e_pipeline.py) — importe `UnifiedWebOrchestrator` ;
-- Tests : `tests/fixtures/integration_fixtures.py:667`, `tests/integration/webapp/test_full_webapp_lifecycle.py:9`, `tests/unit/webapp/` (4 fichiers).
+- Tests : `tests/fixtures/integration_fixtures.py:667`, `tests/integration/services/test_full_webapp_lifecycle.py:9` (depuis #4468), `tests/unit/webapp/` (4 fichiers).
 
 ## Amont / aval
 
@@ -33,7 +33,7 @@
 
 ## Statut d'intégration
 
-**actif** — testé unitairement (33 tests, 7 fichiers sous `tests/unit/webapp/`, dont des gardes récentes #1853/#1857/#1861 ; dernier commit fonctionnel #1857/#1858). **Nuance CI** : `ci.yml` inclut `tests/unit/` mais **pas** `tests/integration/webapp/` — le cycle d'intégration complet est local.
+**actif** — testé unitairement (33 tests, 7 fichiers sous `tests/unit/webapp/`, dont des gardes récentes #1853/#1857/#1861 ; dernier commit fonctionnel #1857/#1858). **Nuance CI** : `ci.yml` inclut `tests/unit/` et, depuis #4468, les quatre fichiers d'intégration de ce module passés sous `tests/integration/services/` (cycle de vie du backend, isolation des journaux, signaux) ; **pas** `tests/integration/webapp/`, où restent le test qui lance un vrai navigateur et celui des deux démarrages du backend — la table de la garde #4466 en dit la raison, fichier par fichier.
 
 ## Artefacts et lecteurs
 
@@ -45,7 +45,7 @@
 conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/webapp/ -v
 ```
 
-33 tests, 7 fichiers (`test_uvicorn_targets_live_1853.py`, `test_health_endpoint_decider_1857.py`, `test_wait_for_backend_key_decides_1861.py`, `test_frontend_manager.py`…). Intégration (locale) : `tests/integration/webapp/test_full_webapp_lifecycle.py`.
+33 tests, 7 fichiers (`test_uvicorn_targets_live_1853.py`, `test_health_endpoint_decider_1857.py`, `test_wait_for_backend_key_decides_1861.py`, `test_frontend_manager.py`…). Intégration : `tests/integration/services/test_full_webapp_lifecycle.py` (dans la gate depuis #4468).
 
 ## Frères et parent
 
@@ -57,5 +57,5 @@ Parent : [`../README.md`](../README.md) — ne mentionne pas `webapp/`. Docs dé
 - ~~**double orchestrateur homonyme** : `scripts/apps/webapp/unified_web_orchestrator.py` (970 l.) définit aussi `UnifiedWebOrchestrator`~~ **Corrigé (#2117)** : le jumeau scripts/ est renommé `WebAppValidationOrchestrator` (rôle vérification/E2E, config ancrée au module) ; le nom `UnifiedWebOrchestrator` reste porté par ce module canonique. `tests/e2e/web_interface/validate_jtms_web_interface.py`, qui construisait `args=` (contrat canonique) via l'import du jumeau, importe désormais ce module.
 - copies de `webapp_config.yml` : chacune a son consommateur mesuré post-#2117 — `argumentation_analysis/webapp/config/` (défaut CLI canonique), `config/` racine (`validate_migration.py`, e2e `test_interfaces_integration.py`, rapport refactoring), `scripts/apps/webapp/config/` (défaut ancré de `WebAppValidationOrchestrator`) ;
 - ~~docstring périmée : `orchestrator.py:615` « backend **Flask** »~~ **Corrigé (#2117)** : FastAPI (#1853) ;
-- 3 fichiers de test **vides** (0 octet) dans `tests/integration/webapp/` (`test_playwright_integration.py`, `test_port_failover_integration.py`, `test_signal_handling.py` — jamais remplis depuis le commit initial) — hors grain #2117 ;
+- ~~3 fichiers de test **vides** (0 octet) dans `tests/integration/webapp/` (`test_playwright_integration.py`, `test_port_failover_integration.py`, `test_signal_handling.py` — jamais remplis depuis le commit initial)~~ remplis depuis (#2330, #2334) ; `test_signal_handling.py` a quitté le répertoire pour `tests/integration/services/` (#4468) ;
 - ~~`:1841-1842` : `asyncio.get_event_loop()` + `run_until_complete`~~ **Corrigé (#2117)** : `asyncio.run`. Résidu latent découvert, non corrigé : `_setup_signal_handlers` (:669, appelé en `__init__`) utilise `get_running_loop()` — construction hors boucle sur non-Windows lèverait `RuntimeError` (invisible en CI Windows).
