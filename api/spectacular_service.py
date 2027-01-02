@@ -30,8 +30,10 @@ rankings, bipolar, belief revision) wait: a section without a reader's
 question behind it is not drawn. The two solvers of beliefs answer two
 questions of their own since #4349 (queue row 411) — which argument is set
 aside, by whom, and what falls with it; what the run recorded of the sets of
-arguments accepted together, which is **reported and not shown** (the sets
-say nothing of the text).
+arguments accepted together. Of these, one says something of the text since
+#4370 — the set that leaves out the arguments the fallacy search flagged,
+whose arguments are shown by their words; the sets formed by rank and by
+mark are **reported and not shown** (they say nothing of the text).
 
 **Every reader reads the shape its phase really writes** — the state writers
 (``state_writers`` / ``shared_state``), not a shape remembered from another
@@ -1121,27 +1123,63 @@ def _read_set_aside_with_supports(state: Any) -> Dict[str, Any]:
     return found
 
 
+#: The engine's own names for the sets it forms (#4370): the one that accepts
+#: every argument, and the one that leaves out the arguments the fallacy
+#: search flagged.
+_WHOLE_SET = "h_full_trust"
+_FLAGGED_LEFT_OUT = "h_fallacy_excluded"
+
+#: The sets the engine forms by rank and by mark — all but the last, the best
+#: marked, the first alone. What they conclude rests on the place of an
+#: argument in the text, not on what it says: the page says so instead of
+#: drawing them.
+_RANK_SETS = (
+    "Les ensembles formés par rang et par note — tous sauf le dernier, les "
+    "mieux notés, le premier seul — ne sont pas montrés : ce qu'ils en "
+    "concluent s'appuie sur la place des arguments dans le texte, non sur ce "
+    "qu'ils disent."
+)
+
+
+def _ensemble_of(
+    records: List[Dict[str, Any]], hypothesis_id: str
+) -> Optional[Dict[str, Any]]:
+    """The set the engine named, among the ones the run recorded."""
+    for record in records:
+        if str(record.get("hypothesis_id", "")) == hypothesis_id:
+            return record
+    return None
+
+
+def _atms_record(state: Any) -> Dict[str, Any]:
+    """The ATMS phase's own coverage record, as the step wrote it."""
+    coverage = _get(state, "analysis_coverage", {})
+    if not isinstance(coverage, dict):
+        return {}
+    entry = coverage.get("atms")
+    return entry if isinstance(entry, dict) else {}
+
+
+def _others(number: int) -> str:
+    """What is left of a set, in the page's words."""
+    return "l'autre" if number == 1 else f"les {number} autres"
+
+
+def _retained(number: int) -> str:
+    """The arguments the step took, in the page's words."""
+    if number == 1:
+        return "l'argument retenu"
+    return f"les {number} arguments retenus"
+
+
 def _ensembles_constat(count: int, size: int, held: int, failed: int) -> str:
-    """What the run recorded of « accepting these arguments together », and why
-    none of it is shown — in the reader's words.
+    """What the run recorded of « accepting these arguments together », and
+    whose label a set that contradicts itself names — in the reader's words.
 
-    An artefact is reported, not shown (queue row 411 of #4349). Read by hand
-    on every state recorded on the seat (31/12 — 183 files, 145 of them
-    carrying sets): the sets are formed by rank and by mark — every argument,
-    every one but the last, the best marked, the first alone — and what a set
-    derives rests on the rank of an argument in the text, not on what it
-    says. The set meant to leave out the arguments a fallacy was placed on
-    was never produced (0 of the 453 sets recorded): its target is compared
-    with the arguments' **words**, while the fallacy names its target by its
-    **id**. So these sets say nothing of the text, and the page says so
-    instead of drawing them. ``test_the_producer_still_forms_the_sets_by_rank_and_by_mark``
-    goes red when the producer stops forming them that way: the sentence is
-    then wrong, and this reader is the one to revisit.
-
-    And a set that contradicts itself does so for one recorded reason
-    (129 of the 129 recorded): it accepts an argument **our own** search
-    flagged. The sentence says so when a set does — a count alone would let
-    the text take the blame for our label.
+    A set that contradicts itself does so for one recorded reason (129 of
+    the 129 recorded): it accepts an argument **our own** search flagged. The
+    sentence says so when a set does — a count alone would let the text take
+    the blame for our label.
     """
     noun = "ensemble" if count == 1 else "ensembles"
     sentence = f"L'analyse a essayé {count} {noun} d'arguments acceptés ensemble"
@@ -1170,29 +1208,171 @@ def _ensembles_constat(count: int, size: int, held: int, failed: int) -> str:
             parts.append(f"{failed} se contredisent")
         if parts:
             sentence += " : " + ", ".join(parts)
+    sentence += "."
     if failed:
         sentence += (
-            ". Un ensemble ne se contredit ici que parce qu'il accepte un "
-            "argument que notre recherche de sophismes a signalé"
+            " Un ensemble ne se contredit ici que parce qu'il accepte un "
+            "argument que notre recherche de sophismes a signalé."
         )
+    return sentence
+
+
+def _ensembles_flagged_sentence(state: Any, records: List[Dict[str, Any]]) -> str:
+    """What the run recorded of the set that leaves out the arguments the
+    fallacy search flagged — #4370.
+
+    The step records on the state which of the arguments it took its own
+    search flagged (``flagged_unit_ids``), and forms the set without them
+    when one of them is among the arguments it took and one is left. The
+    reader reads that record and the set the step wrote; it does not
+    re-derive the rule from the state's records (the first six detections,
+    in the step's own order): a reader that re-derived it would answer a
+    question the run was never asked.
+
+    Five cases, all said: the set was formed (how many of the arguments
+    taken were flagged, how many are left, whether they hold, and whether
+    the whole set holds), none of the arguments taken was flagged, all of
+    them were, the search flagged one and no set was formed (their names
+    coincide), or the run recorded none of it — a run made before the step
+    said it. An absence is named, never filled.
+    """
+    record = _atms_record(state)
+    taken = record.get("unit_ids")
+    size = len(taken) if isinstance(taken, list) else None
+    flagged = record.get("flagged_unit_ids")
+    count = len(flagged) if isinstance(flagged, list) else None
+    excluded = _ensemble_of(records, _FLAGGED_LEFT_OUT)
+    whole = _ensemble_of(records, _WHOLE_SET)
+
+    if size is None and whole is not None:
+        assumptions = whole.get("assumptions")
+        if isinstance(assumptions, list):
+            size = len(assumptions)
+    remaining: Optional[int] = None
+    holds: Optional[bool] = None
+    if excluded is not None:
+        assumptions = excluded.get("assumptions")
+        remaining = len(assumptions) if isinstance(assumptions, list) else None
+        measured = excluded.get("coherent")
+        holds = measured if isinstance(measured, bool) else None
+
+    if size == 1:
+        none = "L'argument retenu n'est signalé par notre recherche de sophismes"
+        every = "Notre recherche de sophismes signale l'argument retenu"
+        some = ""
+    elif size is not None:
+        none = (
+            f"Aucun des {size} arguments retenus n'est signalé par notre "
+            "recherche de sophismes"
+        )
+        every = f"Notre recherche de sophismes signale les {size} arguments retenus"
+        some = (
+            f"Notre recherche de sophismes signale {count} des {size} arguments "
+            "retenus"
+        )
+    else:
+        none = "Aucun argument retenu n'est signalé par notre recherche de sophismes"
+        every = f"Notre recherche de sophismes signale {_retained(count or 0)}"
+        some = every
+
+    if excluded is None:
+        if count is None:
+            return (
+                "Cette analyse n'a pas dit quels arguments retenus notre "
+                "recherche de sophismes a signalés."
+            )
+        if count == 0:
+            return none + " : il n'y a rien à laisser de côté."
+        if size is not None and count >= size:
+            return every + " : il ne reste aucun ensemble à accepter ensemble."
+        them = "le" if count == 1 else "les"
+        return (
+            some
+            + f", mais l'analyse n'a pas formé d'ensemble qui {them} laisse de côté."
+        )
+
+    if count == 0:
+        sentence = none
+    else:
+        head = some if some else every
+        if remaining is None:
+            # What the set holds was not recorded as a list: nothing more is said.
+            sentence = head + "."
+        elif not remaining:
+            sentence = head + " : il ne reste aucun ensemble à accepter ensemble."
+        else:
+            if holds is True:
+                verb = (
+                    "ne se contredit pas"
+                    if remaining == 1
+                    else "ne se contredisent pas"
+                )
+            elif holds is False:
+                verb = "se contredit" if remaining == 1 else "se contredisent"
+            else:
+                verb = "reste" if remaining == 1 else "restent"
+            if count is not None:
+                pronoun = "lui" if count == 1 else "eux"
+                sentence = f"{head} ; sans {pronoun}, {_others(remaining)} {verb}."
+            else:
+                sentence = (
+                    "Sans les arguments que notre recherche de sophismes a signalés, "
+                    f"{_others(remaining)} {verb}."
+                )
+    if whole is not None:
+        whole_holds = whole.get("coherent")
+        if whole_holds is False:
+            sentence += " L'ensemble entier, lui, se contredit."
+        elif whole_holds is True:
+            sentence += " L'ensemble entier ne se contredit pas non plus."
     sentence += (
-        ". Aucun n'est montré : ces ensembles sont formés par rang et par note — "
-        "tous les arguments, tous sauf le dernier, les mieux notés, le premier "
-        "seul — et ce qu'ils en concluent s'appuie sur la place des arguments "
-        "dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte."
+        " Ce que ces ensembles disent du texte vient de là : ici, un ensemble "
+        "ne se contredit que s'il garde un argument signalé."
     )
     return sentence
+
+
+def _ensembles_members(
+    state: Any, records: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
+    """The arguments of the set that holds, by their own words.
+
+    #4370 — the set that leaves out the arguments the fallacy search flagged
+    is formed only when one of them is among the arguments the step took;
+    what is left then holds. The page shows what holds, by the words of the
+    arguments — never their identifiers.
+    """
+    record = _atms_record(state)
+    taken = record.get("unit_ids")
+    flagged = record.get("flagged_unit_ids")
+    if not isinstance(taken, list) or not isinstance(flagged, list):
+        return []
+    if _ensemble_of(records, _FLAGGED_LEFT_OUT) is None:
+        # No set was formed: the page shows no members, and says so.
+        return []
+    excluded_ids = {str(one) for one in flagged}
+    items: List[Dict[str, Any]] = []
+    for unit_id in taken:
+        if str(unit_id) in excluded_ids:
+            continue
+        words = _unit_statement(state, unit_id)
+        if words:
+            items.append({"argument": words})
+    return items
 
 
 def _read_ensembles(state: Any) -> Dict[str, Any]:
     """What the run recorded of the sets of arguments accepted together.
 
-    **Reported, not shown.** The reader counts — how many sets, on how many
-    arguments, how many hold — and sends one sentence. It sends none of what
-    the sets hold: their names are the engine's own (English templates), and
-    what each set derives is an artefact of our translation (see
-    ``_ensembles_constat``). The page that used to draw them (a selector of
-    sets, fed by invented data) is removed with this reader.
+    **One set is reported, the others are not drawn.** The reader counts —
+    how many sets, on how many arguments, how many hold — and says what the
+    set that leaves out the flagged arguments holds (and whether the whole
+    set holds too). The sets formed by rank and by mark are not drawn: what
+    they conclude rests on the place of an argument in the text, not on what
+    it says, and the page says so.
+
+    The members of the set that holds are sent by their own words — the
+    page shows the arguments, never their identifiers.
     """
     records = [
         record
@@ -1208,9 +1388,19 @@ def _read_ensembles(state: Any) -> Dict[str, Any]:
     ]
     held = sum(1 for record in records if record.get("coherent") is True)
     failed = sum(1 for record in records if record.get("coherent") is False)
-    return {
-        "constat": _ensembles_constat(len(records), max(sizes, default=0), held, failed)
+    found: Dict[str, Any] = {
+        "constat": " ".join(
+            [
+                _ensembles_constat(len(records), max(sizes, default=0), held, failed),
+                _ensembles_flagged_sentence(state, records),
+                _RANK_SETS,
+            ]
+        )
     }
+    members = _ensembles_members(state, records)
+    if members:
+        found["ensemble"] = members
+    return found
 
 
 #: The sections of the tab, in the order it draws them, with the fields each
@@ -1285,7 +1475,14 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
         key="ensembles",
         title="Arguments acceptés ensemble",
         capabilities=("atms_reasoning",),
-        fields=(FieldSpec("constat", "Ce que l'analyse a enregistré", "text"),),
+        fields=(
+            FieldSpec("constat", "Ce que l'analyse a enregistré", "text"),
+            FieldSpec(
+                "ensemble",
+                "Les arguments qui restent quand on écarte ceux que notre recherche signale",
+                "items",
+            ),
+        ),
         read=_read_ensembles,
     ),
     SectionSpec(

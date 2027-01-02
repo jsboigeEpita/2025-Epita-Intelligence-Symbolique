@@ -9,6 +9,7 @@ import ReportText from './ReportText';
 // #4347 — la garde est partagée : l'onglet « Spectacular » lit la même course.
 import {
   forgetReportRunId as forgetRunId,
+  formatRunDate,
   rememberReportRunId as rememberRunId,
   storedReportRunId as storedRunId,
 } from '../services/reportRun';
@@ -34,6 +35,10 @@ const ArgumentAnalyzer = () => {
   } = useAppContext();
 
   const [error, setError] = useState(null);
+  // #4395 — la date de l'analyse classique est prise quand le résultat
+  // arrive, et gardée avec lui : l'heure de la page bouge, celle du
+  // résultat non.
+  const [analysisDate, setAnalysisDate] = useState(null);
   // #4319 — le rapport lisible est une *course* : la page la demande, reçoit
   // son identifiant, puis relit son état jusqu'à ce qu'elle sache si le
   // rapport a été écrit, et pourquoi il ne l'a pas été s'il ne l'a pas été.
@@ -108,6 +113,8 @@ const ArgumentAnalyzer = () => {
         setRunGone(false);
         forgetRunId();
         const result = await analyzeText(text, options);
+        // La date est prise ici, une fois pour toutes (#4395).
+        setAnalysisDate(new Date());
         setAnalysisResult(result);
       }
     } catch (err) {
@@ -122,6 +129,7 @@ const ArgumentAnalyzer = () => {
   const loadExample = (example) => {
     updateTextInput('analyzer', example.text);
     setAnalysisResult(null);
+    setAnalysisDate(null);
     setRunId(null);
     setRunState(null);
     setRunGone(false);
@@ -132,6 +140,7 @@ const ArgumentAnalyzer = () => {
   const clearAll = () => {
     updateTextInput('analyzer', '');
     setAnalysisResult(null);
+    setAnalysisDate(null);
     setRunId(null);
     setRunState(null);
     setRunGone(false);
@@ -341,7 +350,10 @@ const ArgumentAnalyzer = () => {
           <div className="results-header">
             <h3>📖 Rapport lisible</h3>
             <div className="analysis-metadata">
-              <span>📅 {new Date().toLocaleString()}</span>
+              {/* #4395 — la date est celle de la course, pas celle de la page. */}
+              {formatRunDate(runState) && (
+                <span data-testid="report-date">📅 {formatRunDate(runState)}</span>
+              )}
             </div>
           </div>
 
@@ -395,7 +407,11 @@ const ArgumentAnalyzer = () => {
             <h3>📊 Résultats de l'analyse</h3>
             <div className="analysis-metadata">
               <span>⏱️ {analysisResult.processing_time?.toFixed(3)}s</span>
-              <span>📅 {new Date().toLocaleString()}</span>
+              {/* #4395 — la date est prise quand le résultat arrive ; un
+                  re-rendu ne la bouge pas. */}
+              {analysisDate && (
+                <span data-testid="analysis-date">📅 {analysisDate.toLocaleString()}</span>
+              )}
             </div>
           </div>
 

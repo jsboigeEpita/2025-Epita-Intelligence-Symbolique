@@ -37,6 +37,12 @@ from tests.jvm_skip_storm_signal import ventilate as _storm_ventilate
 from tests._xdist_report_serialization import (
     sanitize_report_data as _sanitize_report_data,
 )
+
+# The rule that says whether the React build still describes the sources
+# (#4399). It lives with the web app that serves the build, so that the e2e
+# fixture and the app say the same thing.
+from interface_web import frontend_build
+
 import nest_asyncio
 
 # Apply nest_asyncio early at module level to allow nested event loops
@@ -1251,7 +1257,14 @@ def _e2e_frontend_env(backend_url: str, project_root: Path, token: str = None) -
 
 def _e2e_frontend_build(project_root: Path) -> Path:
     """The ``index.html`` of the React build. Raises if there is none: the
-    build is not in git, and the app would answer 404 to every page."""
+    build is not in git, and the app would answer 404 to every page.
+
+    Raises also when the build is not the one the sources describe: a build
+    made for another seat carries an absolute API address — the browser would
+    call it directly, without the token the proxy adds — and a build older
+    than the sources is a page from another day (#4399). The message gives
+    the command that repairs it.
+    """
     index = project_root / _E2E_FRONTEND_DIR / "build" / "index.html"
     if not index.is_file():
         raise RuntimeError(
@@ -1259,6 +1272,10 @@ def _e2e_frontend_build(project_root: Path) -> Path:
             f"`npm ci` then `npm run build` in {_E2E_FRONTEND_DIR.as_posix()}; "
             "the e2e lane does (#2548)."
         )
+    frontend_dir = project_root / _E2E_FRONTEND_DIR
+    problems = frontend_build.build_problems(index.parent, frontend_dir / "src")
+    if problems:
+        raise RuntimeError(frontend_build.repair_message(problems, frontend_dir))
     return index
 
 

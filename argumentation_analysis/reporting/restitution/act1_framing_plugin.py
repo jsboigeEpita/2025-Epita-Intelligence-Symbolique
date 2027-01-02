@@ -330,10 +330,10 @@ class Act1Evidence:
     deanonymized: bool = True
     # #3377 (Epic #3374) — the TWO persona reads, consumed here instead of
     # being produced by the act. Both are MODEL KNOWLEDGE and the prompt says
-    # so block by block: ``historical_context`` dates and situates the document
-    # (the M1 gap of #2841, where the zero-shot wins), ``strategic_read``
-    # carries the configuration AND the outcome the governance engine computed
-    # from it. Empty dicts = the producer did not run or returned nothing; the
+    # so block by block: ``historical_context`` says what was at stake when the
+    # document was said (the M1 gap of #2841, where the zero-shot wins),
+    # ``strategic_read`` carries the configuration AND the outcome the
+    # governance engine computed from it. Empty dicts = the producer did not run or returned nothing; the
     # prompt then says the read is absent rather than inventing one.
     historical_context: Dict[str, Any] = field(default_factory=dict)
     strategic_read: Dict[str, Any] = field(default_factory=dict)
@@ -557,6 +557,11 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
                 f"{dating.get('model_year')} : datation incertaine, ne date pas le "
                 "texte d'après elle."
             )
+    # #4442 — where and when, coarse and from memory. Left out when a check
+    # above fired: the writer was just told to take both from the document.
+    setting = str(context.get("setting") or "").strip()
+    if setting and not lines:
+        lines.append(f"  Cadre (pays et période, de mémoire) : {setting}")
     situation = _truncate(context.get("situation", ""), OWN_SENTENCE_CAP)
     if situation and not place_refuted:
         lines.append(f"  Situation : {situation}")

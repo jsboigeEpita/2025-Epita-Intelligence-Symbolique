@@ -674,8 +674,8 @@ def setup_registry(
             capabilities=["historical_context"],
             metadata={
                 "description": (
-                    "Historien : situe le document (date, lieu, acteurs, enjeux "
-                    "d'alors) AVANT l'analyse. Savoir du modèle, étiqueté comme "
+                    "Historien : dit ce qui se jouait au moment du document, et "
+                    "pour qui, AVANT l'analyse. Savoir du modèle, étiqueté comme "
                     "tel dans l'état et dans le rendu. Lu par les traducteurs "
                     "NL→KB (nl_to_logic)."
                 )
