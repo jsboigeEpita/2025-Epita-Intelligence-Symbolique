@@ -59,6 +59,52 @@ def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch)
     assert unresolved.count("définition indisponible") == 3
 
 
+def test_same_named_readings_keep_their_distinct_paths_in_each_pair(monkeypatch):
+    monkeypatch.setattr(
+        taxonomy_loader, "taxonomy_definition", lambda name, path: f"definition {path}"
+    )
+    state = {
+        "identified_arguments": {"unit": {"text": "Invented passage"}},
+        "dung_frameworks": {
+            "f": {
+                "name": "dung_arbitration",
+                "attacks": [["a", "b"], ["c", "b"]],
+                "extensions": {
+                    "enabled": True,
+                    "candidates_provenance": [
+                        {
+                            "id": "a",
+                            "target_argument": "unit",
+                            "fallacy_type": "one",
+                            "taxonomy_path": "first",
+                        },
+                        {
+                            "id": "c",
+                            "target_argument": "unit",
+                            "fallacy_type": "one",
+                            "taxonomy_path": "second",
+                        },
+                        {
+                            "id": "b",
+                            "target_argument": "unit",
+                            "fallacy_type": "two",
+                            "taxonomy_path": "third",
+                        },
+                    ],
+                    "surviving_ids": ["a", "b"],
+                    "eliminated_ids": {"c": "b"},
+                },
+            }
+        },
+    }
+    rendered = render_appendix(state)
+    assert "definition first (one) (lecture 1)" in rendered
+    assert "definition second (one) (lecture 3)" in rendered
+    assert "one (lecture 1) et two se contestent" in rendered
+    assert "one (lecture 3) et two se contestent" in rendered
+    assert "écarte one (lecture 3) et maintient two" in rendered
+
+
 def test_ambiguous_taxonomy_meanings_are_shown_without_choosing(tmp_path, monkeypatch):
     csv_path = tmp_path / "taxonomy.csv"
     csv_path.write_text(

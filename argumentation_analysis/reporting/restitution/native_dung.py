@@ -751,6 +751,7 @@ def arbitration_note(
                 details.append(f"« {kept} » résiste à « {aside} »")
             lines.append(f"  • {where} : {' ; '.join(details)}.")
             continue
+        reading_labels: Dict[Tuple[str, str], str] = {}
         if appendix:
             # Keep each recorded pair and outcome, but state the passage and
             # each distinct reading/definition only once for this unit.
@@ -761,16 +762,27 @@ def arbitration_note(
                     for name, path in zip(slot["families"], slot["paths"]):
                         readings[(name, path)] = None
             definitions = []
-            for name, path in readings:
+            for number, (name, path) in enumerate(readings, 1):
+                ambiguous = (
+                    sum(other.casefold() == name.casefold() for other, _ in readings)
+                    > 1
+                )
+                suffix = f" (lecture {number})" if ambiguous else ""
+                reading_labels[(name, path)] = name + suffix
                 defined_names.clear()
-                definitions.append(_defined_name(name, path))
+                definitions.append(_defined_name(name, path) + suffix)
             lines.append(f"  • {where} : lectures : {_fr_list(definitions)}.")
         for key in ordered_pairs:
             if key[0] != unit:
                 continue
             slot = contests[key]
+            paths = dict(zip(slot["families"], slot["paths"]))
+
+            def label(name: str) -> str:
+                return reading_labels.get((name, paths.get(name, "")), name)
+
             fams = _fr_list(
-                slot["families"]
+                [label(name) for name in slot["families"]]
                 if appendix
                 else [
                     _defined_name(name, path)
@@ -778,9 +790,18 @@ def arbitration_note(
                 ]
             )
             if slot["aside"]:
-                aside = _fr_list(slot["aside"])
+                aside = _fr_list(
+                    [label(name) for name in slot["aside"]]
+                    if appendix
+                    else slot["aside"]
+                )
                 if slot["kept"]:
-                    benefit = f"et maintient {_fr_list(slot['kept'])}"
+                    kept_labels = (
+                        [label(name) for name in slot["kept"]]
+                        if appendix
+                        else slot["kept"]
+                    )
+                    benefit = f"et maintient {_fr_list(kept_labels)}"
                 else:
                     # Another candidate of this unit may nevertheless survive.
                     benefit = "sans maintenir l'autre lecture de ce concours"
