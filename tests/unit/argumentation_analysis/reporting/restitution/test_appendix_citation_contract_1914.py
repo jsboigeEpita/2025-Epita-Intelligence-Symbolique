@@ -30,6 +30,28 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 )
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
 
+
+def test_dimension_table_translates_recorded_labels_and_nested_status():
+    from argumentation_analysis.reporting.restitution.appendix import (
+        _reader_table_value,
+    )
+
+    assert _reader_table_value("sophismes_localises") == "sophismes localisés"
+    assert _reader_table_value("scores_qualite") == "scores de qualité"
+    assert _reader_table_value("axe_semantique") == "index sémantique"
+    assert _reader_table_value("deliberation") == "délibération"
+    assert _reader_table_value("arg_structuree") == "argumentation structurée"
+    assert _reader_table_value({"aspic_plus_reasoning": "evaluated"}) == (
+        "raisonnement ASPIC+ : évalué"
+    )
+    assert _reader_table_value({"belief_revision": "evaluated"}) == (
+        "révision des croyances : évalué"
+    )
+    assert _reader_table_value({"unknown_field": "unknown_value"}) == (
+        "unknown field : unknown value"
+    )
+
+
 _DIRECTIVE_MARKER = "RÉFÉRENCES D'ANNEXE"
 _REF_RE = re.compile(r"Annexe Dung\[[^\]\n]+\]")
 

@@ -134,6 +134,13 @@ def test_multi_extension_control_detects_swapped_legend():
         replay.multi_extension_coverage(state, broken)["multi_extension_mismatches"]
         == 1
     )
+    broken_alternative = text.replace("  - passages 2\n", "  - passages 1\n")
+    assert (
+        replay.multi_extension_coverage(state, broken_alternative)[
+            "multi_extension_mismatches"
+        ]
+        == 1
+    )
 
 
 def test_participant_row_control_detects_wrong_match(monkeypatch):

@@ -630,7 +630,10 @@ class TestTheBlockReachesTheActs:
         assert "Jeu de coalitions" not in appendix
         assert "Manipulabilité" in appendix
         assert "si l&#x27;issue se réglait aux points (Borda)" in appendix
-        assert "elector_vertu_d et elector_vertu_e" in appendix
+        assert "électeur 1 et électeur 2" in appendix
+        assert "elector_vertu_d" not in appendix and "elector_vertu_e" not in appendix
+        assert "Position synthétique deux." in appendix
+        assert "Position synthétique trois." in appendix
 
     @pytest.mark.asyncio
     async def test_the_control_passage_is_byte_identical(self, act: str) -> None:

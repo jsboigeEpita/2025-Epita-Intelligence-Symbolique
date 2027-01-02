@@ -215,6 +215,7 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
         "identified_arguments": {
             "a": {"text": "First option"},
             "b": {"text": "Other option"},
+            "c": {"text": "Third option"},
         },
         "governance_decisions": [
             {
@@ -223,9 +224,9 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
                 "winner_provenance": "vote_aggregate",
                 "vote_population": {"k": 2, "N": 8},
                 "n_methods_decided": 3,
-                "support_by_option": {"a": 2, "b": 1},
+                "support_by_option": {"a": 2, "b": 1, "c": 1},
                 "methods_by_option": {"a": ["majority"], "b": ["borda"]},
-                "consensus_protocols": {"raft": "b"},
+                "consensus_protocols": {"raft": "b", "byzantine": "a"},
                 "manipulability": {"players": ["p"], "winner": "b"},
             }
         ],
@@ -236,12 +237,78 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
     assert "3 méthodes ont décidé" in rendered
     assert "2 des 3 scrutins" in rendered
     assert "1 des 3 scrutins" in rendered
+    support_lines = [
+        line for line in rendered.splitlines() if line.startswith("Soutien de")
+    ]
+    assert len(support_lines) == 3
+    assert all("plus un protocole de consensus" in line for line in support_lines[:2])
+    assert "protocole" not in support_lines[2]
+    assert all("deux protocoles" not in line for line in support_lines)
+    assert "Protocole de consensus byzantin : « First option »" in rendered
+    assert "Protocole de consensus consensus" not in rendered
     assert "Other option (borda)" not in rendered  # passage is quoted
     assert "« Other option » (Borda)" in rendered
     assert "Méthodes pour le passage en tête : « First option » (majorité)" in rendered
     assert "Protocole de consensus Raft : « Other option »" in rendered
     assert "Manipulabilité" in rendered
     assert "pas de contenu de corpus" not in rendered
+
+
+def test_vote_annex_resolves_coalition_labels_without_changing_writer_note():
+    from argumentation_analysis.agents.core.governance.coalition_play import (
+        coalition_note,
+    )
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    decision = {
+        "method": "aggregate",
+        "winner": "arg_1",
+        "winner_provenance": "vote_aggregate",
+        "manipulability": {
+            "rule": "borda",
+            "players": ["elector_test"],
+            "report": "arg_2 > arg_1",
+            "winner": "arg_2",
+            "baseline": "arg_1",
+        },
+    }
+    state = {
+        "identified_arguments": {"arg_1": "First", "arg_2": "Second"},
+        "governance_decisions": [decision],
+    }
+    text = " ".join(vote_appendix_section(state))
+    assert "elector_test" not in text and "arg_1" not in text and "arg_2" not in text
+    assert "électeur 1" in text and "First" in text and "Second" in text
+    assert "arg_2 > arg_1" in coalition_note(decision)
+
+
+def test_coalition_resolves_missing_passage_and_keeps_ranking_order():
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    decision = {
+        "method": "aggregate",
+        "winner": "arg_1",
+        "winner_provenance": "vote_aggregate",
+        "manipulability": {
+            "rule": "borda",
+            "players": ["elector_first", "elector_second"],
+            "report": "arg_2 > arg_1",
+            "winner": "arg_2",
+            "baseline": "arg_1",
+        },
+    }
+    state = {
+        "identified_arguments": {"arg_1": "First"},
+        "governance_decisions": [decision],
+    }
+    text = " ".join(vote_appendix_section(state))
+    assert "électeur 1" in text and "électeur 2" in text
+    assert "passage non retrouvé &gt; « First »" in text
+    assert "arg_2" not in text
 
 
 def test_divergent_winner_survives_invalid_method_names():

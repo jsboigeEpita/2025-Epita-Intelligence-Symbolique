@@ -47,7 +47,7 @@ def test_the_annex_names_the_lens_that_was_refused_with_its_cause() -> None:
     state = UnifiedAnalysisState(initial_text="un texte")
     _write_semantic_index_to_state(dict(_REFUSAL), state, {})
     out = _annex(state)
-    assert "| axe semantique | indisponible (" in out
+    assert "| index sémantique | indisponible (" in out
     assert "le service d'embedding a refusé" in out
 
 
@@ -68,8 +68,8 @@ def test_a_lens_that_worked_is_not_said_to_be_missing() -> None:
         {"status": "ran", "priority_spans": [(0, 10)]}, state, {}
     )
     out = _annex(state)
-    assert "| axe semantique | disponible |" in out
-    assert "axe semantique | indisponible" not in out
+    assert "| index sémantique | disponible |" in out
+    assert "index sémantique | indisponible" not in out
 
 
 def test_no_address_no_key_no_fingerprint_reaches_the_annex() -> None:
@@ -101,7 +101,7 @@ def test_a_state_written_before_the_outcome_keeps_says_the_lens_ran() -> None:
     state = UnifiedAnalysisState(initial_text="un texte")
     state.record_semantic_priority_spans([(0, 20), (40, 60)])
     out = _annex(state)
-    assert "| axe semantique | disponible |" in out
+    assert "| index sémantique | disponible |" in out
 
 
 def test_a_state_without_any_trace_of_the_lens_has_no_row() -> None:
@@ -109,4 +109,5 @@ def test_a_state_without_any_trace_of_the_lens_has_no_row() -> None:
     serait faux."""
     state = UnifiedAnalysisState(initial_text="un texte")
     out = _annex(state)
+    assert "index sémantique" not in out
     assert "axe_semantique" not in out

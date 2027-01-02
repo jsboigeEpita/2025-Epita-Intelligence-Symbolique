@@ -16,6 +16,7 @@ pre-fix artifact in BOTH its July `[tags]` form and its September « » form
 
 from __future__ import annotations
 
+import re
 from html import unescape
 from types import SimpleNamespace
 
@@ -183,10 +184,17 @@ class TestDungAppendixReconstructs:
         }
         html = render_appendix(as_dict)
         assert "Annexe Dung[preferred]" in html
-        assert (
-            "« L'orateur écarte l'opposant par une attaque personnelle. » → « Un procès d'intention sur les motifs de l'opposant. »"
-            in unescape(html)
+        text = unescape(html)
+        source = re.search(
+            r"- passage (\d+) : « L'orateur écarte l'opposant par une attaque personnelle\. »",
+            text,
         )
+        target = re.search(
+            r"- passage (\d+) : « Un procès d'intention sur les motifs de l'opposant\. »",
+            text,
+        )
+        assert source and target
+        assert f"passage {source.group(1)} → passage {target.group(1)}" in text
         assert "verification_" in html  # protocol / writer provenance
 
     def test_default_mode_withholds_raw_texts(self):

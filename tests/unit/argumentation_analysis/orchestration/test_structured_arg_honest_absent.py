@@ -184,14 +184,15 @@ class TestAppendixSurfacesHonestAbsent:
             assert cap in line
 
         rendered = render_appendix(mapping)
-        assert "arg structuree" in rendered
+        assert "argumentation structurée" in rendered
         assert "absent" in rendered
+        translated = {
+            "setaf_reasoning": "raisonnement sur les attaques collectives",
+            "aspic_plus_reasoning": "raisonnement ASPIC+",
+            "belief_revision": "révision des croyances",
+        }
         for cap, _writer in _WRITERS:
-            label = (
-                "raisonnement sur les attaques collectives"
-                if cap == "setaf_reasoning"
-                else cap.replace("_", " ")
-            )
+            label = translated.get(cap, cap.replace("_", " "))
             assert label in rendered
 
     def test_appendix_indisponible_when_no_structured_arg_run(self):

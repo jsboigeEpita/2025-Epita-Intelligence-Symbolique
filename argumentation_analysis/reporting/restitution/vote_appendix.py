@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from typing import Any, Mapping
 
 
@@ -81,7 +82,7 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
                 sum(
                     1
                     for value in protocols_for_band.values()
-                    if isinstance(value, str) and value.strip()
+                    if isinstance(value, str) and value.strip() == str(option)
                 )
                 if isinstance(protocols_for_band, dict)
                 else 0
@@ -128,13 +129,29 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
     if isinstance(protocols, dict):
         for protocol, option in protocols.items():
             if isinstance(option, str) and option.strip():
-                name = VOTE_METHOD_LABELS_FR.get(protocol, protocol)
-                rows.append(f"Protocole de consensus {name} : {passage(option)}.")
+                name = VOTE_METHOD_LABELS_FR.get(str(protocol)) or str(protocol)
+                label = (
+                    f"Protocole de {name}"
+                    if name.startswith("consensus ")
+                    else f"Protocole de consensus {name}"
+                )
+                rows.append(f"{label} : {passage(option)}.")
     from argumentation_analysis.agents.core.governance.coalition_play import (
         coalition_note,
     )
 
     coalition = coalition_note(decision)
     if coalition:
+        elector_numbers: dict[str, int] = {}
+
+        def elector_label(match: re.Match[str]) -> str:
+            identifier = match.group()
+            elector_numbers.setdefault(identifier, len(elector_numbers) + 1)
+            return f"électeur {elector_numbers[identifier]}"
+
+        coalition = re.sub(r"\belector_[A-Za-z0-9_]+\b", elector_label, coalition)
+        coalition = re.sub(
+            r"\barg_\d+\b", lambda match: passage(match.group()), coalition
+        )
         rows.append(coalition)
     return ["### Vote de la délibération", "", *[html.escape(row) for row in rows], ""]

@@ -123,7 +123,7 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
     "synthese_formelle": (
         ("formal_synthesis_reports",),
         "prose",
-        "acte III, la dérivation défaisable enregistrée, pas le résumé",
+        "acte III, si une dérivation défaisable est transmise, pas le résumé",
     ),
     # The four checks the deep synthesis runs on its own text. #1911 handed
     # them to both acts; #4322 took them out: they grade our page and say
@@ -770,8 +770,52 @@ def _dung_machinery_section(
             else "passage non retrouvé"
         )
 
+    def passage_ref(identifier: Any) -> str:
+        number = recorded_ids.get(str(identifier))
+        if not number:
+            return "passage non retrouvé"
+        raw = arguments.get(str(identifier))
+        text = raw.get("text") if isinstance(raw, dict) else raw
+        suffix = (
+            "" if isinstance(text, str) and text.strip() else " (texte non retrouvé)"
+        )
+        return f"passage {number}{suffix}"
+
+    if recorded_ids:
+        lines.extend(["**Passages des graphes**", ""])
+        for identifier, number in recorded_ids.items():
+            lines.append(f"- passage {number} : {argument_words(identifier)}")
+        lines.append("")
+
+    graph_numbers: Dict[Tuple[str, str], int] = {}
+    for fw in natives:
+        graph = (
+            json.dumps(fw.get("arguments"), sort_keys=True, default=str),
+            json.dumps(fw.get("attacks"), sort_keys=True, default=str),
+        )
+        if graph in graph_numbers:
+            continue
+        graph_numbers[graph] = len(graph_numbers) + 1
+        edges = fw.get("attacks")
+        if isinstance(edges, list) and edges:
+            descriptions = [
+                f"{passage_ref(edge[0])} → {passage_ref(edge[1])}"
+                for edge in edges
+                if isinstance(edge, (list, tuple)) and len(edge) >= 2
+            ]
+            if descriptions:
+                lines.append(
+                    f"- arêtes d'attaque : graphe {graph_numbers[graph]} — "
+                    + "; ".join(descriptions)
+                )
+    lines.append("")
+
     for group in groups.values():
         fw = group[0]
+        graph = (
+            json.dumps(fw.get("arguments"), sort_keys=True, default=str),
+            json.dumps(fw.get("attacks"), sort_keys=True, default=str),
+        )
         sem = native_semantics_label(fw) or "dung"
         # #3050 (R1093): the compare-mode degraded entry files the STATUS in
         # the semantics slot; appendix_ref folds it to "" (nothing was
@@ -799,6 +843,7 @@ def _dung_machinery_section(
             else "#### Cadre de Dung non évalué (aucune sémantique calculée)"
         )
         lines.append("")
+        lines.append(f"- graphe {graph_numbers[graph]}")
         # #3014 body item 2: name the cap when it bites — the frame's 40-node
         # budget cap can hold 40 of 94 units, and the entry carries the
         # pre-cap total (``population_total``) for exactly this line. Without
@@ -826,10 +871,7 @@ def _dung_machinery_section(
         alternatives = distinct_extensions(fw)
         if alternatives and not unavailable:
             members_used = sorted({member for alt in alternatives for member in alt})
-            labels = {member: number for number, member in enumerate(members_used, 1)}
-            lines.append("- passages des extensions :")
-            for member in members_used:
-                lines.append(f"  - passage {labels[member]} : {argument_words(member)}")
+            labels = {member: recorded_ids[member] for member in members_used}
             lines.append("- plusieurs extensions distinctes ont été calculées :")
             for alternative in alternatives:
                 members = ", ".join(str(labels[m]) for m in alternative) or "aucun"
@@ -842,7 +884,7 @@ def _dung_machinery_section(
                         "- Rien n'attaque quoi que ce soit ici : rien n'est rejeté."
                     )
             else:
-                members = ", ".join(argument_words(m) for m in sorted(accepted))
+                members = ", ".join(passage_ref(m) for m in sorted(accepted))
                 lines.append(f"- arguments acceptés : {members}")
         elif unavailable:
             # The honest status line (same reader language as Act II) — not
@@ -893,7 +935,7 @@ def _dung_machinery_section(
                     if alternatives
                     else "- absents de l'extension : "
                 )
-                + ", ".join(argument_words(item) for item in sorted(canonical))
+                + ", ".join(passage_ref(item) for item in sorted(canonical))
             )
         if raw:
             if include_full:
@@ -904,16 +946,6 @@ def _dung_machinery_section(
                     f"- {accord(len(raw), 'entrée non canonique', 'entrées non canoniques')} "
                     "(textes bruts — affichées uniquement en mode complet)"
                 )
-        if fw_attacks:
-            # #2046: the join must not stack the segments' trailing periods
-            # with the separator (« .; » measured 165× on a real render) —
-            # each edge drops its final period, the list carries one at the end.
-            edges = "; ".join(
-                f"{argument_words(p[0])} → {argument_words(p[1])}".rstrip(".")
-                for p in fw_attacks
-                if isinstance(p, (list, tuple)) and len(p) >= 2
-            )
-            lines.append(f"- arêtes d'attaque : {edges}")
         lines.append("")
     return lines
 
@@ -1200,20 +1232,40 @@ def _reader_table_value(value: Any) -> str:
     """Present structured provenance as words, retaining every recorded field."""
     if isinstance(value, Mapping):
         return "; ".join(
-            f"{str(key).replace('_', ' ')} : {_reader_table_value(item)}"
+            f"{_reader_table_value(key)} : {_reader_table_value(item)}"
             for key, item in value.items()
         )
     if isinstance(value, (list, tuple)):
         return ", ".join(_reader_table_value(item) for item in value)
     words = str(value)
     labels = {
+        "arguments_extraits": "arguments extraits",
+        "sophismes_localises": "sophismes localisés",
+        "contre_arguments": "contre-arguments",
+        "scores_qualite": "scores de qualité",
+        "axe_modale": "logique modale",
+        "axe_dung": "argumentation de Dung",
+        "axe_aspic": "argumentation ASPIC+",
+        "axe_bipolaire": "argumentation bipolaire",
+        "axe_revision": "révision des croyances",
+        "axe_semantique": "index sémantique",
+        "deliberation": "délibération",
+        "gouvernance": "gouvernance",
+        "enjeux": "enjeux",
+        "arg_structuree": "argumentation structurée",
+        "synthese_narrative": "synthèse narrative",
+        "synthese_formelle": "synthèse formelle",
+        "synthese_globale": "synthèse globale",
+        "aspic_plus_reasoning": "raisonnement ASPIC+",
+        "belief_revision": "révision des croyances",
+        "evaluated": "évalué",
         "axe_fol": "logique du premier ordre",
         "axe_pl": "logique propositionnelle",
         "setaf_reasoning": "raisonnement sur les attaques collectives",
         "no_genuine_relations": "aucune relation authentique fournie",
     }
     for key, label in labels.items():
-        words = words.replace(key, label)
+        words = re.sub(rf"(?<!\w){re.escape(key)}(?!\w)", lambda _: label, words)
     return (
         words.replace("_", " ")
         .replace("=", " : ")

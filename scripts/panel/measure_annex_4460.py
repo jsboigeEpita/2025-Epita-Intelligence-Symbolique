@@ -433,6 +433,24 @@ def multi_extension_coverage(state, rendered):
     sections = re.split(r"(?=^#### )", rendered, flags=re.M)
     frames = state.get("dung_frameworks") or {}
     arguments = state.get("identified_arguments") or {}
+    # The current renderer shares one legend across frames. Reconstruct its
+    # numbering from recorded frame order, then check the legend itself below.
+    labels = {}
+    for frame in frames.values():
+        if not isinstance(frame, dict) or not str(frame.get("name", "")).startswith(
+            "verification_"
+        ):
+            continue
+        for member in frame.get("arguments") or []:
+            labels.setdefault(str(member), len(labels) + 1)
+        for edge in frame.get("attacks") or []:
+            if isinstance(edge, (list, tuple)):
+                for member in edge[:2]:
+                    labels.setdefault(str(member), len(labels) + 1)
+        for member in sorted(
+            native.decode_accepted_members(frame.get("extensions")) or [], key=str
+        ):
+            labels.setdefault(str(member), len(labels) + 1)
     for fw in frames.values():
         if not isinstance(fw, dict) or not str(fw.get("name", "")).startswith(
             "verification_"
@@ -463,7 +481,9 @@ def multi_extension_coverage(state, rendered):
             continue
         section = candidates[0]
         members = sorted({member for alt in alternatives for member in alt})
-        labels = {member: i for i, member in enumerate(members, 1)}
+        if any(member not in labels for member in members):
+            counts["multi_extension_mismatches"] += 1
+            continue
         expected = {
             "  - passages " + (", ".join(str(labels[m]) for m in alt) or "aucun")
             for alt in alternatives
@@ -481,7 +501,7 @@ def multi_extension_coverage(state, rendered):
                     + html.escape(truncate_at_boundary(" ".join(text.split()), 120))
                     + " »"
                 )
-                valid = valid and f"  - passage {labels[member]} : {words}" in section
+                valid = valid and f"- passage {labels[member]} : {words}" in rendered
         counts["multi_extension_frames_checked"] += 1
         counts["multi_extension_mismatches"] += not valid
     return counts
