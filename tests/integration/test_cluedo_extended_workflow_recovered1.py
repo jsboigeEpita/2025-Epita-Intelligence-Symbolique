@@ -3,10 +3,9 @@
 # Une seule copie de la suite depuis #4472. Elle vivait en deux fichiers :
 # celui-ci, que la gate nomme, et `tests/integration/workers/`
 # `worker_cluedo_extended_workflow.py`, qu'un lanceur exécutait dans un
-# sous-processus. Sept des treize corps communs différaient, et une
-# réparation n'atteignait que la copie où elle était écrite (#3346).
-from config.unified_config import UnifiedConfig
-
+# sous-processus. Neuf des treize tests communs différaient — sept par le
+# corps, deux par la seule signature —, et une réparation n'atteignait que
+# la copie où elle était écrite (#3346).
 """
 Tests de comparaison entre workflows Cluedo 2-agents vs 3-agents.
 
@@ -29,6 +28,8 @@ from datetime import datetime
 
 from semantic_kernel.kernel import Kernel
 from semantic_kernel.contents.chat_message_content import ChatMessageContent
+
+from config.unified_config import UnifiedConfig
 
 # Imports des orchestrateurs
 from argumentation_analysis.orchestration.cluedo_extended_orchestrator import (
@@ -105,6 +106,8 @@ class TestNewOrchestrator:
         assert isinstance(results["conversation_history"], list)
 
 
+@pytest.mark.integration
+@pytest.mark.comparison
 class TestWorkflowComparison:
     """Tests de comparaison entre workflows 2-agents et 3-agents."""
 
