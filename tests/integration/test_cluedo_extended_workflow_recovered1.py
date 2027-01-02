@@ -1,7 +1,14 @@
-# tests/integration/recovered/test_cluedo_extended_workflow.py
+# tests/integration/test_cluedo_extended_workflow_recovered1.py
+#
+# Une seule copie de la suite depuis #4472. Elle vivait en deux fichiers :
+# celui-ci, que la gate nomme, et `tests/integration/workers/`
+# `worker_cluedo_extended_workflow.py`, qu'un lanceur exécutait dans un
+# sous-processus. Sept des treize corps communs différaient, et une
+# réparation n'atteignait que la copie où elle était écrite (#3346).
+from config.unified_config import UnifiedConfig
+
 """
 Tests de comparaison entre workflows Cluedo 2-agents vs 3-agents.
-Récupéré et adapté pour Oracle Enhanced v2.1.0
 
 Tests couvrant:
 - Comparaison des performances Sherlock+Watson vs Sherlock+Watson+Moriarty
@@ -14,6 +21,8 @@ Tests couvrant:
 import pytest
 import asyncio
 import time
+import logging
+from unittest.mock import Mock
 
 from typing import Dict, Any, List, Tuple
 from datetime import datetime
@@ -21,50 +30,83 @@ from datetime import datetime
 from semantic_kernel.kernel import Kernel
 from semantic_kernel.contents.chat_message_content import ChatMessageContent
 
-# Imports des orchestrateurs (adaptés v2.1.0)
-# from argumentation_analysis.orchestration.cluedo_extended_orchestrator import run_cluedo_oracle_game
+# Imports des orchestrateurs
+from argumentation_analysis.orchestration.cluedo_extended_orchestrator import (
+    CluedoExtendedOrchestrator,
+)
 
-# Imports des états (adaptés v2.1.0)
+# Imports des états
 from argumentation_analysis.core.enquete_states import EnqueteCluedoState
 from argumentation_analysis.core.cluedo_oracle_state import CluedoOracleState
 
-# Imports des agents (adaptés v2.1.0)
+# Imports des agents
 from argumentation_analysis.agents.factory import AgentFactory
-from argumentation_analysis.agents.core.pm.sherlock_enquete_agent import (
-    SherlockEnqueteAgent,
-)
-from argumentation_analysis.agents.core.logic.watson_logic_assistant import (
-    WatsonLogicAssistant,
-)
-from argumentation_analysis.config.settings import AppSettings
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.agents.core.oracle.moriarty_interrogator_agent import (
     MoriartyInterrogatorAgent,
 )
 
+logger = logging.getLogger(__name__)
+
+
+async def _create_unified_config_kernel():
+    """Kernel de ``UnifiedConfig().get_kernel_with_gpt4o_mini()`` (#2604).
+
+    Sous pytest, son service est un ``MockChatCompletion`` : sans
+    ``force_authentic=True``, aucun LLM réel n'est appelé.
+    """
+    config = UnifiedConfig()
+    return config.get_kernel_with_gpt4o_mini()
+
+
+@pytest.fixture
+async def mock_kernel():
+    """Kernel mocké pour tests comparatifs."""
+    return await _create_unified_config_kernel()
+
+
+@pytest.fixture
+def comparison_elements():
+    """Éléments Cluedo standardisés pour comparaisons équitables."""
+    return {
+        "suspects": ["Colonel Moutarde", "Professeur Violet", "Mademoiselle Rose"],
+        "armes": ["Poignard", "Chandelier", "Revolver"],
+        "lieux": ["Salon", "Cuisine", "Bureau"],
+    }
+
 
 @pytest.mark.integration
 @pytest.mark.comparison
+class TestNewOrchestrator:
+    @pytest.mark.asyncio
+    async def test_orchestrator_runs_successfully(
+        self, mock_kernel, comparison_elements
+    ):
+        """Vérifie que le nouvel orchestrateur s'exécute sans erreur."""
+        kernel_instance = mock_kernel
+        mock_settings = Mock()
+        orchestrator = CluedoExtendedOrchestrator(
+            kernel=kernel_instance,
+            settings=mock_settings,
+            max_turns=3,
+            max_cycles=1,
+            oracle_strategy="cooperative",
+        )
+
+        await orchestrator.setup_workflow(elements_jeu=comparison_elements)
+
+        initial_question = "Qui a commis le meurtre ?"
+        results = await orchestrator.execute_workflow(initial_question)
+
+        assert "workflow_info" in results
+        assert "oracle_statistics" in results
+        assert "conversation_history" in results
+        assert results["workflow_info"]["strategy"] == "cooperative"
+        assert isinstance(results["conversation_history"], list)
+
+
 class TestWorkflowComparison:
-    """Tests de comparaison entre workflows 2-agents et 3-agents Oracle Enhanced v2.1.0."""
-
-    @pytest.fixture
-    def mock_kernel(self):
-        """Kernel mocké pour tests comparatifs."""
-        from unittest.mock import Mock
-
-        kernel = Mock(spec=Kernel)
-        kernel.add_plugin = Mock()
-        kernel.add_filter = Mock()
-        return kernel
-
-    @pytest.fixture
-    def comparison_elements(self):
-        """Éléments Cluedo standardisés pour comparaisons équitables."""
-        return {
-            "suspects": ["Colonel Moutarde", "Professeur Violet", "Mademoiselle Rose"],
-            "armes": ["Poignard", "Chandelier", "Revolver"],
-            "lieux": ["Salon", "Cuisine", "Bureau"],
-        }
+    """Tests de comparaison entre workflows 2-agents et 3-agents."""
 
     @pytest.fixture
     def mock_conversation_2agents(self):
@@ -118,7 +160,8 @@ class TestWorkflowComparison:
             ),
         ]
 
-    def test_workflow_setup_comparison(self, mock_kernel, comparison_elements):
+    @pytest.mark.asyncio
+    async def test_workflow_setup_comparison(self, mock_kernel, comparison_elements):
         """Test la comparaison des configurations de workflow."""
         # Configuration 2-agents (simulée)
         state_2agents = EnqueteCluedoState(
@@ -128,7 +171,7 @@ class TestWorkflowComparison:
             initial_context={"details": "Contexte de test"},
         )
 
-        # Configuration 3-agents Oracle Enhanced v2.1.0
+        # Configuration 3-agents
         state_3agents = CluedoOracleState(
             nom_enquete_cluedo="Comparison Test 3-Agents",
             elements_jeu_cluedo=comparison_elements,
@@ -157,14 +200,18 @@ class TestWorkflowComparison:
             assert solution["arme"] in comparison_elements["armes"]
             assert solution["lieu"] in comparison_elements["lieux"]
 
-    @pytest.mark.xfail(
-        reason="Mock(spec=Kernel) fails Pydantic V2 validation for SherlockEnqueteAgent",
-        strict=False,
-    )
-    def test_agent_capabilities_comparison(self, mock_kernel, comparison_elements):
+    @pytest.mark.asyncio
+    async def test_agent_capabilities_comparison(
+        self, mock_kernel, comparison_elements
+    ):
         """Test la comparaison des capacités des agents."""
-        # Instancier la factory
-        factory = AgentFactory(kernel=mock_kernel, llm_service_id="chat_completion")
+        kernel_instance = mock_kernel
+        # Initialisation de la factory
+        # L'id que UnifiedConfig.get_kernel_with_gpt4o_mini() enregistre (#2627)
+        factory = AgentFactory(
+            kernel=kernel_instance,
+            llm_service_id=f"{DEFAULT_CHAT_MODEL_ID}-authentic",
+        )
 
         # Agents 2-agents
         sherlock_2 = factory.create_sherlock_agent(agent_name="Sherlock2")
@@ -188,16 +235,21 @@ class TestWorkflowComparison:
             ],
         )
 
-        # Création d'un dataset pour Moriarty (v2.1.0)
+        # Création d'un dataset pour Moriarty
         from argumentation_analysis.agents.core.oracle.cluedo_dataset import (
             CluedoDataset,
         )
 
         cluedo_dataset = CluedoDataset(elements_jeu=comparison_elements)
 
+        from argumentation_analysis.agents.core.oracle.dataset_access_manager import (
+            CluedoDatasetManager,
+        )
+
+        dataset_manager = CluedoDatasetManager(cluedo_dataset)
         moriarty = MoriartyInterrogatorAgent(
-            kernel=mock_kernel,
-            cluedo_dataset=cluedo_dataset,
+            kernel=kernel_instance,
+            dataset_manager=dataset_manager,
             game_strategy="balanced",
             agent_name="Moriarty",
         )
@@ -210,12 +262,17 @@ class TestWorkflowComparison:
         assert len(agents_3) == 3
 
         # Vérification des capacités uniques de Moriarty
-        assert hasattr(moriarty, "moriarty_tools")
-        assert hasattr(moriarty, "cluedo_dataset")
-        assert not hasattr(sherlock_2, "moriarty_tools")
-        assert not hasattr(watson_2, "moriarty_tools")
+        moriarty_capabilities = moriarty.get_agent_capabilities()
+        assert "reveal_card_if_owned" in moriarty_capabilities["oracle_tools"]
+        assert_moriarty_has_dataset = hasattr(moriarty, "dataset_manager") and hasattr(
+            moriarty.dataset_manager, "dataset"
+        )
+        assert assert_moriarty_has_dataset
+        assert not hasattr(getattr(sherlock_2, "_tools", None), "reveal_card_if_owned")
+        assert not hasattr(getattr(watson_2, "_tools", None), "reveal_card_if_owned")
 
-    def test_conversation_length_comparison(
+    @pytest.mark.asyncio
+    async def test_conversation_length_comparison(
         self, mock_kernel, mock_conversation_2agents, mock_conversation_3agents
     ):
         """Test la comparaison de la longueur des conversations."""
@@ -253,7 +310,7 @@ class TestWorkflowComparison:
             initial_context={"details": "Contexte de test"},
         )
 
-        # État 3-agents Oracle Enhanced v2.1.0
+        # État 3-agents
         state_3 = CluedoOracleState(
             nom_enquete_cluedo="Info Test 3-Agents",
             elements_jeu_cluedo=comparison_elements,
@@ -273,7 +330,7 @@ class TestWorkflowComparison:
         state_3.add_hypothesis("Hypothesis 2", 0.6)
         state_3.add_task("Investigate library", "Sherlock")
 
-        # Ajout de révélations Oracle (v2.1.0)
+        # Ajout de révélations Oracle
         from argumentation_analysis.agents.core.oracle.cluedo_dataset import (
             RevelationRecord,
         )
@@ -305,8 +362,11 @@ class TestWorkflowComparison:
         assert total_info_3 > total_info_2
         assert info_3["revelations"] > info_2["revelations"]
 
-    def test_resolution_efficiency_simulation(self, mock_kernel, comparison_elements):
-        """Test de simulation d'efficacité de résolution Oracle Enhanced v2.1.0."""
+    @pytest.mark.asyncio
+    async def test_resolution_efficiency_simulation(
+        self, mock_kernel, comparison_elements
+    ):
+        """Test de simulation d'efficacité de résolution."""
 
         # Métriques simulées pour workflow 2-agents
         metrics_2agents = {
@@ -317,7 +377,7 @@ class TestWorkflowComparison:
             "resolution_confidence": 0.7,
         }
 
-        # Métriques simulées pour workflow 3-agents Oracle Enhanced
+        # Métriques simulées pour workflow 3-agents
         metrics_3agents = {
             "setup_time": 0.8,  # Légèrement plus long (Oracle setup)
             "average_turn_duration": 1.8,  # Plus rapide grâce aux révélations
@@ -345,7 +405,8 @@ class TestWorkflowComparison:
             > metrics_2agents["resolution_confidence"]
         )
 
-    def test_scalability_comparison(self, mock_kernel):
+    @pytest.mark.asyncio
+    async def test_scalability_comparison(self, mock_kernel):
         """Test la comparaison de scalabilité."""
 
         # Éléments de jeu de tailles différentes
@@ -414,8 +475,11 @@ class TestWorkflowComparison:
         # Le workflow 3-agents peut prendre plus de temps de setup mais devrait bien scaler
         assert scaling_3 < 50  # Scaling acceptable (generous for full-suite load)
 
-    def test_strategy_adaptation_comparison(self, mock_kernel, comparison_elements):
-        """Test la comparaison d'adaptation stratégique Oracle Enhanced v2.1.0."""
+    @pytest.mark.asyncio
+    async def test_strategy_adaptation_comparison(
+        self, mock_kernel, comparison_elements
+    ):
+        """Test la comparaison d'adaptation stratégique."""
 
         # Workflow 2-agents : stratégie fixe
         state_2 = EnqueteCluedoState(
@@ -425,7 +489,7 @@ class TestWorkflowComparison:
             initial_context={"details": "Contexte de test"},
         )
 
-        # Workflow 3-agents : différentes stratégies Oracle Enhanced
+        # Workflow 3-agents : différentes stratégies Oracle
         strategies = ["cooperative", "competitive", "balanced", "progressive"]
         states_3 = []
 
@@ -465,7 +529,7 @@ class TestWorkflowComparison:
 @pytest.mark.comparison
 @pytest.mark.performance
 class TestPerformanceComparison:
-    """Tests de comparaison de performance détaillée Oracle Enhanced v2.1.0."""
+    """Tests de comparaison de performance détaillée."""
 
     @pytest.fixture
     def performance_elements(self):
@@ -534,8 +598,9 @@ class TestPerformanceComparison:
 
         assert data_3 > data_2
 
-    def test_query_performance_comparison(self, performance_elements):
-        """Test la comparaison de performance des requêtes Oracle Enhanced v2.1.0."""
+    @pytest.mark.asyncio
+    async def test_query_performance_comparison(self, performance_elements):
+        """Test la comparaison de performance des requêtes."""
 
         # État 2-agents (requêtes simples)
         state_2 = EnqueteCluedoState(
@@ -562,7 +627,7 @@ class TestPerformanceComparison:
             solution = state_2.get_solution_secrete()
         time_2agents = time.time() - start_time
 
-        # Test de performance requêtes 3-agents Oracle Enhanced
+        # Test de performance requêtes 3-agents
         start_time = time.time()
         for i in range(10):
             # Opérations Oracle
@@ -659,7 +724,7 @@ class TestPerformanceComparison:
 @pytest.mark.comparison
 @pytest.mark.user_experience
 class TestUserExperienceComparison:
-    """Tests de comparaison d'expérience utilisateur Oracle Enhanced v2.1.0."""
+    """Tests de comparaison d'expérience utilisateur."""
 
     def test_output_richness_comparison(self):
         """Test la comparaison de richesse des sorties."""
@@ -678,7 +743,7 @@ class TestUserExperienceComparison:
             },
         }
 
-        # Simulation de sortie 3-agents Oracle Enhanced
+        # Simulation de sortie 3-agents
         output_3agents = {
             "conversation_history": [
                 {"sender": "Sherlock", "message": "Investigation hypothesis"},
@@ -728,7 +793,7 @@ class TestUserExperienceComparison:
             "final_solution_validation",
         ]
 
-        # Capacités de debugging 3-agents Oracle Enhanced v2.1.0
+        # Capacités de debugging 3-agents
         debug_3agents = [
             "hypothesis_tracking",
             "task_management",
@@ -774,7 +839,7 @@ class TestUserExperienceComparison:
             "sequential_reasoning",
         ]
 
-        # Concepts éducatifs 3-agents Oracle Enhanced
+        # Concepts éducatifs 3-agents
         educational_3agents = [
             "logical_deduction",
             "hypothesis_formation",
