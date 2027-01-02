@@ -925,9 +925,10 @@ def greedy(
     return chosen, part, skeleton
 
 
-def fill(
+def fill_with_selection(
     sp: Record, mv: list[Record], outcomes: Record, budget: int
-) -> tuple[str, int, dict[str, list[int]]]:
+) -> tuple[str, int, dict[str, list[int]], set[Candidate]]:
+    """Render the map and return the exact candidates whose details it prints."""
     cands = candidates(mv, min(len(outcomes["fallacy"]), UNPLACED_NAMED))
     chosen, part, skeleton = greedy(sp, mv, outcomes, budget, cands, False)
     lb_fait = [c for c in cands if c[0] == "fait" and not is_narr(mv[c[1]])]
@@ -943,6 +944,14 @@ def fill(
         t = kinds.setdefault(c[0], [0, 0])
         t[1] += 1
         t[0] += c in chosen
+    return part, skeleton, kinds, chosen
+
+
+def fill(
+    sp: Record, mv: list[Record], outcomes: Record, budget: int
+) -> tuple[str, int, dict[str, list[int]]]:
+    """Render the map, preserving the established three-value interface."""
+    part, skeleton, kinds, _ = fill_with_selection(sp, mv, outcomes, budget)
     return part, skeleton, kinds
 
 

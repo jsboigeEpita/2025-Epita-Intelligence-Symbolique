@@ -10,6 +10,7 @@ from argumentation_analysis.reporting.restitution.pipeline_adapter import (
 )
 from argumentation_analysis.reporting.restitution.reference_map import (
     fill,
+    fill_with_selection,
     join,
     render_forms,
     report_boundaries,
@@ -128,6 +129,16 @@ def test_frozen_measured_map_and_two_assembled_forms():
     ).encode()
     assert expected_map.count(old_block) == 1
     expected_map = expected_map.replace(old_block, new_block)
+    import copy
+
+    reading = copy.deepcopy(sp)
+    movements, _, _, unplaced = join(state, reading)
+    rendered, skeleton, kinds, selected = fill_with_selection(
+        reading, movements, unplaced, 100000
+    )
+    assert (rendered, skeleton, kinds) == fill(reading, movements, unplaced, 100000)
+    assert ("fal", 0, 0) in selected
+    assert "Une justification." in rendered
     forms = render_forms(report, state, sp)
     assert (
         forms["short"].encode("utf-8")
