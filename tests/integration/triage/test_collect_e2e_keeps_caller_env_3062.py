@@ -14,6 +14,11 @@ the incident's exact shapes — collects ``tests/e2e/python`` with
 ``--collect-only`` (no test executes, zero LLM call), then reports BOOLEANS
 only: a key value never leaves the child. On main the booleans flip (the
 collection replaced both); the fix keeps the caller's values.
+
+Its place (#4466): ``tests/integration/triage/``. At the root of
+``tests/integration/`` it was never run by the gate — the pytest line names
+14 files there and this was not one of them — so a green gate said nothing
+about the #2472 contract it witnesses.
 """
 
 import json
@@ -22,7 +27,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 
 # The child driver. It is a file, not ``-c`` source: nested quoting around the
 # probe values has bitten before, and a file debugs from the pytest output.
