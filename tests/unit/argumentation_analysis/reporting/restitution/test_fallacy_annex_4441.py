@@ -49,6 +49,15 @@ def test_each_record_is_listed_and_only_selected_reason_points_to_map():
     )
 
 
+def test_selected_map_entry_without_reason_is_not_a_reason_reference():
+    finding = {"type": "Exemple", "justification": ""}
+    state = {"identified_fallacies": {"one": finding}}
+    movements = [{"start": 0, "fallacies": [dict(finding, id="one")]}]
+    result = render_fallacy_annex(state, movements, {}, {("fal", 0, 0)})
+    assert "raison non enregistrée" in result
+    assert "raison présentée dans la carte" not in result
+
+
 def test_quote_position_does_not_inherit_a_different_map_placement():
     passage = "Voici un second passage inventé pour le test."
     first = "Première partie du document. "
@@ -209,7 +218,9 @@ def test_reason_keeps_ambiguous_substantive_sentences():
     )
     reason = "Le témoin est absent. Les enfants plus spécifiques sont exclus du récit."
     assert reader_fallacy_reason(reason) == reason
-    mixed = "Le témoin est absent, sans que ses enfants plus spécifiques soient entendus."
+    mixed = (
+        "Le témoin est absent, sans que ses enfants plus spécifiques soient entendus."
+    )
     assert reader_fallacy_reason(mixed) == mixed
 
 

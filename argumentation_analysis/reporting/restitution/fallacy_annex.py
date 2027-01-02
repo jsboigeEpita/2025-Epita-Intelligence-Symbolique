@@ -151,14 +151,14 @@ def render_fallacy_annex(
         name = _reader_text(finding.get("type")) or "type non renseigné"
         author = _reader_text(whose_move(finding))
         label = f"- **{name}**" + (f" ({author})" if author else "")
-        if detailed:
+        reason = _reader_text(
+            head_sentences(
+                reader_fallacy_reason(finding.get("justification")), REASON_CAP
+            )
+        )
+        if detailed and reason:
             label += f" — raison présentée dans la carte ({where})."
         else:
-            reason = _reader_text(
-                head_sentences(
-                    reader_fallacy_reason(finding.get("justification")), REASON_CAP
-                )
-            )
             label += f" — {reason}" if reason else " — raison non enregistrée."
         verdict = outcomes.get(target_id) if isinstance(target_id, str) else None
         if isinstance(verdict, int) and not isinstance(verdict, bool) and verdict == 0:
