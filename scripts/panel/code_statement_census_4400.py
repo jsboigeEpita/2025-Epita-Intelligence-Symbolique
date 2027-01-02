@@ -1620,6 +1620,21 @@ def writer_boundary_screen(
             else "unresolved"
         )
         counts[f"{prefix}_{suffix}"] += 1
+        if suffix == "exact" and state is not None:
+            if capability == "setaf_reasoning":
+                verdict = setaf_member_verdict(state, finding.statement)
+                counts[f"{prefix}_recorded_members_{verdict}"] += 1
+            elif capability == "bipolar_argumentation":
+                template = bipolar_template(finding.statement)
+                if template == "pairs":
+                    verdict = bipolar_pairs_verdict(state, finding.statement)
+                    counts[f"{prefix}_recorded_pairs_{verdict}"] += 1
+                elif template == "multi_dependent":
+                    verdict = bipolar_multi_verdict(state, finding.statement)
+                    counts[f"{prefix}_recorded_multi_{verdict}"] += 1
+            elif capability == "delp_reasoning":
+                verdict = delp_recorded_answers_verdict(state, finding.statement)
+                counts[f"{prefix}_recorded_answers_{verdict}"] += 1
     return counts
 
 
