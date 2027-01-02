@@ -56,6 +56,22 @@ def test_distinct_extensions_with_same_union_are_not_merged():
     assert "  - passages 2\n" in text
 
 
+def test_keyed_semantics_preserves_distinct_extensions():
+    first = framework("grounded", ["arg_1", "arg_2"])
+    second = framework("preferred", ["arg_1"])
+    second["extensions"] = {"preferred": [["arg_1"], ["arg_2"]]}
+    state = {
+        "identified_arguments": {"arg_1": "First", "arg_2": "Second"},
+        "dung_frameworks": {"one": first, "two": second},
+    }
+    text = "\n".join(_dung_machinery_section(state, include_full=False))
+    assert text.count("#### ") == 2
+    assert "passage 1 : « First »" in text
+    assert "passage 2 : « Second »" in text
+    assert "  - passages 1\n" in text
+    assert "  - passages 2\n" in text
+
+
 def test_argument_text_cannot_inject_markup():
     state = {
         "identified_arguments": {"arg_1": {"text": "<script>invented</script>"}},

@@ -658,7 +658,11 @@ def _dung_machinery_section(
     """
     from .dung_reader import UNAVAILABLE_STATUS, appendix_ref, backend_provenance
     from .formal_derivation import is_machine_shaped
-    from .native_dung import decode_accepted_members, native_semantics_label
+    from .native_dung import (
+        decode_accepted_members,
+        extension_lists,
+        native_semantics_label,
+    )
 
     frameworks = state.get("dung_frameworks") or {}
     if not isinstance(frameworks, dict):
@@ -680,10 +684,18 @@ def _dung_machinery_section(
         "",
     ]
 
-    def distinct_extensions(value: Any) -> Optional[Tuple[Tuple[str, ...], ...]]:
+    def distinct_extensions(
+        fw: Dict[str, Any],
+    ) -> Optional[Tuple[Tuple[str, ...], ...]]:
         """Retain separately recorded extensions, not just their union."""
+        value = fw.get("extensions")
         if isinstance(value, dict):
-            value = value.get("extensions")
+            if "extensions" in value:
+                value = value.get("extensions")
+            else:
+                by_semantics = extension_lists(fw) or {}
+                sem = native_semantics_label(fw)
+                value = by_semantics.get(sem) if set(value) == {sem} else None
         if not isinstance(value, list) or not value:
             return None
         if not all(isinstance(item, list) for item in value):
@@ -703,7 +715,7 @@ def _dung_machinery_section(
         key = (
             unavailable,
             None if decoded is None else tuple(sorted(str(x) for x in decoded)),
-            distinct_extensions(fw.get("extensions")),
+            distinct_extensions(fw),
             json.dumps(fw.get("arguments"), sort_keys=True, default=str),
             json.dumps(fw.get("attacks"), sort_keys=True, default=str),
             json.dumps(fw.get("population_total"), sort_keys=True, default=str),
@@ -797,7 +809,7 @@ def _dung_machinery_section(
             lines.append(
                 f"- noms d'arguments non résolus, écartés du graphe : {dropped}"
             )
-        alternatives = distinct_extensions(fw.get("extensions"))
+        alternatives = distinct_extensions(fw)
         if alternatives and not unavailable:
             members_used = sorted({member for alt in alternatives for member in alt})
             labels = {member: number for number, member in enumerate(members_used, 1)}
