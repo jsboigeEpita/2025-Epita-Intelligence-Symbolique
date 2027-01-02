@@ -12,12 +12,13 @@ Measured on the tree of ``main`` (``ffcc87bbc``): of the 314 test files that
 name ``invoke_callables``, the narrowing kept 285 and left 29 out; four of
 the 29 open the file by its path, and they are kept now.
 
-What is kept: a string literal that is the file's name, or a literal — or
-the run of literals of a ``/`` expression — that ends with ``parent/name``.
-A docstring does not count, a comment does not count, and a bare word does
-not count. A file of the same name under a parent of the same name is kept
-as well: the qualified form is read the same way (as a substring), so the
-rule does not claim more precision than the one it completes.
+What is kept: a string literal that is the file's name. A docstring does
+not count, a comment does not count, and a bare word does not count. A path
+written in one piece (``"pkg/core/utils.py"``) needs no rule of its own: it
+carries the qualified form, and the narrowing already kept it. A file of the
+same name under a parent of the same name is kept as well: the qualified
+form is read the same way (as a substring), so the rule does not claim more
+precision than the one it completes.
 
 Synthetic sources for the rules (no git, no disk); the real tree for the
 module the issue names.
@@ -126,6 +127,7 @@ class TestWhatStaysOut:
         "source",
         [
             'def test_x():\n    """ROOT / "pkg" / "core" / "utils.py" is read."""\n',
+            '"""utils.py"""\n',
             '# ROOT / "pkg" / "core" / "utils.py"\n',
             'NAME = "utils"\n',
             'NAME = "utils_extra.py"\n',
@@ -134,6 +136,7 @@ class TestWhatStaysOut:
         ],
         ids=[
             "docstring",
+            "docstring-naming-the-file",
             "comment",
             "the-module-name",
             "a-longer-name",
