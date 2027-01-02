@@ -49,6 +49,12 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.appendix import (
+    render_appendix,
+)  # noqa: E402
+from argumentation_analysis.reporting.restitution.state_adapter import (  # noqa: E402
+    state_to_appendix_mapping,
+)
 from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
     LENS_ASPIC,
     LENS_BIPOLAR,
@@ -1585,6 +1591,21 @@ def arbitration_empty_graph_verdict(state: Mapping[str, Any]) -> str:
     return "unknown"
 
 
+def appendix_arbitration_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Check the no-contest phrase on the actual current appendix projection."""
+    projected = state_to_appendix_mapping(SimpleNamespace(**state))
+    note = arbitration_note(SimpleNamespace(**projected), appendix=True)
+    appendix = render_appendix(projected)
+    counts: Counter[str] = Counter()
+    if note:
+        counts["note_rendered" if note in appendix else "note_unresolved"] += 1
+    phrase = "aucune famille rivale ne conteste"
+    if phrase in note and phrase in appendix:
+        counts["no_contest_said"] += 1
+        counts[f"no_contest_{arbitration_empty_graph_verdict(state)}"] += 1
+    return counts
+
+
 def writer_boundary_screen(
     act2_evidence: Any,
     act3_evidence: Any,
@@ -2507,6 +2528,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         totals.update(
             writer_boundary_screen(act2_evidence, act3_evidence, prompts, state)
         )
+        totals.update(
+            {
+                f"appendix_arbitration_{key}": value
+                for key, value in appendix_arbitration_screen(state).items()
+            }
+        )
         totals.update(writer_source_presence_screen(state, prompts))
         totals.update(
             {
@@ -2585,6 +2612,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             ("act2_role_", "act3_structured_", "act2_global_", "act3_global_")
         ):
             print(f"writer.boundary.{key}={totals[key]}")
+    for key in sorted(totals):
+        if key.startswith("appendix_arbitration_"):
+            print(f"page.{key}={totals[key]}")
     print(
         "producer census follows: production alone does not establish writer or page reach"
     )

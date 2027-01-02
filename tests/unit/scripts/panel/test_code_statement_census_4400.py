@@ -274,6 +274,25 @@ def test_arbitration_note_is_counted_without_certifying_its_claim():
     assert measure(state)["arbitration_full_bundles_unknown"] == 0
 
 
+def test_appendix_arbitration_counts_only_rendered_phrase(monkeypatch):
+    frame = {"name": "dung_arbitration", "extensions": {"enabled": True}, "attacks": []}
+    state = {"dung_frameworks": {"arbitration": frame}}
+    # The appendix deliberately omits the producer's empty-graph sentence.
+    assert census.appendix_arbitration_screen(state) == {}
+    frame["attacks"] = [["a", "b"]]
+    frame["extensions"]["candidates_provenance"] = [
+        {"id": "a", "target_argument": "unit", "fallacy_type": "one"},
+        {"id": "b", "target_argument": "unit", "fallacy_type": "two"},
+    ]
+    assert census.appendix_arbitration_screen(state) == {"note_rendered": 1}
+    monkeypatch.setattr(census, "render_appendix", lambda state: "nothing rendered")
+    assert census.appendix_arbitration_screen(state) == {"note_unresolved": 1}
+    phrase = "aucune famille rivale ne conteste"
+    monkeypatch.setattr(census, "arbitration_note", lambda state, **kwargs: phrase)
+    monkeypatch.setattr(census, "render_appendix", lambda state: phrase)
+    assert census.appendix_arbitration_screen(state)["no_contest_false"] == 1
+
+
 def test_arbitration_pair_targets_use_raw_provenance():
     frame = {
         "name": "dung_arbitration",
