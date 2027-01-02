@@ -152,15 +152,43 @@ def test_writer_boundary_tracks_real_speaker_attribution(monkeypatch):
 def test_delp_reader_passages_check_document_not_interpretation():
     statement = "un passage dit « first passage », un autre « second passage »."
     state = {"raw_text": "first passage\n\nsecond passage"}
-    assert census.delp_reader_passages_verdict(state, statement) == "true"
+    assert census.reader_passages_verdict(state, statement) == "true"
     assert (
-        census.delp_reader_passages_verdict({"raw_text": "first passage"}, statement)
+        census.reader_passages_verdict({"raw_text": "first passage"}, statement)
         == "false"
     )
-    assert census.delp_reader_passages_verdict({}, statement) == "unknown"
-    assert census.delp_reader_passages_verdict(state, "« first passage »") == "unknown"
+    assert census.reader_passages_verdict({}, statement) == "unknown"
+    assert census.reader_passages_verdict(state, "« first passage »") == "unknown"
     truncated = "« first passage » et « second […] »"
-    assert census.delp_reader_passages_verdict(state, truncated) == "unknown"
+    assert census.reader_passages_verdict(state, truncated) == "unknown"
+
+
+def test_setaf_passages_checked_only_when_writer_statement_visible():
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        StructuredArgFinding,
+    )
+
+    view = SimpleNamespace()
+    act2 = census.build_act2_evidence(view)
+    sentence = "Contre « target words », le document avance « attacker words »."
+    act3 = replace(
+        census.build_act3_evidence(view),
+        structured_findings=[
+            StructuredArgFinding("setaf_reasoning", "setaf", "internal", sentence)
+        ],
+    )
+    state = {"raw_text": "target words and attacker words"}
+    counts = census.writer_boundary_screen(
+        act2, act3, {"act2": "", "act3": sentence}, state
+    )
+    assert counts["act3_structured_setaf_reasoning_document_passages_true"] == 1
+    state["raw_text"] = "target words"
+    counts = census.writer_boundary_screen(
+        act2, act3, {"act2": "", "act3": sentence}, state
+    )
+    assert counts["act3_structured_setaf_reasoning_document_passages_false"] == 1
+    counts = census.writer_boundary_screen(act2, act3, {"act2": "", "act3": ""}, state)
+    assert counts["act3_structured_setaf_reasoning_document_passages_false"] == 0
 
 
 def _state(applied):

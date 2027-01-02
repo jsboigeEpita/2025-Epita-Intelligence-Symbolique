@@ -437,8 +437,8 @@ def delp_strict_exclusion_verdict(state: Mapping[str, Any], statement: str) -> s
     return "unknown" if incomplete else "true"
 
 
-def delp_reader_passages_verdict(state: Mapping[str, Any], statement: str) -> str:
-    """Check quoted reader passages against text, not their DeLP interpretation."""
+def reader_passages_verdict(state: Mapping[str, Any], statement: str) -> str:
+    """Check quoted reader passages against text, not their interpretation."""
     document = state.get("raw_text")
     quotes = re.findall(r"«\s*(.*?)\s*»", statement, flags=re.DOTALL)
     if not isinstance(document, str) or not document.strip() or len(quotes) < 2:
@@ -1735,6 +1735,8 @@ def writer_boundary_screen(
             if capability == "setaf_reasoning":
                 verdict = setaf_member_verdict(state, finding.statement)
                 counts[f"{prefix}_recorded_members_{verdict}"] += 1
+                verdict = reader_passages_verdict(state, finding.statement)
+                counts[f"{prefix}_document_passages_{verdict}"] += 1
             elif capability == "bipolar_argumentation":
                 template = bipolar_template(finding.statement)
                 if template == "pairs":
@@ -1746,7 +1748,7 @@ def writer_boundary_screen(
             elif capability == "delp_reasoning":
                 verdict = delp_recorded_answers_verdict(state, finding.statement)
                 counts[f"{prefix}_recorded_answers_{verdict}"] += 1
-                verdict = delp_reader_passages_verdict(state, finding.statement)
+                verdict = reader_passages_verdict(state, finding.statement)
                 counts[f"{prefix}_document_passages_{verdict}"] += 1
     return counts
 
