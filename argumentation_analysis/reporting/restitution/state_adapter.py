@@ -238,6 +238,37 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
             value = getattr(state, key, None)
         if value is not None:
             out[key] = value
+    # Carry only named arbitration passages, not the document or reading record.
+    frameworks = out.get("dung_frameworks")
+    targets: set[str] = set()
+    if isinstance(frameworks, dict):
+        for framework in frameworks.values():
+            if (
+                not isinstance(framework, dict)
+                or framework.get("name") != "dung_arbitration"
+            ):
+                continue
+            extensions = framework.get("extensions")
+            if isinstance(extensions, dict):
+                for candidate in extensions.get("candidates_provenance") or []:
+                    if isinstance(candidate, dict) and isinstance(
+                        candidate.get("target_argument"), str
+                    ):
+                        targets.add(candidate["target_argument"])
+    if targets:
+        from argumentation_analysis.agents.core.reading import defining_moves
+        from argumentation_analysis.orchestration.selection import _read_first_passages
+
+        passages = {
+            f"reading_{i}": str(move.get("quote") or "")
+            for i, move in enumerate(defining_moves(state))
+        }
+        passages.update(
+            {f"warned_{i}": words for i, _, words in _read_first_passages(state)}
+        )
+        out["arbitration_passages"] = {
+            key: passages[key] for key in targets if passages.get(key)
+        }
     # The experimental arm relocates just the voting record, never the whole
     # strategist response (which can carry document quotations).
     from .act1_vote_setting import act1_vote_appendix_enabled

@@ -501,7 +501,8 @@ class TestDefaultAdmission2882:
                 }
             }
         )
-        assert "atom_x" in appendix, "the machine atom stays canonical"
+        assert "atom_x" not in appendix  # machine atoms no longer face the reader
+        assert "absents de l'extension : passage 2 (texte non retrouvé)" in appendix
         assert transcription not in appendix
         assert "1 entrée non canonique" in appendix
 
