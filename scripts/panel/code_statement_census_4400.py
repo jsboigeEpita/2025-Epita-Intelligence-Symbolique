@@ -33,6 +33,7 @@ if str(ROOT) not in sys.path:
 from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (  # noqa: E402
     DeepSynthesisAgent,
 )
+from argumentation_analysis.core.document_voices import say_who_speaks  # noqa: E402
 from argumentation_analysis.orchestration.selection import (  # noqa: E402
     anchored_units_for_named_moves,
     merged_population_units,
@@ -1642,8 +1643,8 @@ def writer_boundary_screen(
 ) -> Counter[str]:
     """Count records at the writer boundary; an unmatched string is not absence.
 
-    Relabelling and speaker attribution may change the statement after selection,
-    so only an exact match establishes its presence in the assembled prompt.
+    Check exact text, then the production relabelling and speaker attribution.
+    An unresolved match is not proof of absence.
     """
     counts: Counter[str] = Counter()
     act2 = act2_document_record(act2_evidence)
@@ -1662,6 +1663,10 @@ def writer_boundary_screen(
         )
         if labelled and labelled != statement and labelled in prompts[act]:
             return "labelled"
+        evidence = act2_evidence if act == "act2" else act3_evidence
+        attributed = say_who_speaks(labelled, evidence.speaker.document)
+        if attributed and attributed != labelled and attributed in prompts[act]:
+            return "attributed"
         return "unresolved"
 
     for role in act2.role_assignments:
@@ -1683,7 +1688,7 @@ def writer_boundary_screen(
             suffix = presence(global_finding.statement, act)
             counts[f"{prefix}_{suffix}"] += 1
             if (
-                suffix in ("exact", "labelled")
+                suffix in ("exact", "labelled", "attributed")
                 and state is not None
                 and global_finding.cites
             ):

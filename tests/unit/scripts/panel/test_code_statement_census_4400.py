@@ -118,6 +118,37 @@ def test_global_boundary_tracks_relabelled_actual_prompt(monkeypatch):
     )
 
 
+def test_writer_boundary_tracks_real_speaker_attribution(monkeypatch):
+    document = (
+        "MEUNIER.\n\nLe moulin tourne depuis hier.\n\n"
+        "TANTE ROSE.\n\nIl tourne à vide, personne ne l'a nourri.\n\n"
+        "MEUNIER.\n\nLe grain viendra demain.\n\n"
+        "TANTE ROSE.\n\nEncore une lettre pour la maison.\n"
+    )
+    view = SimpleNamespace()
+    evidence = census.build_act2_evidence(view)
+    role = RoleAssignment(
+        "contradictoire",
+        "A passage says « Le moulin tourne depuis hier. ».",
+        ("a",),
+    )
+    act2 = replace(
+        evidence,
+        speaker=replace(evidence.speaker, document=document),
+        role_assignments=[role],
+    )
+    act3 = census.build_act3_evidence(view)
+    prompts = {"act2": census.build_act2_prompt(act2), "act3": ""}
+    monkeypatch.setattr(census, "global_fallacy_verdict", lambda state, unit: "false")
+    counts = census.writer_boundary_screen(act2, act3, prompts, {})
+    assert counts["act2_role_contradictoire_attributed"] == 1
+    assert counts["act2_role_contradictoire_recorded_target_false"] == 1
+    prompts["act2"] = "no statement"
+    counts = census.writer_boundary_screen(act2, act3, prompts, {})
+    assert counts["act2_role_contradictoire_unresolved"] == 1
+    assert counts["act2_role_contradictoire_recorded_target_false"] == 0
+
+
 def _state(applied):
     return {
         "identified_arguments": {"a": "first", "b": "second"},
