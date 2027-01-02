@@ -33,16 +33,13 @@ def score_with_scale(
     *,
     higher_is_better: bool = True,
     decimals: int = 2,
-    direction: Optional[str] = None,
 ) -> str:
     """A score with its scale and direction, e.g. « 0,56 sur 1 — plus haut = meilleur ».
 
     ``maximum`` is the scale's ceiling as the producer measured it — never a
     guess: a value above it is printed as it is (the defect is upstream, and
     clamping here would mask it). ``None`` or a non-finite input prints
-    nothing (honest absence). ``direction`` overrides the computed label for
-    scales whose good side is neither « meilleur » nor « pire » — severity
-    says « plus haut = plus grave ».
+    nothing (honest absence).
     """
     if value is None or maximum is None:
         return ""
@@ -53,10 +50,7 @@ def score_with_scale(
         return ""
     if v != v or m != m:  # NaN — math.isnan without the import
         return ""
-    if direction is None:
-        direction = (
-            "plus haut = meilleur" if higher_is_better else "plus bas = meilleur"
-        )
+    direction = "plus haut = meilleur" if higher_is_better else "plus bas = meilleur"
     return f"{_fr_number(v, decimals)} sur {_fr_number(m, decimals)} — {direction}"
 
 
