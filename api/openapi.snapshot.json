@@ -1215,7 +1215,7 @@
           "Pipeline Agents"
         ],
         "summary": "Run Debate",
-        "description": "Run an adversarial debate on the text.\n\nAgent A defends the strongest arguments, Agent B attacks using\nidentified fallacies and counter-arguments. A judge evaluates exchanges.",
+        "description": "Run an adversarial debate on the text.\n\nEach argument kept is defended from its passage, then answered by the\nstrongest objection to it. The winner says whether most of them still hold.",
         "operationId": "run_debate_api_v1_agents_debate_post",
         "parameters": [
           {

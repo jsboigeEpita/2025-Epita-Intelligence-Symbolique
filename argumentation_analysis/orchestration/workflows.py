@@ -1323,9 +1323,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "debate",
             capability="adversarial_debate",
-            # #2969: the debate reads jtms beliefs (the "RETRACTED BELIEFS"
-            # block) — declared, or both run in the same level and the
-            # block reads an output that has not been written.
+            # #2969: the debate reads what falls with an argument, written by
+            # jtms — declared, or both run in the same level and the debate
+            # reads a record that has not been written.
             depends_on=["counter", "jtms"],
             optional=True,
         )

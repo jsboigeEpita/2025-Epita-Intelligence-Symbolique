@@ -2978,49 +2978,18 @@ def _resolve_debate_quality(
     return None, "unscored"
 
 
-def _debate_retraction_lines(jtms_output: Dict[str, Any]) -> List[str]:
-    """Debate-context lines for JTMS retractions (#3226).
-
-    Only beliefs that are actually False are listed — ``valid=None`` is the
-    recompute's "unknown", not a retraction (the old ``not
-    v.get("valid", True)`` filter counted every unknown claim as retracted).
-    Each listed belief carries WHY it fell, from the retraction chain's
-    ``causes`` map: « set False by fallacy X on unit Y » or « cascaded
-    through justification J » — so a cascade is never read as a judgement
-    on the claim it reaches.
-    """
-    if not isinstance(jtms_output, dict):
-        return []
-    beliefs = jtms_output.get("beliefs")
-    if not isinstance(beliefs, dict) or not beliefs:
-        return []
-    retracted = [
-        name
-        for name, v in beliefs.items()
-        if isinstance(v, dict) and v.get("valid") is False
-    ]
-    if not retracted:
-        return []
-    causes: Dict[str, str] = {}
-    for entry in jtms_output.get("retraction_chain", []) or []:
-        if isinstance(entry, dict):
-            _entry_causes = entry.get("causes")
-            if isinstance(_entry_causes, dict):
-                causes.update(_entry_causes)
-    lines = ["RETRACTED BELIEFS (JTMS):"]
-    for name in retracted[:5]:
-        cause = causes.get(name)
-        lines.append(f"  {name} ({cause})" if cause else f"  {name}")
-    if len(retracted) > 5:
-        lines.append(f"  … and {len(retracted) - 5} more")
-    return ["\n".join(lines)]
-
-
 async def _invoke_debate_analysis(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Invoke debate argument analysis via plugin + LLM adversarial assessment."""
     from argumentation_analysis.agents.core.debate.debate_agent import DebatePlugin
+    from argumentation_analysis.agents.core.debate.debate_material import (
+        DEBATE_INSTRUCTION_FR,
+        DebatedArgument,
+        debated_arguments,
+        keep_offered_ids,
+        render_material,
+    )
 
     plugin = DebatePlugin()  # type: ignore[no-untyped-call]
     scores_json = plugin.analyze_argument_quality(input_text)
@@ -3094,47 +3063,15 @@ async def _invoke_debate_analysis(
         return base_scores  # type: ignore[no-any-return]
 
     # Enrich with LLM-based adversarial debate assessment
+    _debated: List[DebatedArgument] = []
     try:
         client, model_id = _get_openai_client()
         if client:
-            # Build adversarial debate from upstream analysis
-            extract_output = context.get("phase_extract_output", {})
-            raw_arguments = extract_output.get("arguments", [])
-            # (#289) Read fallacies from hierarchical fallacy phase, not extract
-            fallacy_output = context.get("phase_hierarchical_fallacy_output", {})
-            raw_fallacies = (
-                fallacy_output.get("fallacies", [])
-                if isinstance(fallacy_output, dict)
-                else []
-            )
-            counter_output = context.get("phase_counter_output", {})
-            raw_cas = (
-                counter_output.get("llm_counter_arguments", [])
-                if isinstance(counter_output, dict)
-                else []
-            )
-            # (#289) Cross-KB: quality scores + JTMS beliefs inform debate
-            quality_output = context.get("phase_quality_output", {})
-            per_arg_scores = (
-                quality_output.get("per_argument_scores", {})
-                if isinstance(quality_output, dict)
-                else {}
-            )
-            jtms_output = context.get("phase_jtms_output", {})
-
-            def _txt(item: Any) -> str:
-                return (
-                    item.get("text", str(item)) if isinstance(item, dict) else str(item)
-                )
-
-            # #2850 batch 2 — shape (a) for the debate material: the
-            # ARGUMENTS block reads the merged population through the
-            # coverage layer (slice-A pattern) and
-            # record_analysis_coverage("debate") names the selection; the
-            # extraction head [:6] survives as the named stateless fallback.
+            # #2850 batch 2 — the debated units are the coverage selection of
+            # the merged population, recorded under "debate"; a context with no
+            # state object keeps the extraction's head, in its order.
             _deb_state = context.get("_state_object")
             _deb_units = merged_population_units(_deb_state)
-            _deb_selection = None
             if (
                 _deb_state is not None
                 and _deb_units
@@ -3142,14 +3079,10 @@ async def _invoke_debate_analysis(
             ):
                 # #4081 — same seam, same budget of 6.
                 _deb_selection = budgeted_selection(_deb_state, _deb_units, 6)
-                # #4081 — the header names the pick that was made.
+                # #4081 — the trace names the pick that was made.
                 _deb_pick_label = budget_priority_pick_label(
                     _deb_state, "sélection stratifiée"
                 )
-                _deb_argument_lines = [
-                    f"  A{i + 1}. {u.text}"
-                    for i, u in enumerate(_deb_selection.selected)
-                ]
                 _deb_state.record_analysis_coverage(
                     "debate",
                     _deb_selection.k,
@@ -3163,141 +3096,39 @@ async def _invoke_debate_analysis(
                         _deb_state, _deb_selection.priority_taken
                     ),
                 )
+                _deb_units = list(_deb_selection.selected)
             else:
-                _deb_argument_lines = [
-                    f"  A{i + 1}. {_txt(a)}" for i, a in enumerate(raw_arguments[:6])
-                ]
+                _deb_units = merged_population_units(None, raw_arguments[:6])
 
-            # Build structured debate material
-            debate_parts = []
-            if raw_arguments:
-                debate_parts.append(
-                    "ARGUMENTS identified"
-                    + (
-                        f" ({_deb_selection.k} de {_deb_selection.n_total} "
-                        f"unités de la population, {_deb_pick_label})"
-                        if _deb_selection is not None
-                        else ""
-                    )
-                    + ":\n"
-                    + "\n".join(_deb_argument_lines)
-                )
-            if raw_fallacies:
-                debate_parts.append(
-                    f"FALLACIES detected ({min(5, len(raw_fallacies))} de "
-                    f"{len(raw_fallacies)}):\n"
-                    + "\n".join(
-                        f"  F{i+1}. {_txt(f)} — {f.get('justification', '')[:80] if isinstance(f, dict) else ''}"
-                        for i, f in enumerate(raw_fallacies[:5])
-                    )
-                )
-            if raw_cas:
-                debate_parts.append(
-                    "COUNTER-ARGUMENTS available:\n"
-                    + "\n".join(
-                        f"  CA{i+1}. [{ca.get('strategy_used', '?')}] {ca.get('counter_argument', '')[:100]}"
-                        for i, ca in enumerate(raw_cas[:5])
-                        if isinstance(ca, dict)
-                    )
-                )
-            # (#289) Cross-KB: quality scores tell debate which args are strong/weak
-            if per_arg_scores:
-                quality_lines = []
-                for key, scores in list(per_arg_scores.items())[:6]:
-                    if isinstance(scores, dict):
-                        note = scores.get("note_finale", "?")
-                        penalty = scores.get("fallacy_penalty", {})
-                        suffix = (
-                            " [PENALIZED by fallacy]" if penalty.get("applied") else ""
-                        )
-                        # #1907: the denominator is the number of dimensions
-                        # that were applicable to this unit, not a fixed 10 —
-                        # the score never could reach 10, so "x/10" told the
-                        # debate agent every argument was weak.
-                        ceiling = scores.get("note_max_applicable")
-                        scale = (
-                            f"/{ceiling:.0f} applicable dimension(s)"
-                            if isinstance(ceiling, (int, float)) and ceiling
-                            else ""
-                        )
-                        quality_lines.append(f"  {key}: {note}{scale}{suffix}")
-                if quality_lines:
-                    debate_parts.append(
-                        f"QUALITY SCORES ({min(6, len(per_arg_scores))} de "
-                        f"{len(per_arg_scores)} arguments scorés):\n"
-                        + "\n".join(quality_lines)
-                    )
-            # (#289) Cross-KB: JTMS beliefs inform debate about retracted claims
-            if isinstance(jtms_output, dict) and jtms_output.get("beliefs"):
-                # #3226 — only actually-False beliefs, each with its cause
-                # (a cascade is not a judgement on the claim it reaches).
-                debate_parts.extend(_debate_retraction_lines(jtms_output))
-                if not jtms_output.get("formal_consistency", True):
-                    debate_parts.append(
-                        "WARNING: Formal inconsistency detected in PL/FOL analysis"
-                    )
-
-            # #2850 lot 4 — the text fallback that stood here was DEAD code:
-            # this phase returns at :2063 when ``raw_arguments`` is empty
-            # (``no_arguments_upstream``) and appends the ARGUMENTS block
-            # unconditionally at :2190 whenever it is not, so ``debate_parts``
-            # is never empty on any path that reaches this line. Subtract the
-            # read rather than disclose one that never happens.
-            debate_material = "\n\n".join(debate_parts)
-
-            det_params = _get_determinism_params()
-            # G8 (#1184): hand the LLM the restored Walton scheme table so
-            # exchanges can be scheme-grounded. The scheme classification is
-            # re-checked deterministically at write-time (classify_scheme) — this
-            # prompt block nudges the LLM toward scheme-shaped exchanges but the
-            # authoritative scheme label comes from the deterministic matcher
-            # (anti-pendule: no fabricated scheme if the LLM hallucinates one).
-            try:
-                from argumentation_analysis.agents.core.debate.argumentation_schemes import (
-                    schemes_as_prompt_context,
-                )
-
-                scheme_kb = schemes_as_prompt_context()
-            except ImportError:
-                scheme_kb = ""
-            scheme_directive = (
-                (
-                    "\n\nGROUNDED SCHEMES (Walton-Krabbe, restored engine G8):\n"
-                    f"{scheme_kb}\n"
-                    "Each Agent A point should resemble one of these schemes; Agent B's "
-                    "rebuttal should stress its critical question. Name the scheme the "
-                    "point relies on inside agent_a_point when clearly applicable — do "
-                    "NOT force a scheme label where none fits (honest absence > fake label).\n"
-                )
-                if scheme_kb
-                else ""
+            # #4431 — each debated argument with the records that name it. The
+            # state's records carry the resolved ids; a stateless context reads
+            # the phase outputs.
+            _debated = debated_arguments(
+                _deb_units,
+                counters=getattr(_deb_state, "counter_arguments", None)
+                or _phase_field(
+                    context.get("phase_counter_output"), "llm_counter_arguments"
+                ),
+                fallacies=getattr(_deb_state, "identified_fallacies", None)
+                or _phase_field(
+                    context.get("phase_hierarchical_fallacy_output"), "fallacies"
+                ),
+                quality=_phase_field(
+                    context.get("phase_quality_output"), "per_argument_scores"
+                ),
+                withdrawals=getattr(
+                    _deb_state, "jtms_counterfactual_withdrawals", None
+                ),
+                state=_deb_state,
             )
             response = await _guarded_chat_completion(
                 client,
                 model=model_id,
                 messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a debate moderator running an adversarial analysis. "
-                            "Agent A DEFENDS the strongest arguments. "
-                            "Agent B ATTACKS using detected fallacies and counter-arguments. "
-                            "Produce a structured debate with new analytical insights "
-                            "(perspectives the raw extraction alone doesn't reveal). "
-                            "Respond with ONLY a JSON object:\n"
-                            '{"strongest_argument": "which argument Agent A defends", '
-                            '"weakest_argument": "which argument Agent B targets", '
-                            '"winner": "Agent A|Agent B|draw", '
-                            '"debate_quality": 1-5, '
-                            '"key_exchanges": [{"agent_a_point": "text", "agent_b_rebuttal": "text", "judge_note": "text"}], '
-                            '"new_insights": ["insight 1 not obvious from extraction alone", ...], '
-                            '"reasoning": "assessment of argumentative quality"}'
-                            + scheme_directive
-                        ),
-                    },
-                    {"role": "user", "content": debate_material},
+                    {"role": "system", "content": DEBATE_INSTRUCTION_FR},
+                    {"role": "user", "content": render_material(_debated)},
                 ],
-                **det_params,
+                **_get_determinism_params(),
             )
             raw = response.choices[0].message.content or ""
             text_content = raw.strip()
@@ -3309,6 +3140,7 @@ async def _invoke_debate_analysis(
             end = text_content.rfind("}") + 1
             if start >= 0 and end > start:
                 llm_debate = json.loads(text_content[start:end])
+                keep_offered_ids(llm_debate, _debated)
                 base_scores["llm_debate_assessment"] = llm_debate
                 if not base_scores.get("winner"):
                     base_scores["winner"] = llm_debate.get("winner")
@@ -3344,15 +3176,8 @@ async def _invoke_debate_analysis(
             if isinstance(_quality_value, (int, float))
             else "—/5"
         )
-        # #2850 batch 2 — the material's caps speak in the trace summary
-        # (recomputed from the context, like reacts_to above): the coverage
-        # record names the debated units, the headers name the rest.
-        _deb_fallacies_ctx = _phase_field(
-            context.get("phase_hierarchical_fallacy_output"), "fallacies"
-        )
-        _deb_scores_ctx = _phase_field(
-            context.get("phase_quality_output"), "per_argument_scores"
-        )
+        # #2850 batch 2 — the coverage record names the debated units; #4431 —
+        # the trace counts what was written for them.
         _deb_cov = _state.analysis_coverage.get("debate", {})
         _deb_bits = []
         if _deb_cov:
@@ -3360,13 +3185,11 @@ async def _invoke_debate_analysis(
                 f"{_deb_cov.get('k')} de {_deb_cov.get('N')} unités débattues "
                 f"({_deb_pick_label})"
             )
-        if _deb_fallacies_ctx:
+        if _debated:
             _deb_bits.append(
-                f"{min(5, len(_deb_fallacies_ctx))} de {len(_deb_fallacies_ctx)} sophismes"
-            )
-        if _deb_scores_ctx:
-            _deb_bits.append(
-                f"{min(6, len(_deb_scores_ctx))} de {len(_deb_scores_ctx)} scores de qualité"
+                f"{sum(len(a.objections) for a in _debated)} objection(s) et "
+                f"{sum(len(a.findings) for a in _debated)} détection(s) "
+                "écrites pour elles"
             )
         _deb_material = (
             f" Matériel du débat : {', '.join(_deb_bits)}." if _deb_bits else ""
@@ -3374,36 +3197,20 @@ async def _invoke_debate_analysis(
         _state.add_trace_entry(
             phase="debate",
             agent="DebateAgent",
-            # #2969: reacts_to names what this run actually consumed. The
-            # reads are recomputed from the context — the locals above are
-            # bound only when the LLM client existed.
+            # #2969: reacts_to names what this run actually consumed: a phase
+            # that wrote nothing on a debated argument was not read.
             reacts_to=_consumed_react_targets(
                 [
                     ("extract", raw_arguments),
                     (
                         "hierarchical_fallacy",
-                        _phase_field(
-                            context.get("phase_hierarchical_fallacy_output"),
-                            "fallacies",
-                        ),
+                        any(a.findings for a in _debated),
                     ),
-                    (
-                        "counter",
-                        _phase_field(
-                            context.get("phase_counter_output"),
-                            "llm_counter_arguments",
-                        ),
-                    ),
-                    (
-                        "quality",
-                        _phase_field(
-                            context.get("phase_quality_output"),
-                            "per_argument_scores",
-                        ),
-                    ),
+                    ("counter", any(a.objections for a in _debated)),
+                    ("quality", any(a.appreciation for a in _debated)),
                     (
                         "jtms",
-                        _phase_field(context.get("phase_jtms_output"), "beliefs"),
+                        any(a.falls_with_it or a.rests_on for a in _debated),
                     ),
                 ]
             )[0],

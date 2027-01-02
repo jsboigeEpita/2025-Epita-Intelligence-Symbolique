@@ -87,7 +87,6 @@ ABSENT_BY_DESIGN = {
     "tests/.../test_governance_simulation.py": "retired by #2137 with simulation.py",
     "synthesis_agent.py": "retired by #2140",
     "orchestration/operational/direct_executor.py": "retired by #2140",
-    ".cache/_g8_smoke.py": "a gitignored local scratch, never tracked",
     # code names
     "ParameterSpec": "retired by #2145 with the abc plugin ABC",
     "_get_quality_llm": "the README records this former docstring citation as gone",

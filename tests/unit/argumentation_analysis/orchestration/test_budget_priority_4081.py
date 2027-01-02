@@ -396,9 +396,8 @@ class TestCounterSite:
 
 
 class TestDebateSite:
-    def _run(self, arm: str) -> Tuple[UnifiedAnalysisState, List[str]]:
+    def _run(self, arm: str) -> Tuple[UnifiedAnalysisState, str]:
         state = make_state(arm)
-        prompts: List[str] = []
         response = MagicMock()
         response.choices = [MagicMock()]
         response.choices[0].message.content = json.dumps(
@@ -406,7 +405,6 @@ class TestDebateSite:
         )
 
         async def _fake_chat(client, **kwargs):
-            prompts.append(str(kwargs.get("messages")))
             return response
 
         plugin = MagicMock()
@@ -432,21 +430,22 @@ class TestDebateSite:
                     },
                 )
             )
-        return state, prompts
+        # #4431: the pick is named by the trace; the prompt no longer tells the
+        # debate how its arguments were chosen.
+        (entry,) = [t for t in state.analysis_trace if t["phase"] == "debate"]
+        return state, entry["summary"]
 
     def test_off(self) -> None:
-        state, prompts = self._run("off")
+        state, summary = self._run("off")
         assert_off_control(state, "debate")
-        assert any(
-            "sélection stratifiée" in p for p in prompts
-        ), "the unarmed header's words moved"
+        assert "(sélection stratifiée)" in summary, "the unarmed pick's words moved"
 
     def test_on(self) -> None:
-        state, prompts = self._run("central_claims")
+        state, summary = self._run("central_claims")
         assert_on_seats(state, "debate")
-        assert any(
-            sel.BUDGET_PRIORITY_PICK_LABEL in p for p in prompts
-        ), "the prompt still calls an armed pick a stratified one"
+        assert (
+            f"({sel.BUDGET_PRIORITY_PICK_LABEL})" in summary
+        ), "the trace still calls an armed pick a stratified one"
 
 
 class TestGovernanceSiteAndVote:

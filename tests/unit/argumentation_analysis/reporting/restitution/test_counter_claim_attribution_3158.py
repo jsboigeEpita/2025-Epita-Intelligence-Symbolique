@@ -310,7 +310,7 @@ class TestTheDebateChannel:
         finding on a unit no detector had recorded anything for."""
         prompt = build_act3_prompt(build_act3_evidence(_act3_state(with_record=False)))
         line = next(ln for ln in prompt.splitlines() if "DÉBAT (échange" in ln)
-        assert "réplique du débat, à discuter" in line
+        assert "échange du débat, à discuter" in line
         # on the reply's own line, where the rule it serves applies
         assert "both horns fail" in line
 

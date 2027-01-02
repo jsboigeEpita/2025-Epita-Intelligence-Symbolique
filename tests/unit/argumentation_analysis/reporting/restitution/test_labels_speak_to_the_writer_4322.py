@@ -174,7 +174,7 @@ def test_the_label_still_tells_what_kind_of_thing_it_is():
     assert "objection" in line.replace(OBJECTION, "")
     assert "s'appuie sur un fait que le texte ne donne pas" in act2
     line = next(ln for ln in act3.splitlines() if REPLY in ln)
-    assert "réplique du débat, à discuter" in line
+    assert "échange du débat, à discuter" in line
     assert "jamais un contenu du texte" in act3
 
 
