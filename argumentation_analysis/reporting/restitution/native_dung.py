@@ -736,17 +736,17 @@ def arbitration_note(
 
             prefix, separator, index = unit.rpartition("_")
             if separator and index.isdecimal():
-                slot = int(index)
+                passage_index = int(index)
                 if prefix == "reading":
                     moves = defining_moves(state)
-                    if slot < len(moves):
-                        raw_text = str(moves[slot].get("quote") or "")
+                    if passage_index < len(moves):
+                        raw_text = str(moves[passage_index].get("quote") or "")
                 elif prefix == "warned":
                     raw_text = next(
                         (
                             words
                             for i, _, words in _read_first_passages(state)
-                            if i == slot
+                            if i == passage_index
                         ),
                         "",
                     )
