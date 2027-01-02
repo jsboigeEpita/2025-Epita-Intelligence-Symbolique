@@ -281,7 +281,7 @@ def test_appendix_arbitration_counts_only_rendered_phrase(monkeypatch):
     assert census.appendix_arbitration_screen(state) == {}
     frame["attacks"] = [["a", "b"]]
     frame["extensions"]["candidates_provenance"] = [
-        {"id": "a", "target_argument": "unit", "fallacy_type": "one"},
+        {"id": "a", "target_argument": "unit", "fallacy_type": "one & two"},
         {"id": "b", "target_argument": "unit", "fallacy_type": "two"},
     ]
     assert census.appendix_arbitration_screen(state) == {"note_rendered": 1}

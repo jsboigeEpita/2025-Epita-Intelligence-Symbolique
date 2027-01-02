@@ -16,6 +16,7 @@ those diagnostics must not be copied to public surfaces.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import math
 import re
@@ -1598,7 +1599,9 @@ def appendix_arbitration_screen(state: Mapping[str, Any]) -> Counter[str]:
     appendix = render_appendix(projected)
     counts: Counter[str] = Counter()
     if note:
-        counts["note_rendered" if note in appendix else "note_unresolved"] += 1
+        counts[
+            "note_rendered" if html.escape(note) in appendix else "note_unresolved"
+        ] += 1
     phrase = "aucune famille rivale ne conteste"
     if phrase in note and phrase in appendix:
         counts["no_contest_said"] += 1
