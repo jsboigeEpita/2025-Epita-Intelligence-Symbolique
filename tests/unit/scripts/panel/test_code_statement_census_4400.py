@@ -20,7 +20,9 @@ from scripts.panel.code_statement_census_4400 import (
 )
 
 
-def test_writer_boundary_excludes_filtered_records_and_preserves_uncertainty():
+def test_writer_boundary_excludes_filtered_records_and_preserves_uncertainty(
+    monkeypatch,
+):
     from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
         StructuredArgFinding,
     )
@@ -51,6 +53,13 @@ def test_writer_boundary_excludes_filtered_records_and_preserves_uncertainty():
     assert counts["act2_role_contradictoire_unresolved"] == 1
     assert counts["act3_structured_setaf_reasoning_selected"] == 0
     assert counts["act3_structured_bipolar_argumentation_exact"] == 1
+    monkeypatch.setattr(census, "global_fallacy_verdict", lambda state, unit: "false")
+    visible = census.writer_boundary_screen(
+        act2, act3, {"act2": "changed by labels", "act3": ""}, {}
+    )
+    assert visible["act2_role_contradictoire_recorded_target_false"] == 1
+    hidden = census.writer_boundary_screen(act2, act3, {"act2": "", "act3": ""}, {})
+    assert hidden["act2_role_contradictoire_recorded_target_false"] == 0
 
 
 def _state(applied):

@@ -1580,7 +1580,10 @@ def arbitration_empty_graph_verdict(state: Mapping[str, Any]) -> str:
 
 
 def writer_boundary_screen(
-    act2_evidence: Any, act3_evidence: Any, prompts: Mapping[str, str]
+    act2_evidence: Any,
+    act3_evidence: Any,
+    prompts: Mapping[str, str],
+    state: Mapping[str, Any] | None = None,
 ) -> Counter[str]:
     """Count records at the writer boundary; an unmatched string is not absence.
 
@@ -1599,6 +1602,13 @@ def writer_boundary_screen(
             else "unresolved"
         )
         counts[f"{prefix}_{suffix}"] += 1
+        if suffix == "exact" and state is not None and role.cites:
+            if role.role == "decisif":
+                verdict = dung_opposition_verdict(state, role.cites[0], role.statement)
+                counts[f"{prefix}_recorded_edge_{verdict}"] += 1
+            elif role.role == "contradictoire":
+                verdict = global_fallacy_verdict(state, role.cites[0])
+                counts[f"{prefix}_recorded_target_{verdict}"] += 1
     for finding in act3.structured_findings:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
@@ -2443,7 +2453,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             "act2": build_act2_prompt(act2_evidence),
             "act3": build_act3_prompt(act3_evidence),
         }
-        totals.update(writer_boundary_screen(act2_evidence, act3_evidence, prompts))
+        totals.update(
+            writer_boundary_screen(act2_evidence, act3_evidence, prompts, state)
+        )
         totals.update(writer_source_presence_screen(state, prompts))
         totals.update(
             {
