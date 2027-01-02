@@ -146,7 +146,9 @@ def test_the_census_reads_every_launcher_mention():
 
 def test_every_worker_script_has_a_launcher():
     workers, launched, _ = _census()
-    assert len(workers) >= 15, f"population collapsed: {len(workers)} workers"
+    # #4472 retired the Cluedo worker copy: its content is in the file the
+    # gate names, and its launcher with it. The population is 14 workers.
+    assert len(workers) >= 14, f"population collapsed: {len(workers)} workers"
     orphans = sorted(_rel(w) for w in workers if w.resolve() not in launched)
     assert not orphans, (
         "worker scripts that no test_*.py or conftest.py launches by path "

@@ -162,6 +162,11 @@ from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
     truncate_at_boundary,
     truncate_head_and_tail,  # #3231 — the producer's final sentence survives the cap
 )
+from .debate_lines import (  # #4431 — one reader for the two acts
+    DebateExchange,
+    collect_debate,
+    debate_line,
+)
 from .unit_labels import (  # #3296 — per-act label table + legend
     LEGEND_REFERENT_CAP,
     label_writer_prompt,
@@ -256,9 +261,9 @@ _DEBATE_MAX_EXCHANGES = 4
 #: applies: Act III restated a reply's « c'est un faux dilemme » as its own
 #: finding, on a unit no detector had recorded anything for.
 _DEBATE_PROVENANCE_TAG = (
-    "[réplique du débat, à discuter : si tu en reprends le verdict, "
-    "attribue-le au débat (« dans le débat, la réplique "
-    "objecte que… »), et ne le présente jamais comme une détection]"
+    "[échange du débat, à discuter : si tu en reprends le verdict, "
+    "attribue-le au débat (« dans le débat, l'objection est que… »), "
+    "et ne le présente jamais comme une détection]"
 )
 # #2845 — the source metadata entering the prompt. Same cap as Acte I's
 # `_META_CAP`: both acts quote the same recorded fields, so they must truncate
@@ -676,21 +681,6 @@ class GovernanceVerdict:
     # (``coalition_play.coalition_note``): a bloc that moved the outcome
     # and/or the declared profile's pivot. Empty when nothing changed.
     coalition_note: str = ""
-
-
-@dataclass
-class DebateExchange:
-    """One adversarial-debate exchange (SV #1182). G8 (#1184): scheme-grounded.
-
-    ``scheme``/``critical_question`` carried when the deterministic classifier
-    matched (None otherwise — honest, not fabricated). SV reader contract
-    (point/rebuttal) preserved.
-    """
-
-    point: str
-    rebuttal: str
-    scheme: Optional[str] = None
-    critical_question: Optional[str] = None
 
 
 @dataclass
@@ -3600,52 +3590,8 @@ def _collect_structured_arg_findings(state: Any) -> List[StructuredArgFinding]:
 
 
 def _collect_debate(state: Any) -> List[DebateExchange]:
-    """Collect adversarial-debate exchanges (SV #1182). Gap β G8: can be sparse.
-
-    Reads ``state.debate_transcripts``; surfaces ONLY non-empty exchanges
-    (fail-loud: empty point+rebuttal would read as fabricated matter, #1019).
-    """
-    transcripts = getattr(state, "debate_transcripts", []) or []
-    if not isinstance(transcripts, list):
-        return []
-    out: List[DebateExchange] = []
-    for t in transcripts:
-        if not isinstance(t, dict):
-            continue
-        exchanges = t.get("exchanges", []) or []
-        if not isinstance(exchanges, list):
-            continue
-        for ex in exchanges:
-            if not isinstance(ex, dict):
-                continue
-            point = _truncate(ex.get("point", ""), OWN_SENTENCE_CAP)
-            rebuttal = _truncate(ex.get("rebuttal", ""), OWN_SENTENCE_CAP)
-            if not point and not rebuttal:
-                continue
-            # G8 (#1184): carry scheme grounding (None when no match — honest).
-            scheme_raw = ex.get("scheme")
-            scheme = (
-                str(scheme_raw).strip()
-                if isinstance(scheme_raw, str) and scheme_raw.strip()
-                else None
-            )
-            cq_raw = ex.get("critical_question")
-            critical_question = (
-                str(cq_raw).strip()
-                if isinstance(cq_raw, str) and cq_raw.strip()
-                else None
-            )
-            out.append(
-                DebateExchange(
-                    point=point,
-                    rebuttal=rebuttal,
-                    scheme=scheme,
-                    critical_question=critical_question,
-                )
-            )
-            if len(out) >= _DEBATE_MAX_EXCHANGES:
-                return out
-    return out
+    """The debate's exchanges, capped to the prompt's budget (#4431)."""
+    return collect_debate(state, _DEBATE_MAX_EXCHANGES)
 
 
 def _compute_verdict_band(
@@ -4688,17 +4634,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     deliberation_lines: List[str] = []
     if evidence.debate_exchanges:
         for i, ex in enumerate(evidence.debate_exchanges, start=1):
-            scheme_anchor = ""
-            if ex.scheme:
-                scheme_anchor = f" [scheme : {ex.scheme}"
-                if ex.critical_question:
-                    scheme_anchor += f" — question critique : {ex.critical_question}"
-                scheme_anchor += "]"
-            deliberation_lines.append(
-                f"  - DÉBAT (échange {i}) : position « {ex.point} » / "
-                f"réplique « {ex.rebuttal} »{scheme_anchor}. "
-                f"{_DEBATE_PROVENANCE_TAG}"
-            )
+            deliberation_lines.append(f"{debate_line(i, ex)} {_DEBATE_PROVENANCE_TAG}")
     deliberation_block = "\n".join(deliberation_lines)
 
     # #3162 item 2 — the reading rule follows the qualifier it governs. A
@@ -5022,13 +4958,13 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # #3158 (second instance) — le canal débat rendait un VERDICT de
         # réplique comme une détection du rapport, sur une unité où aucun
         # détecteur n'avait rien enregistré.
-        "- Une réplique de débat (ligne DÉBAT, marquée « à discuter ») reste\n"
-        "  attribuée : si tu en reprends le verdict, écris « dans le débat, la\n"
-        "  réplique objecte que… ». Tu ne le présentes JAMAIS comme une détection.\n"
+        "- Un échange de débat (ligne DÉBAT, marquée « à discuter ») reste\n"
+        "  attribué : si tu en reprends le verdict, écris « dans le débat,\n"
+        "  l'objection est que… ». Tu ne le présentes JAMAIS comme une détection.\n"
         "- Un NOM DE SOPHISME dans ta prose est une détection : tu ne le nommes que\n"
         "  sur une unité où un sophisme est réellement enregistré (bloc des\n"
         "  procédés relevés). Si aucune détection ne couvre l'unité, tu ne lui en\n"
-        "  prêtes aucun — même quand une réplique de débat l'affirme. Et le\n"
+        "  prêtes aucun — même quand un échange de débat l'affirme. Et le\n"
         # #3231 — même contrat de standing qu'Acte II : la force d'une détection
         # est celle que son détecteur lui a donnée (confiance imprimée sur la
         # ligne, réserve écrite en fin de justification). #3369 : l'échelle

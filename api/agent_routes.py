@@ -323,8 +323,8 @@ async def generate_counter_arguments(request: TextRequest):
 async def run_debate(request: TextRequest):
     """Run an adversarial debate on the text.
 
-    Agent A defends the strongest arguments, Agent B attacks using
-    identified fallacies and counter-arguments. A judge evaluates exchanges.
+    Each argument kept is defended from its passage, then answered by the
+    strongest objection to it. The winner says whether most of them still hold.
     """
     start = time.time()
     try:

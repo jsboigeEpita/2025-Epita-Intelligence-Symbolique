@@ -1136,9 +1136,10 @@ def _write_debate_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None
         key_exchanges = llm_debate.get("key_exchanges", [])
         if isinstance(key_exchanges, list):
             # G8 (#1184): scheme-ground each exchange. The prompt contract
-            # (#2135, invoke_callables.py) emits agent_a_point/agent_b_rebuttal;
+            # (#2135, debate_material.py) emits agent_a_point/agent_b_rebuttal;
             # we store them as point/rebuttal — the stored-layer names the Act II
-            # reader consumes. judge_note is NOT stored: nothing reads it (#1019).
+            # reader consumes. #4431: the id of the debated argument travels
+            # with them, when the debate gave it.
             # We attach a deterministic Walton-scheme classification (fail-loud:
             # no match → scheme stays None, never fabricated #1019). The
             # debatable claim is the POINT (what Agent A defends) — that is
@@ -1159,6 +1160,9 @@ def _write_debate_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None
                     point = "" if raw_point is None else str(raw_point)
                     rebuttal = "" if raw_rebuttal is None else str(raw_rebuttal)
                     entry: dict[str, Any] = {"point": point, "rebuttal": rebuttal}
+                    unit_id = ex.get("argument_id")
+                    if isinstance(unit_id, str) and unit_id.strip():
+                        entry["argument_id"] = unit_id.strip()
                     if classify_scheme is not None:
                         scheme = classify_scheme(point or rebuttal)
                         if scheme is not None:

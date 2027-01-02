@@ -356,12 +356,10 @@ class TestBuildEvidence:
         # FB-34 source-opacity explicitly preserved.
         assert "déanonymise aucune source" in prompt.lower()
 
-    def test_debate_scheme_grounding_g8(self):
-        """G8 (#1184): a scheme-grounded exchange surfaces scheme + CQ.
-
-        SV reader contract (point/rebuttal) intact; scheme/critical_question
-        extend it optionally. None when no scheme matched (fail-loud, #1019).
-        """
+    def test_the_scheme_stays_in_the_state_4431(self):
+        """The recorder names a scheme when the exchange's words carry one
+        (G8 #1184). The writer gets the exchange, not the scheme's name: it
+        recited the textbook question beside the passage (#4431)."""
         state = _state(
             debate_transcripts=[
                 {
@@ -380,8 +378,10 @@ class TestBuildEvidence:
         ev = build_act3_evidence(state)
         ex = ev.debate_exchanges[0]
         assert ex.point == "Selon un expert du domaine, P tient."
-        assert ex.scheme == "Argument d'autorité (advice of an expert)"
-        assert ex.critical_question == "E est-elle experte ?"
+        prompt = build_act3_prompt(ev)
+        assert "mais hors domaine" in prompt
+        assert "advice of an expert" not in prompt
+        assert "E est-elle experte ?" not in prompt
 
     def test_quality_strengths_collected(self):
         ev = build_act3_evidence(_rich_state())

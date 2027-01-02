@@ -31,7 +31,7 @@ This spec **extends** [`SPECTACULAR_ANALYSIS_SPEC.md`](SPECTACULAR_ANALYSIS_SPEC
 │  ACTE I — Mise en situation   (before a single line of text) │
 │  ├─ Le texte : genre, rôle du locuteur, canal, contexte      │
 │  ├─ Les enjeux : ce qui se joue, pour qui, quelle asymétrie  │
-│  ├─ Le terrain de jeu : spectre des sophismes attendus       │
+│  ├─ Ce qu'il faut guetter : deux ou trois sophismes probables │
 │  └─ Lecture game-theoretic : joueurs, intérêts, coups        │
 ├─────────────────────────────────────────────────────────────┤
 │  ACTE II — Récit dialectique  (the text under the microscope)│
@@ -56,7 +56,7 @@ Everything that makes the rest legible, **before** citing the text. Four beats:
 
 - **Le texte** — discourse genre, speaker role, channel, context. Sourced from metadata (opaque IDs). *Not* a paraphrase of the corpus.
 - **Les enjeux** — what is at stake, for whom, what asymmetry. Sourced from `stakes_and_stakeholders`.
-- **Le terrain de jeu rhétorique** — the **spectrum of fallacies an informed listener should watch for** given this *genre* of discourse. This is **anticipation from the taxonomy**, not detection: "voici ce qu'un auditeur averti doit guetter". Sourced by walking the fallacy taxonomy for the genre-relevant families.
+- **Ce qu'il faut guetter** — the **two or three fallacy families most likely in this situation**, each with what makes it likely (who speaks, to whom, for what stake). The writer chooses them in the taxonomy's list; the other families, and how the list was made, are not told (#4444). This is **anticipation**, not detection: "voici ce qu'un auditeur averti doit guetter".
 - **Lecture game-theoretic** — the players, their interests, expected moves, asymmetric information. Sourced from `stakes_and_stakeholders` + the argument inventory's structure (who attacks what).
 
 > Acte I is the only act that may anticipate. Acts II–III report what the pipeline *found*, never what it *expects*.
@@ -88,7 +88,7 @@ The generator wires each narrative block to a shared-state key and a **capabilit
 |-----------------|------------------|---------------------------------|-----------------------------------|
 | **I — Le texte** | `source_metadata` | `fact_extraction` (metadata facet) | "Métadonnées source indisponibles — contexte limité au texte analysé." |
 | **I — Les enjeux** | `stakes_and_stakeholders` | `stakes_extraction` | "Enjeux non extraits — cadrage limité au microscope interne." |
-| **I — Spectre attendu** | taxonomy walk (genre-relevant families) | `hierarchical_fallacy_detection` (taxonomy preview) | "Spectre anticipé indisponible (taxonomie non chargée) — lire Acte II sans filet d'attente." |
+| **I — Ce qu'il faut guetter** | taxonomy families (those of the genre when some match) | `hierarchical_fallacy_detection` (taxonomy preview) | One sentence on what to watch, without the list; the degradation is recorded. |
 | **I — Game-theoretic** | `stakes_and_stakeholders` + `identified_arguments` structure | `stakes_extraction` + `fact_extraction` | "Cadrage stratégique indisponible." |
 | **II — Argument inventory** | `identified_arguments` (`{arg_id: description}`) | `fact_extraction` | "Aucun argument extrait — l'analyse n'a pas de substrat." |
 | **II — Qualité (vertus)** | `argument_quality_scores` (`[*.scores_par_vertu]`) | `argument_quality` / `quality_scoring` | "Profil de vertus indisponible (spacy/textstat indisponibles)." |
@@ -155,7 +155,7 @@ The reader reads a sentence that *says something*; the framework is the footnote
 The engine must run on **virtuous texts** — the dataset contains some (possibly too few: *signal it, do not fabricate* — fail-loud). On such a text, where few/no fallacies are localized:
 
 - **Acte III tilts toward the virtues**: the measured virtues become the headline, not the absence of fallacies. A consistent formal theory is not one of them (#4125): it says that the few formulas translated do not contradict each other, and nothing about the speech.
-- **Acte I anticipates differently**: "ce qui *pourrait* déraper mais ne dérape pas" — the expected spectrum vs the (absent) actual dérapages.
+- **Acte I anticipates differently**: "ce qui *pourrait* déraper mais ne dérape pas" — what was to be watched vs the (absent) actual dérapages.
 - **No fabrication of fallacies** to fill Acte II. If the descent found none, Acte II says so honestly and the report's value is the *virtuous* reading (quality profile), gated on G2 (a non-trivial dimension — here, quality, not fallacies).
 
 The virtuous variant is **not a separate skeleton** — it is the same 3 acts with the emphasis shifted by what the state actually contains. The generator selects emphasis from the *data*, never invents it.

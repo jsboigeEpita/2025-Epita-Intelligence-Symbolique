@@ -214,16 +214,17 @@ class TestTheGateReadsSnakeCase:
 class TestTheProvenancePathsStayInternal:
     """The replay found two raw shapes the census had already counted under
     ``source_metadata``: the speaker/arena provenance lines printed the dotted
-    path « … — source_metadata.speaker », and the spectrum note printed
-    « source : source_metadata.genre ». The #3073 class stays (enregistrée vs
-    inférée); the internal path leaves the writer's view."""
+    path « … — source_metadata.speaker », and the note on the expected families
+    printed « source : source_metadata.genre ». The #3073 class stays
+    (enregistrée vs inférée); the internal path leaves the writer's view. The
+    note itself left with #4444."""
 
     def _recorded_state(self) -> SimpleNamespace:
         return SimpleNamespace(
             source_metadata={
                 "speaker": "speaker_A",
                 "venue": "arena_B",
-                # a taxonomy context, so the DÉRIVÉ spectrum branch prints
+                # a taxonomy context, so the families offered are narrowed
                 "genre": "politique",
             },
             stakes_and_stakeholders={},
@@ -244,9 +245,9 @@ class TestTheProvenancePathsStayInternal:
         )
         assert "source_metadata.venue" not in prompt
 
-    def test_the_spectrum_note_names_the_class_not_the_field(self):
+    def test_a_recorded_genre_reaches_the_writer_without_its_field(self):
         # No venue: an arena value would override the genre in _derive_genre
-        # and the DÉRIVÉ branch would not print.
+        # and the families would not be narrowed.
         state = SimpleNamespace(
             source_metadata={"speaker": "speaker_A", "genre": "politique"},
             stakes_and_stakeholders={},
@@ -254,7 +255,7 @@ class TestTheProvenancePathsStayInternal:
             deanonymized=True,
         )
         prompt = build_act1_prompt(build_act1_evidence(state))
-        assert "source : métadonnée enregistrée" in prompt
+        assert "fréquents dans : politique" in prompt
         assert "source_metadata." not in prompt
 
     def test_the_inferred_speaker_line_carries_no_dotted_path_either(self):

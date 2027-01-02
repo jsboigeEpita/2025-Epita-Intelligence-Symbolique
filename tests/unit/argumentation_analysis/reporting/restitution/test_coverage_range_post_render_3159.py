@@ -41,7 +41,7 @@ _WOVEN_WITH_WRONG_RANGE = (
     "Le discours analysé est un propos politique d'un locuteur en autorité.\n\n"
     "### La couverture\n\n"
     "L'analyse a porté sur de 6 à 10 unités selon les modules.\n\n"
-    "### Le spectre attendu\n\n"
+    "### Ce qu'il faut guetter\n\n"
     "Un auditeur averti doit guetter l'appel à l'autorité pour ce genre.\n\n"
     "QUESTION INTERPRÉTATIVE : Ce discours gagne-t-il l'adhésion par l'autorité ?"
 )
@@ -50,7 +50,7 @@ _WOVEN_WITH_WRONG_RANGE = (
 _WOVEN_WITHOUT_RANGE = (
     "### Le texte\n\n"
     "Le discours analysé est un propos politique d'un locuteur en autorité.\n\n"
-    "### Le spectre attendu\n\n"
+    "### Ce qu'il faut guetter\n\n"
     "Un auditeur averti doit guetter l'appel à l'autorité pour ce genre.\n\n"
     "QUESTION INTERPRÉTATIVE : Ce discours gagne-t-il l'adhésion par l'autorité ?"
 )

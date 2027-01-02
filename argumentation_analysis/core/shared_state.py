@@ -1586,7 +1586,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # the act2_narrative phase runs; the renderer reports the gap honestly.
         self.act2_narrative: str = ""
         # Restitution Acte I — mise en situation (framing): genre, enjeux,
-        # spectre attendu (derived from taxonomy common_contexts), game-theoretic
+        # fallacies to watch for (chosen in the taxonomy), game-theoretic
         # read. Epic #1134 / R2 #1136. LLM-conducted, produced BEFORE the
         # microscope (the only act that may anticipate, spec §1.1). Consumed by
         # the R6 renderer to populate RestitutionActs.act1_framing. Empty until

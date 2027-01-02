@@ -32,7 +32,7 @@ class RestitutionActs:
 
     Attributes:
         act1_framing: Acte I markdown — mise en situation (before citing the
-            text): genre, enjeux, expected fallacy spectrum, game-theoretic
+            text): genre, enjeux, fallacies to watch for, game-theoretic
             read. The only act that may *anticipate* (spec §1.1).
         act2_narrative: Acte II markdown — the dialectical narrative cut by
             argumentative movement, weaving quality + fallacies + counter-args

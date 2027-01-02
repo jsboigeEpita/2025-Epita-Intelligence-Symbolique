@@ -1323,9 +1323,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "debate",
             capability="adversarial_debate",
-            # #2969: the debate reads jtms beliefs (the "RETRACTED BELIEFS"
-            # block) — declared, or both run in the same level and the
-            # block reads an output that has not been written.
+            # #2969: the debate reads what falls with an argument, written by
+            # jtms — declared, or both run in the same level and the debate
+            # reads a record that has not been written.
             depends_on=["counter", "jtms"],
             optional=True,
         )
@@ -1463,7 +1463,7 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             timeout_seconds=600,
         )
         # L11a — Acte I framing (Epic #1134 / R2 #1136). Mise en situation:
-        # genre, enjeux, derived expected fallacy spectrum, game-theoretic read.
+        # genre, enjeux, fallacies to watch for, game-theoretic read.
         # LLM-conducted + fail-loud, produced BEFORE the microscope (the only
         # act that may anticipate, spec §1.1). Depends on extract (metadata) +
         # stakes (enjeux/game-theoretic) — NOT on the analysis phases, which are
