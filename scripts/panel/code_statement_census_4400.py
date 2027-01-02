@@ -2264,7 +2264,9 @@ def direct_fallacy_author_verdict(
     return "true" if "true" in outcomes else "unknown"
 
 
-def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
+def direct_convergence_screen(
+    state: Mapping[str, Any], page: str | None = None
+) -> Counter[str]:
     """Replay direct Act II insertion; presence is not a truth verdict.
 
     Dung rewrites the sentence after construction and is left unclassified.
@@ -2294,6 +2296,8 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
         )
         if sentence and sentence in rendered and sentence not in sentences:
             sentences.add(sentence)
+            if page is not None:
+                counts["page_present" if sentence in page else "page_unresolved"] += 1
             # Exact normalized presence is positive evidence only: the producer's
             # citation rule also admits variants this simple comparison cannot judge.
             quoted = anchor.removesuffix(" […]").strip()
@@ -2515,11 +2519,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise ValueError("state is not an object")
         inner = raw.get("state")
         state = inner if isinstance(inner, dict) else raw
+        report_text: str | None = None
         if args.reports is not None:
             report = args.reports / f"{path.stem.removeprefix('state_full_')}.txt"
             if report.is_file():
                 totals["map_reports_read"] += 1
                 text = report.read_text(encoding="utf-8")
+                report_text = text
                 totals.update(
                     {
                         f"map_quote_{key}": value
@@ -2628,7 +2634,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             }
         )
         totals.update(
-            {f"direct_{k}": v for k, v in direct_convergence_screen(state).items()}
+            {
+                f"direct_{k}": v
+                for k, v in direct_convergence_screen(state, report_text).items()
+            }
         )
         totals.update(
             {
@@ -2800,6 +2809,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"missing_sources={totals['direct_missing_sources']} "
         f"dung_unclassified={totals['direct_dung_unclassified']}"
     )
+    if args.reports is not None:
+        print(
+            f"direct_convergence.recorded_report exact={totals['direct_page_present']} "
+            f"unresolved={totals['direct_page_unresolved']} "
+            f"reports_read={totals['map_reports_read']} missing={totals['map_reports_missing']}"
+        )
     print(
         f"standalone_replay.fallacy_span said={totals['standalone_said']} "
         f"in_document={totals['standalone_in_document']} "

@@ -1079,6 +1079,10 @@ def test_direct_convergence_screen_does_not_certify_presence(monkeypatch):
     counts = census.direct_convergence_screen(state)
     assert counts["anchor_document_true"] == 1
     assert counts["present_unverified"] == 1
+    assert census.direct_convergence_screen(state, "composed")["page_present"] == 1
+    assert (
+        census.direct_convergence_screen(state, "not present")["page_unresolved"] == 1
+    )
     candidates[0].signals = [SimpleNamespace(lens="delp", kind="warranted", records=())]
     assert (
         census.direct_convergence_screen(state)["reading_delp_warranted_unknown"] == 1
