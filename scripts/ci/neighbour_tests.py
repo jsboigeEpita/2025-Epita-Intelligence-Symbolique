@@ -345,16 +345,34 @@ def imports_out_of_its_package(source: str, token: Token) -> bool:
     return False
 
 
-@lru_cache(maxsize=64)
-def _literals(source: str) -> FrozenSet[str]:
-    """The string literals of ``source`` that are not docstrings (#4479).
+def _literal_runs(node: ast.AST) -> List[str]:
+    """The runs of string literals of a ``/`` expression, each joined by ``/``.
 
-    An f-string counts by its constant parts; a comment is not in the tree.
+    ``ROOT / "a" / "b.py"`` gives ``["a/b.py"]``; ``"a" / NAME / "b.py"``
+    gives ``["a", "b.py"]``; a name or a call gives ``[]``.
+    """
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        left, right = _literal_runs(node.left), _literal_runs(node.right)
+        if left and right:
+            return left[:-1] + [left[-1] + "/" + right[0]] + right[1:]
+        return left + right
+    return []
+
+
+@lru_cache(maxsize=64)
+def _path_parts(source: str) -> Tuple[FrozenSet[str], FrozenSet[str]]:
+    """What ``source`` writes as a path (#4479).
+
+    Its string literals that are not docstrings, and the runs of literals of
+    its ``/`` expressions. An f-string counts by its constant parts; a
+    comment is not in the tree.
     """
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
-        return frozenset()
+        return frozenset(), frozenset()
     docstrings = {
         id(node.body[0].value)
         for node in ast.walk(tree)
@@ -366,13 +384,20 @@ def _literals(source: str) -> FrozenSet[str]:
         and isinstance(node.body[0].value, ast.Constant)
         and isinstance(node.body[0].value.value, str)
     }
-    return frozenset(
+    literals = frozenset(
         node.value
         for node in ast.walk(tree)
         if isinstance(node, ast.Constant)
         and isinstance(node.value, str)
         and id(node) not in docstrings
     )
+    runs = frozenset(
+        run
+        for node in ast.walk(tree)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)
+        for run in _literal_runs(node)
+    )
+    return literals, runs
 
 
 def reaches_by_path(source: str, token: Token) -> bool:
@@ -386,15 +411,19 @@ def reaches_by_path(source: str, token: Token) -> bool:
 
     Read on the syntax tree, as the ways a test writes a path: a string
     literal that is the file's name (``"invoke_callables.py"``, also as the
-    key of a table or the name of a frame). The name alone is kept on
+    key of a table or the name of a frame), or a literal — or the run of
+    literals of a ``/`` expression — that ends with ``parent/name``
+    (``"orchestration/invoke_callables.py"``). The name alone is kept on
     purpose: a test that writes it may open the file without naming its
     parent, and the narrowing exists to drop a bare word, not a file name.
     A docstring does not count, a comment does not count.
-
-    A path written in one piece (``"pkg/core/utils.py"``) needs no rule
-    here: it carries the qualified form, and the narrowing already kept it.
     """
-    return PurePosixPath(token.path).name in _literals(source)
+    pure = PurePosixPath(token.path)
+    literals, runs = _path_parts(source)
+    if pure.name in literals:
+        return True
+    tail = f"{pure.parent.name}/{pure.name}"
+    return any(part.rstrip("/").endswith(tail) for part in literals | runs)
 
 
 @dataclass

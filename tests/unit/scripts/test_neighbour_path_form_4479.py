@@ -12,13 +12,12 @@ Measured on the tree of ``main`` (``ffcc87bbc``): of the 314 test files that
 name ``invoke_callables``, the narrowing kept 285 and left 29 out; four of
 the 29 open the file by its path, and they are kept now.
 
-What is kept: a string literal that is the file's name. A docstring does
-not count, a comment does not count, and a bare word does not count. A path
-written in one piece (``"pkg/core/utils.py"``) needs no rule of its own: it
-carries the qualified form, and the narrowing already kept it. A file of the
-same name under a parent of the same name is kept as well: the qualified
-form is read the same way (as a substring), so the rule does not claim more
-precision than the one it completes.
+What is kept: a string literal that is the file's name, or a literal — or
+the run of literals of a ``/`` expression — that ends with ``parent/name``.
+A docstring does not count, a comment does not count, and a bare word does
+not count. A file of the same name under a parent of the same name is kept
+as well: the qualified form is read the same way (as a substring), so the
+rule does not claim more precision than the one it completes.
 
 Synthetic sources for the rules (no git, no disk); the real tree for the
 module the issue names.
@@ -48,6 +47,21 @@ def _select(*sources: str, touched: str = TOUCHED):
     )
     book["tests/unit/test_plain.py"] = PLAIN
     return select([touched], book, GATE, threshold=3), book
+
+
+def _select_init(*sources: str):
+    """The neighbours of ``pkg/sub/__init__.py`` among the vocabulary.
+
+    A package's ``__init__`` is named by its package, and its qualified form
+    is its **grandparent** (``pkg/sub``) — so a literal that ends with
+    ``sub/__init__.py`` carries no qualified form at all.
+    """
+    book = {f"tests/unit/test_vocabulary_{i}.py": "import sub\n" for i in range(5)}
+    book.update(
+        {f"tests/unit/test_case_{i}.py": text for i, text in enumerate(sources)}
+    )
+    book["tests/unit/test_plain.py"] = PLAIN
+    return select(["pkg/sub/__init__.py"], book, GATE, threshold=3), book
 
 
 class TestTheFormsThatAreKept:
@@ -104,6 +118,19 @@ class TestTheFormsThatAreKept:
 
         assert not nt._qualified_mentions(token, book)
         assert found.opened == {TOUCHED: 1}
+
+    def test_a_package_init_written_by_its_path_is_a_neighbour(self):
+        """A package's ``__init__`` is named by its package, and its
+        qualified form is its grandparent: a literal that ends with
+        ``sub/__init__.py`` carries no qualified form at all. The tail rule
+        is what keeps it — the rule that reads the file's name alone would
+        let it go, and six files of the tree depend on it."""
+        found, book = _select_init('PATH = "sub/__init__.py"\n')
+        token = nt.token_for("pkg/sub/__init__.py")
+
+        assert token is not None
+        assert not nt._qualified_mentions(token, book)
+        assert found.opened == {"pkg/sub/__init__.py": 1}
 
     def test_a_literal_written_in_one_piece_was_already_kept(self):
         """``"pkg/core/utils.py"`` carries the qualified form: the narrowing
