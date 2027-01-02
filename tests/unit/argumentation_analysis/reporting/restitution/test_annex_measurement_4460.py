@@ -3,6 +3,16 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
+def test_schema_key_census_excludes_player_names_but_finds_unknown_keys():
+    vote = {
+        "preferences": {"invented participant": ["Alpha"]},
+        "game": {"unknown_machine_field": 1},
+    }
+    counts = replay.vote_value_coverage(vote)
+    assert counts["vote_player_names_checked"] == 1
+    assert counts["unknown_vote_schema_keys"] == 1
+
+
 def test_definition_associations_detects_a_missing_path_marker():
     marker_a = "ZZDEF" + "a" * 64 + "ZZ"
     marker_b = "ZZDEF" + "b" * 64 + "ZZ"

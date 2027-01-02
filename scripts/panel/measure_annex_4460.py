@@ -41,6 +41,7 @@ from argumentation_analysis.reporting.restitution.state_adapter import (  # noqa
     state_to_appendix_mapping,
 )
 from argumentation_analysis.reporting.restitution.strategic_vote_appendix import (  # noqa: E402
+    _LABELS,
     strategic_vote_section,
 )
 from argumentation_analysis.utils import taxonomy_loader  # noqa: E402
@@ -134,6 +135,8 @@ def vote_value_coverage(vote):
                     counts["missing_vote_player_names"] += label not in text
                     visit(v)
                 else:
+                    counts["vote_schema_keys_checked"] += 1
+                    counts["unknown_vote_schema_keys"] += str(k) not in _LABELS
                     visit(v, str(k), field == "game" and k == "options")
         elif isinstance(value, list):
             for item in value:
