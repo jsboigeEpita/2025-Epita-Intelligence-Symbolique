@@ -53,7 +53,10 @@ from argumentation_analysis.core.detection_placement import (
     passage_ends_a_sentence,
     passage_to_sentence_end,
 )
-from argumentation_analysis.core.fallacy_attribution import reason_of
+from argumentation_analysis.core.fallacy_attribution import (
+    reason_of,
+    reported_position_qualifier,
+)
 from argumentation_analysis.core.skip_causes import skip_cause_sentence  # #4420
 from argumentation_analysis.reporting.restitution import native_dung
 from argumentation_analysis.reporting.restitution.cited_units import (
@@ -116,6 +119,7 @@ _ITEM_LABELS = {
     "cible": "Cible",
     "confiance": "Confiance",
     "contre": "Contre-argument",
+    "défense": "Défense",
     "échanges": "Échanges",
     "en_suspens": "En suspens",
     "famille": "Famille",
@@ -124,11 +128,10 @@ _ITEM_LABELS = {
     "justification": "Justification",
     "le_reste": "Le reste",
     "note": "Note",
+    "objection": "Objection",
     "origine": "Origine",
     "passage": "Passage",
     "perd_appui": "Perdrait son appui",
-    "point": "Point",
-    "réplique": "Réplique",
     "revendication": "Revendication",
     "soutenus": "Soutenus",
     "soutien": "Soutien",
@@ -718,73 +721,25 @@ def _debate_outcome(state: Any, winner: Any) -> Optional[str]:
     return _unit_statement(state, text)
 
 
-#: The labels the debate's own prompt gives what it offers (#4423): the
-#: arguments ``A1``..``A6`` over the SELECTION, the fallacies ``F1``..``F5``
-#: and the counter-arguments ``CA1``..``CA5`` over the phase's order. The
-#: page shows the unit's words, never the label the prompt gave it.
-_DEBATE_CODE_RE = re.compile(r"\b(CA|F|A)(\d{1,2})\b")
+def _debated_passage(state: Any, identifier: Any) -> Optional[str]:
+    """The words of the document an exchange is about, or nothing (#4431).
 
-#: What the page calls the kind of thing a label names.
-_DEBATE_CODE_KINDS = {"A": "arg", "F": "fallacy", "CA": "ca"}
-
-
-def _debate_label(state: Any, prefix: str, number: int) -> Optional[str]:
-    """The unit the debate's prompt labelled — or nothing.
-
-    The arguments are numbered over the selection the debate was given (the
-    state records which units it submitted); the fallacies and the
-    counter-arguments over the order the phase produced them, which is the
-    order the state holds them in.
+    The passage the argument quotes, or the argument itself when its unit
+    quotes nothing. A position the speaker only reports says so, as the
+    report does.
     """
-    if prefix == "A":
-        coverage = _get(state, "analysis_coverage", {})
-        entry = coverage.get("debate") if isinstance(coverage, dict) else None
-        ids = entry.get("unit_ids") if isinstance(entry, dict) else None
-        if isinstance(ids, list) and 0 < number <= len(ids):
-            identifier = ids[number - 1]
-            return identifier if isinstance(identifier, str) else None
+    stored = _stored_unit(state, identifier)
+    if stored is None:
         return None
-    if prefix == "F":
-        fallacies = _get(state, "identified_fallacies", {})
-        if isinstance(fallacies, dict):
-            keys = list(fallacies.keys())
-            if 0 < number <= len(keys):
-                return str(keys[number - 1])
+    statement, quote = unit_statement_and_quote(stored)
+    passage = _passage_for_the_page(state, quote) or statement.strip()
+    if not passage:
         return None
-    if prefix == "CA":
-        records = _get(state, "counter_arguments", [])
-        if isinstance(records, list) and 0 < number <= len(records):
-            record = records[number - 1]
-            if isinstance(record, dict):
-                identifier = record.get("id")
-                return identifier if isinstance(identifier, str) else None
-    return None
-
-
-def _debate_codes(state: Any, text: str) -> str:
-    """The text with the prompt's labels replaced by the units' words.
-
-    A label the state cannot resolve becomes a named absence: the page
-    says what it does not hold, never the machinery's name.
-    """
-    said = str(text or "")
-    if not said:
-        return said
-
-    def _phrase(match: "re.Match[str]") -> str:
-        prefix, number = match.group(1), int(match.group(2))
-        identifier = _debate_label(state, prefix, number)
-        if identifier is None:
-            return _UNNAMED_UNITS.get(
-                _DEBATE_CODE_KINDS.get(prefix, ""), "un élément de l'analyse"
-            )
-        return _unit_phrase(state, identifier)
-
-    return _DEBATE_CODE_RE.sub(_phrase, said)
+    return passage + reported_position_qualifier(state, identifier)
 
 
 def _read_debate(state: Any) -> Dict[str, Any]:
-    """The debate: what each voice said, and how it ended.
+    """The debate: the passage, its defence, the objection, and how it ended.
 
     The transcript's topic is never carried: it is the first hundred
     characters of the text the run was given, and the text the run was given
@@ -799,18 +754,14 @@ def _read_debate(state: Any) -> Dict[str, Any]:
             if not isinstance(exchange, dict):
                 continue
             said = {
-                "point": _text(exchange.get("point")),
-                "réplique": _text(exchange.get("rebuttal")),
-            }
-            # #4423 — the model answered the labels of the prompt; the page
-            # shows what those things say.
-            said = {
-                key: _debate_codes(state, value) if value else value
-                for key, value in said.items()
+                "défense": _text(exchange.get("point")),
+                "objection": _text(exchange.get("rebuttal")),
             }
             said = {key: value for key, value in said.items() if value}
-            if said:
-                exchanges.append(said)
+            if not said:
+                continue
+            passage = _debated_passage(state, exchange.get("argument_id"))
+            exchanges.append({"passage": passage, **said} if passage else said)
         item: Dict[str, Any] = {}
         if exchanges:
             item["échanges"] = exchanges

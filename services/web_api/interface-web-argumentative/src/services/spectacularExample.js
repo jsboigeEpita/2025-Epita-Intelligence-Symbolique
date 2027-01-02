@@ -235,9 +235,11 @@ export const EXAMPLE_SPECTACULAR = {
             {
               Échanges: [
                 {
-                  Point:
+                  Passage:
+                    "L'exemple : là où l'on gare sans payer, les gens viennent plus souvent.",
+                  Défense:
                     "L'exemple : la gratuité fait monter l'usage partout où elle a été essayée.",
-                  Réplique:
+                  Objection:
                     "L'exemple : la montée vient surtout des marcheurs, pas des automobilistes.",
                 },
               ],

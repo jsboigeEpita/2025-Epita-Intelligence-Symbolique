@@ -4,11 +4,11 @@ writers' marks.
 The visit of the panel read the page and found the run's own words on it:
 the writers' notations (``[quote: "…"]``, ``[quality=…]``, ``[taxonomy:…]``,
 ``[trace:…]``), the descent's trace (``| Reasoning path: …``), the opening
-of a reading (``our reading of it [type]:``) and the labels the debate's
-own prompt gave its units (``A1``, ``F1``, ``CA1``). Measured on the panel's
-ten recorded states: 133 ``[quote:``, 80 ``[quality``, 91 ``Reasoning
-path`` and 42 ``our reading of it`` reached the page, and 59 labels of the
-debate were read as if they were the names of things.
+of a reading (``our reading of it [type]:``). Measured on the panel's ten
+recorded states: 133 ``[quote:``, 80 ``[quality``, 91 ``Reasoning path`` and
+42 ``our reading of it`` reached the page. The labels the debate's prompt gave
+its units (``A1``, ``F1``, ``CA1``) reached it too: that prompt gives none
+since #4431, so the page no longer looks for them.
 
 The rule is the reader's, so it is applied where the answer leaves: one
 seam, every text (#4350).
@@ -19,7 +19,7 @@ What is asserted here is what the page receives:
   answer;
 - a counter-argument's « Argument » is the statement alone, never the
   producer's cut echo;
-- the debate's labels are shown by the units' words.
+- what the debate wrote is shown as it wrote it.
 
 The state is built by the engine's own writers, on a synthetic document
 that names nobody. No network, no paid call, no JVM.
@@ -67,12 +67,9 @@ LONG_ECHO = (
     "ce que le budget de la commune ne permet pas de vérifier aujourd'hui."
 )
 
-#: The labels the debate's prompt gave its units.
-POINT = (
-    "A1 asserts the reservoir will suffice; F1 answers it with the "
-    "taxonomy and CA1 counters it."
-)
-REBUTTAL = "CA1 is the strongest of the three answers to A1."
+#: What the debate wrote. The objection names a motorway and a sheet of paper.
+POINT = "Le conseil s'engage sur une durée : dix ans d'eau."
+REBUTTAL = "Le plan tient sur une feuille A4 et oublie les arrosages de l'A6."
 
 #: The marks that must not travel.
 MARKS = (
@@ -83,9 +80,6 @@ MARKS = (
     "Reasoning path",
     "our reading of it",
 )
-
-#: The labels of the debate's prompt that must not travel either.
-LABELS = ("A1", "F1", "CA1")
 
 
 def _sections(state: Any) -> List[Dict[str, Any]]:
@@ -263,20 +257,13 @@ class TestTheCounterArgumentsStatement:
         assert CUT_MARKER in item["Argument"]
 
 
-class TestTheDebatesLabels:
-    """The labels of the debate's prompt are shown by the units' words."""
+class TestTheDebatesWords:
+    """Since #4431 the debate's prompt gives no label of its own to its units."""
 
-    def test_no_label_reaches_the_page(self, run: SimpleNamespace) -> None:
-        answer = _answer(run.state)
-        for label in LABELS:
-            assert label not in answer
-
-    def test_the_argument_is_shown_by_its_words(self, run: SimpleNamespace) -> None:
-        item = _items(run.state, "debat", "débats")[0]
-        point = item["Échanges"][0]["Point"]
-        assert ARG_RESERVOIR in point
-
-    def test_the_fallacy_is_shown_by_its_passage(self, run: SimpleNamespace) -> None:
-        item = _items(run.state, "debat", "débats")[0]
-        point = item["Échanges"][0]["Point"]
-        assert QUOTE_RESERVOIR in point
+    def test_a_name_that_looks_like_a_label_is_left_as_it_is(
+        self, run: SimpleNamespace
+    ) -> None:
+        """``A1``, ``F1``, ``CA1`` used to be replaced by the unit they named:
+        an aircraft, a motorway or a sheet of paper would be replaced too."""
+        exchange = _items(run.state, "debat", "débats")[0]["Échanges"][0]
+        assert exchange == {"Défense": POINT, "Objection": REBUTTAL}

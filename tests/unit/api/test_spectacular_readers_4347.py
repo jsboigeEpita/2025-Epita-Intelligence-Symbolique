@@ -661,12 +661,12 @@ class TestDung:
 
 
 class TestDebate:
-    def test_the_debate_is_shown_as_point_and_reply_and_how_it_ended(
+    def test_the_debate_is_shown_as_a_defence_an_objection_and_how_it_ended(
         self, run: SimpleNamespace
     ) -> None:
         assert _items(run.state, "debat", "débats") == [
             {
-                "Échanges": [{"Point": POINT, "Réplique": REBUTTAL}],
+                "Échanges": [{"Défense": POINT, "Objection": REBUTTAL}],
                 "Issue": "celui qui le conteste",
             }
         ]
@@ -697,9 +697,54 @@ class TestDebate:
         )
         items = _items(run.state, "debat", "débats")
         assert items[1] == {
-            "Échanges": [{"Point": POINT}],
+            "Échanges": [{"Défense": POINT}],
             "Issue": "match nul",
         }
+
+    def _last_exchange(self, run: SimpleNamespace, argument_id: str) -> Dict[str, Any]:
+        state_writers._write_debate_to_state(
+            {
+                "llm_debate_assessment": {
+                    "key_exchanges": [
+                        {
+                            "argument_id": argument_id,
+                            "agent_a_point": POINT,
+                            "agent_b_rebuttal": REBUTTAL,
+                        }
+                    ]
+                },
+                "winner": "Agent B",
+            },
+            run.state,
+            {"input_data": DOCUMENT},
+        )
+        exchange = _items(run.state, "debat", "débats")[-1]["Échanges"][0]
+        assert isinstance(exchange, dict)
+        return exchange
+
+    def test_an_exchange_opens_on_the_passage_it_is_about(
+        self, run: SimpleNamespace
+    ) -> None:
+        """#4431 — an objection is read against the words it answers."""
+        exchange = self._last_exchange(run, run.reservoir)
+        assert list(exchange) == ["Passage", "Défense", "Objection"]
+        assert exchange["Passage"] == QUOTE_RESERVOIR + "."
+
+    def test_an_argument_that_quotes_nothing_is_its_own_passage(
+        self, run: SimpleNamespace
+    ) -> None:
+        run.state.identified_arguments[run.etude] = ARG_ETUDE
+        assert self._last_exchange(run, run.etude)["Passage"] == ARG_ETUDE
+
+    def test_a_position_the_speaker_reports_says_so(self, run: SimpleNamespace) -> None:
+        run.state.argument_provenance = {run.reservoir: {"move_author": "reported"}}
+        passage = self._last_exchange(run, run.reservoir)["Passage"]
+        assert passage == f"{QUOTE_RESERVOIR}. (position rapportée)"
+
+    def test_an_argument_the_state_does_not_hold_gives_no_passage(
+        self, run: SimpleNamespace
+    ) -> None:
+        assert list(self._last_exchange(run, "arg_99")) == ["Défense", "Objection"]
 
 
 class TestVote:
@@ -800,7 +845,7 @@ class TestAMachineryNameInProse:
             run.state,
             {"input_data": DOCUMENT},
         )
-        reply = _items(run.state, "debat", "débats")[-1]["Échanges"][0]["Réplique"]
+        reply = _items(run.state, "debat", "débats")[-1]["Échanges"][0]["Objection"]
         assert run.reservoir not in reply
         assert ARG_RESERVOIR in reply
 
@@ -822,7 +867,7 @@ class TestAMachineryNameInProse:
             run.state,
             {"input_data": DOCUMENT},
         )
-        reply = _items(run.state, "debat", "débats")[-1]["Échanges"][0]["Réplique"]
+        reply = _items(run.state, "debat", "débats")[-1]["Échanges"][0]["Objection"]
         assert "arg_99" not in reply
         assert "un argument" in reply
 
@@ -907,8 +952,8 @@ class TestWhatThePageReceives:
             "origine",
             "passage",
             "perd_appui",
-            "point",
-            "réplique",
+            "défense",
+            "objection",
             "revendication",
             "soutien",
             "tombe_avec",
