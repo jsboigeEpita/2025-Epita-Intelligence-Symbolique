@@ -123,6 +123,12 @@ def test_reason_removes_navigation_but_keeps_document_children_and_reason():
     )
     assert (
         reader_fallacy_reason(
+            "Une conclusion s'impose, non d'une autre lecture ou d'une autre sous-catégorie listée."
+        )
+        == "Une conclusion s'impose."
+    )
+    assert (
+        reader_fallacy_reason(
             "Aucun des enfants ne s'applique mieux : il manque une preuve."
         )
         == "Il manque une preuve."

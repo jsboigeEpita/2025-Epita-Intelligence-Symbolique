@@ -672,7 +672,8 @@ def reader_fallacy_reason(value: Any) -> str:
             kept.append(explanation[0].upper() + explanation[1:])
             continue
         trailing_category = re.search(
-            r",\s*non\s+d['’]une autre sous.catégorie listée[.!?]?$",
+            r",\s*non\s+d['’](?:une?\s+[^.!?]+?\s+ou\s+d['’])?"
+            r"une autre sous.catégorie listée[.!?]?$",
             sentence,
             re.I,
         )
