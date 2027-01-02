@@ -39,10 +39,6 @@ from typing import Any, Dict, Iterable
 #: silently accepting an unlabelled claim.
 MODEL_KNOWLEDGE_BASIS = "model_knowledge"
 
-#: French label the restitution renders. The report is French; the state stays
-#: language-neutral so an English renderer can map it differently.
-MODEL_KNOWLEDGE_LABEL_FR = "savoir du modèle"
-
 #: Basis written by a producer that read the document itself. Kept distinct so
 #: a reader can tell "the text says it" from "the model knows it" without
 #: parsing prose.
@@ -63,9 +59,9 @@ ABSENCE_CLAIM_RULE = (
     "  pas » ni aucune variante de cette négation, SAUF pour une citation\n"
     "  étiquetée non ancrée : là SEULEMENT un contrôle a réellement tourné\n"
     "  (la citation proposée n'a pas été retrouvée telle quelle — jamais\n"
-    "  « le texte ne porte pas ce passage », #3556). Une position « savoir\n"
-    "  du modèle » se présente comme une lecture non vérifiée contre le\n"
-    "  texte — jamais comme une absence dans le texte."
+    "  « le texte ne porte pas ce passage », #3556). Ce qu'on sait par\n"
+    "  ailleurs ne dit rien de ce que le texte contient ou ne contient\n"
+    "  pas."
 )
 
 
@@ -117,7 +113,6 @@ __all__ = [
     "ABSENCE_IN_THE_TEXT_RULE",
     "ABSENCE_SCOPE_RULE",
     "MODEL_KNOWLEDGE_BASIS",
-    "MODEL_KNOWLEDGE_LABEL_FR",
     "TEXT_BASIS",
     "stamp_basis",
 ]

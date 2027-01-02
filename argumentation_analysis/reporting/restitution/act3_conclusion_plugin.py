@@ -200,7 +200,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
 )
-from .act1_framing_plugin import reader_metadata_view  # #3311
+from .act1_framing_plugin import _META_PLACEHOLDER, reader_metadata_view  # #3311
 from .act3_render_contract import (  # #3560 ask 3 — carried or counted
     act3_count_clauses,
     apply_act3_render_contract,
@@ -258,8 +258,8 @@ _DEBATE_MAX_EXCHANGES = 4
 #: applies: Act III restated a reply's « c'est un faux dilemme » as its own
 #: finding, on a unit no detector had recorded anything for.
 _DEBATE_PROVENANCE_TAG = (
-    "[réplique produite par un agent de débat, jamais vérifiée : si tu en "
-    "reprends le verdict, attribue-le au débat (« dans le débat, la réplique "
+    "[réplique du débat, à discuter : si tu en reprends le verdict, "
+    "attribue-le au débat (« dans le débat, la réplique "
     "objecte que… »), et ne le présente jamais comme une détection]"
 )
 # #2845 — the source metadata entering the prompt. Same cap as Acte I's
@@ -4974,8 +4974,10 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     # without this block that instruction is unsatisfiable on every run, and the
     # writer resolves it against the extracts — where a reply names only the
     # interlocutor.
-    if evidence.metadata:
-        meta_block = "\n".join(f"  - {k} : {v}" for k, v in evidence.metadata.items())
+    # #4322 — an empty field is not handed over (same as Act I).
+    recorded = {k: v for k, v in evidence.metadata.items() if v != _META_PLACEHOLDER}
+    if recorded:
+        meta_block = "\n".join(f"  - {k} : {v}" for k, v in recorded.items())
     else:
         meta_block = (
             "  (aucune métadonnée renseignée — le locuteur et l'arène ne sont "
@@ -5041,8 +5043,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[DIMENSIONS NON ÉVALUÉES — à dire, jamais à taire]\n{absence_block}\n\n"
     )
     first_consigne = (
-        "- Présente les lectures comme provisoires, attribue les objections non "
-        "vérifiées et nomme les parties non examinées de l'analyse.\n"
+        "- Présente les lectures comme provisoires, écris chaque objection comme "
+        "une objection et nomme les parties non examinées de l'analyse.\n"
     )
     reading_rule = f"{READING_BASIS_RULE}\n"
     ceiling_consigne = (
@@ -5179,8 +5181,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         surplus_section = surplus_consigne = ""
         absence_section = absence_consigne = ""
         first_consigne = (
-            "- Présente les lectures comme provisoires et attribue les objections "
-            f"non vérifiées. {SCOPE_IS_SAID_ELSEWHERE}\n"
+            "- Présente les lectures comme provisoires et écris chaque objection "
+            f"comme une objection. {SCOPE_IS_SAID_ELSEWHERE}\n"
         )
         reading_rule = count_clauses = ""
 
@@ -5191,7 +5193,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "faire son propre avis. Va chercher le lecteur dans sa connaissance du\n"
         "contexte et des locuteurs. Trois paragraphes en prose :\n"
         "1. Ce que le discours dit vraiment : nomme le locuteur et l'arène (d'après\n"
-        "   les blocs de données ci-dessus, chacun avec sa provenance étiquetée),\n"
+        "   les blocs de données ci-dessus),\n"
         "   et CITE ce qui a réellement été dit (les\n"
         "   revendications extraites ci-dessous) — le lecteur doit reconnaître\n"
         "   le discours qu'il a entendu.\n"
@@ -5209,10 +5211,10 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # disait « vérifiées » alors que l'arène peut être INFÉRÉE du texte et
         # les revendications extraites sont une lecture de modèle. Chaque bloc
         # porte sa provenance ; le titre n'en promet plus une seule.
-        "DONNÉES DU STATE — provenance étiquetée bloc à bloc "
-        "(ne citer que ces données ; « métadonnée enregistrée » = lue à la "
-        "source du corpus ; « inférée du texte » = lecture de modèle, jamais "
-        "une donnée vérifiée) :\n\n"
+        "DONNÉES — chaque bloc dit d'où il vient, pour que tu saches comment "
+        "l'écrire (ne citer que ces données ; « métadonnée enregistrée » = un "
+        "fait, dit sans réserve ; « inférée du texte » = ce que le texte laisse "
+        "lire). Ces étiquettes sont pour toi, le lecteur ne les reçoit pas :\n\n"
         f"[MÉTADONNÉES DE LA SOURCE — l'origine du discours, telle qu'enregistrée]"
         f"\n{meta_block}\n\n"
         # #3082 — le locuteur vient du MÊME enregistrement que celui des
@@ -5249,8 +5251,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"{frames_section}"
         f"{global_section}"
         f"[LA QUESTION DE L'ACTE I — celle que la conclusion doit trancher]\n{question_block}\n\n"
-        f"[CE QUE LA THÈSE LAISSE DE CÔTÉ — lecture des personas, "
-        f"connaissance du modèle]\n{blind_spot_block}\n\n"
+        f"[CE QUE LA THÈSE LAISSE DE CÔTÉ — connu par ailleurs, pas lu dans le "
+        f"texte]\n{blind_spot_block}\n\n"
         f"{hierarchy_section}"
         f"{surplus_section}"
         f"{absence_section}"
@@ -5267,9 +5269,9 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "- Rédige 3 paragraphes thématiques, en prose lisible,\n"
         "  pas une liste de champs. Titres thématiques en ###.\n"
         "- OUVRE en nommant le locuteur d'après le bloc LOCUTEUR et l'arène\n"
-        "  d'après le bloc ARÈNE DISCURSIVE ci-dessus — chacun avec sa\n"
-        "  provenance étiquetée : une valeur INFÉRÉE du texte se dit comme\n"
-        "  telle, jamais comme vérifiée — et en citant la (les) revendication(s)\n"
+        "  d'après le bloc ARÈNE DISCURSIVE ci-dessus (une valeur INFÉRÉE du\n"
+        "  texte s'écrit comme ce que le texte laisse lire : « le texte se\n"
+        "  présente comme … ») — et en citant la (les) revendication(s)\n"
         "  centrale(s) du discours — le lecteur doit raccrocher à ce qu'il a\n"
         "  entendu. Reformule fidèlement, ne galvaude pas le propos.\n"
         "- UN NOM DE PERSONNE CITÉ DANS LES REVENDICATIONS EST UN INTERLOCUTEUR\n"
@@ -5296,7 +5298,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # #3158 (second instance) — le canal débat rendait un VERDICT de
         # réplique comme une détection du rapport, sur une unité où aucun
         # détecteur n'avait rien enregistré.
-        "- Une réplique de débat (ligne DÉBAT, marquée « jamais vérifiée ») reste\n"
+        "- Une réplique de débat (ligne DÉBAT, marquée « à discuter ») reste\n"
         "  attribuée : si tu en reprends le verdict, écris « dans le débat, la\n"
         "  réplique objecte que… ». Tu ne le présentes JAMAIS comme une détection.\n"
         "- Un NOM DE SOPHISME dans ta prose est une détection : tu ne le nommes que\n"
@@ -5338,12 +5340,10 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # personas' read (#3377): the consigne binds the writer to the same
         # label the state carries, so the omission can never read as the
         # text's own content — nor as something the pipeline extracted.
-        "- CE QUE LA THÈSE LAISSE DE CÔTÉ : ce bloc est la lecture des personas\n"
-        "  (l'historien, le stratège), étiquetée CONNAISSANCE DU MODÈLE — un\n"
-        "  angle de vue que le modèle apporte, jamais un contenu du texte.\n"
-        "  Présente-le comme tel si tu t'en sers (« ce que l'analyse éclaire\n"
-        "  par contraste »), sans citer le texte à l'appui et sans le\n"
-        "  présenter comme une extraction. Une ligne « aucune tache aveugle\n"
+        "- CE QUE LA THÈSE LAISSE DE CÔTÉ : ce bloc est connu par ailleurs, ce\n"
+        "  n'est jamais un contenu du texte. Si tu t'en sers, écris-le « on peut\n"
+        "  aussi se demander… » ou « on sait par ailleurs que… », sans citer le\n"
+        "  texte à l'appui. Une ligne « aucune tache aveugle\n"
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
         f"{absence_rule}"
         f"{orders_consigne}"

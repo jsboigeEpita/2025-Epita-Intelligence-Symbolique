@@ -80,6 +80,10 @@ _TWO_VOICE_CAUTION = (
 )
 
 _LABEL_METADATA = "métadonnée enregistrée"
+# #4322 — the recorded name, stated. The narrative synthesis receives this line
+# with no rule on how to say it, and wrote « X (provenance : métadonnée
+# enregistrée) » to the reader in five reports of nine: a name that is
+# recorded and that nothing disputes carries no label.
 # #3556 — copied into the report by the writers: no stage of ours is named.
 _LABEL_INFERRED = "INFÉRÉE du texte"
 
@@ -106,7 +110,7 @@ _OTHER_NAMES_SHOWN = 6
 # instruction.
 _RULE_HEAD = (
     "- LE LOCUTEUR SE NOMME UNIQUEMENT D'APRÈS LA LIGNE LOCUTEUR ci-dessus :\n"
-    "  « métadonnée enregistrée » → nomme-le comme un fait enregistré ;\n"
+    "  un nom sans autre mention → nomme-le, sans dire d'où vient ce nom ;\n"
     "  « INFÉRÉE du texte » → nomme-le en disant l'inférence (« le texte\n"
     "  présente le locuteur comme … », avec la prudence deux-voix de la\n"
     "  ligne)"
@@ -370,7 +374,7 @@ def _other_voices_clause(voices: Tuple[SpeakerVoice, ...]) -> str:
             clauses.append(
                 "la lecture du texte en nomme "
                 f"{'un autre' if len(names) == 1 else 'd’autres'} : {shown} "
-                "(provenance : INFÉRÉE du texte — jamais une donnée vérifiée)"
+                f"(provenance : {_LABEL_INFERRED})"
             )
     return " ; ".join(clauses)
 
@@ -393,7 +397,9 @@ def format_speaker_line(record: SpeakerRecord) -> str:
         # #3311 — the writer reads the provenance CLASS (enregistrée vs
         # inférée), never the internal dotted path that carried it;
         # ``source_key`` stays on the record for tests and debugging.
-        head = f"Locuteur : {record.value} (provenance : {_LABEL_METADATA})"
+        head = f"Locuteur : {record.value}"
+        if record.other_voices:
+            head += f" (provenance : {_LABEL_METADATA})"
     else:
         # #3390 — the #2845 caution names a real second voice or stays silent:
         # an audience interjection is not one, and an unearned caution read as
@@ -401,8 +407,7 @@ def format_speaker_line(record: SpeakerRecord) -> str:
         caution = f" ; {_TWO_VOICE_CAUTION}" if record.second_voice else ""
         head = (
             f"Locuteur : {record.value} "
-            f"(provenance : {_LABEL_INFERRED} — jamais une donnée vérifiée"
-            f"{caution})"
+            f"(provenance : {_LABEL_INFERRED}{caution})"
         )
     if record.characters:
         names = ", ".join(record.characters[:_OTHER_NAMES_SHOWN])

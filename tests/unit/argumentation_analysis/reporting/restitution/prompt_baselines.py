@@ -103,6 +103,79 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #4322: the labels tell the writer how to say a thing; none names one of
+    # our controls any more, since the reports repeated them to the reader.
+    Reworded(
+        "#4322",
+        ("act2",),
+        "provisoires, écris chaque objection comme une objection et nomme",
+        "provisoires, attribue les objections non vérifiées et nomme",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "provisoires, écris chaque objection comme une objection et nomme",
+        "provisoires, attribue les objections non vérifiées et nomme",
+    ),
+    Reworded(
+        "#4322",
+        _BOTH,
+        "  un nom sans autre mention → nomme-le, sans dire d'où vient ce nom ;\n",
+        "  « métadonnée enregistrée » → nomme-le comme un fait enregistré ;\n",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "les blocs de données ci-dessus),\n",
+        "les blocs de données ci-dessus, chacun avec sa provenance étiquetée),\n",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "DONNÉES — chaque bloc dit d'où il vient, pour que tu saches comment "
+        "l'écrire (ne citer que ces données ; « métadonnée enregistrée » = un "
+        "fait, dit sans réserve ; « inférée du texte » = ce que le texte laisse "
+        "lire). Ces étiquettes sont pour toi, le lecteur ne les reçoit pas :",
+        "DONNÉES DU STATE — provenance étiquetée bloc à bloc (ne citer que ces "
+        "données ; « métadonnée enregistrée » = lue à la source du corpus ; "
+        "« inférée du texte » = lecture de modèle, jamais une donnée vérifiée) :",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "— connu par ailleurs, pas lu dans le texte]",
+        "— lecture des personas, connaissance du modèle]",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        " ci-dessus (une valeur INFÉRÉE du\n"
+        "  texte s'écrit comme ce que le texte laisse lire : « le texte se\n"
+        "  présente comme … ») — et en citant",
+        " ci-dessus — chacun avec sa\n"
+        "  provenance étiquetée : une valeur INFÉRÉE du texte se dit comme\n"
+        "  telle, jamais comme vérifiée — et en citant",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "marquée « à discuter »)",
+        "marquée « jamais vérifiée »)",
+    ),
+    Reworded(
+        "#4322",
+        ("act3",),
+        "ce bloc est connu par ailleurs, ce\n"
+        "  n'est jamais un contenu du texte. Si tu t'en sers, écris-le « on peut\n"
+        "  aussi se demander… » ou « on sait par ailleurs que… », sans citer le\n"
+        "  texte à l'appui. Une ligne",
+        "ce bloc est la lecture des personas\n"
+        "  (l'historien, le stratège), étiquetée CONNAISSANCE DU MODÈLE — un\n"
+        "  angle de vue que le modèle apporte, jamais un contenu du texte.\n"
+        "  Présente-le comme tel si tu t'en sers (« ce que l'analyse éclaire\n"
+        "  par contraste »), sans citer le texte à l'appui et sans le\n"
+        "  présenter comme une extraction. Une ligne",
+    ),
     # #4322: no heading, no example and no order of judgement names a vote the
     # writer does not receive. The states of these digests carry no decision
     # and no debate, so the whole section leaves with its heading.

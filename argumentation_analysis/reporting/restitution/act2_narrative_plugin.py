@@ -413,6 +413,10 @@ _TOTAL_VIRTUES = 9
 #: reframings too, and a label that said « affirmation factuelle » would tell
 #: the writer something false about most of the lines it marks. The
 #: attribution instruction lives once, in the consigne.
+#: #4322 — this label is the one that still names our controls. Two softer ones
+#: were measured on the nine reports: with each, more objections were written as
+#: facts of the report (15 on one draw, 8 then 12 on two) than with this one
+#: (9, 5, 5 and 1 on four).
 _UNSOURCED_CLAIM_TAG = "[objection d'un générateur — non vérifiée, non sourcée]"
 
 
@@ -3394,8 +3398,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     )
     quality_section = f"{quality_note}\n\n"
     first_consigne = (
-        "- Raconte les lectures comme provisoires, attribue les objections non "
-        "vérifiées et nomme les parties non examinées de l'analyse.\n"
+        "- Raconte les lectures comme provisoires, écris chaque objection comme "
+        "une objection et nomme les parties non examinées de l'analyse.\n"
     )
     beat_consigne = (
         "- Pour chaque mouvement, écris un paragraphe qui tisse : "
@@ -3427,8 +3431,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         if not quality_note:
             quality_section = ""
         first_consigne = (
-            "- Raconte les lectures comme provisoires et attribue les objections "
-            f"non vérifiées. {SCOPE_IS_SAID_ELSEWHERE}\n"
+            "- Raconte les lectures comme provisoires et écris chaque objection "
+            f"comme une objection. {SCOPE_IS_SAID_ELSEWHERE}\n"
         )
         if not writer_findings:
             beat_consigne = (

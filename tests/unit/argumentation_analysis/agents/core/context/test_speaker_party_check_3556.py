@@ -162,9 +162,9 @@ def test_every_section_reads_the_character_the_document_prints():
     )
     for section, prompt in found.items():
         (before,), (after,) = _speaker_lines(asked[section]), _speaker_lines(prompt)
-        assert "DEUX NOMS" in before and "jamais une donnée vérifiée" in before
+        assert "DEUX NOMS" in before and "INFÉRÉE du texte" in before
         assert "PERSONNAGE que le document fait parler : Morgan" in after, section
-        assert "DEUX NOMS" not in after and "vérifiée" not in after, section
+        assert "DEUX NOMS" not in after and "INFÉRÉE" not in after, section
         if section != "synthesis":
             assert "les paroles\n  sont celles du personnage" in prompt, section
             assert "nomme-les TOUS" not in prompt, section
@@ -484,8 +484,8 @@ def test_act1_is_told_the_caution_only_for_an_inferred_place(located):
     quote = "The council convenes."
     found = [{"name": "council meeting", "quote": quote}] if located else []
     prompt = _section_prompts(_armed_state(occasion=found))["act1"]
-    caution = "une arène INFÉRÉE du texte ne s'annonce\n  jamais comme vérifiée."
-    plain_heading = "[LES ENJEUX — inférés du texte (jamais « vérifiés »)]\n"
+    caution = "une arène INFÉRÉE du texte\n  s'écrit comme ce que le texte laisse lire"
+    plain_heading = "[LES ENJEUX — inférés du texte]\n"
     assert (caution in prompt) is not located
     assert (plain_heading in prompt) is not located
     assert ("s'énonce comme un fait du document, sans réserve." in prompt) is located
