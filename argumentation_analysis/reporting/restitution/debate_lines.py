@@ -87,11 +87,11 @@ def debate_line(number: int, exchange: DebateExchange) -> str:
         if exchange.reported:
             head += f" {REPORTED_POSITION_QUALIFIER}"
     parts = [
-        f"{said} « {text} »"
-        for said, text in (
+        f"{said} « {reply} »"
+        for said, reply in (
             ("défense", exchange.point),
             ("objection", exchange.rebuttal),
         )
-        if text
+        if reply
     ]
     return f"{head} : {' / '.join(parts)}."
