@@ -679,6 +679,20 @@ def _dung_machinery_section(
         f"{backend_provenance()}.",
         "",
     ]
+
+    def distinct_extensions(value: Any) -> Optional[Tuple[Tuple[str, ...], ...]]:
+        """Retain separately recorded extensions, not just their union."""
+        if isinstance(value, dict):
+            value = value.get("extensions")
+        if not isinstance(value, list) or not value:
+            return None
+        if not all(isinstance(item, list) for item in value):
+            return None
+        if not all(isinstance(member, str) for item in value for member in item):
+            return None
+        extensions = tuple(sorted({tuple(sorted(set(item))) for item in value}))
+        return extensions if len(extensions) > 1 else None
+
     # Group only when the answer AND the graph and its provenance agree. A
     # shared answer on different graphs must not silently erase either graph.
     groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
@@ -689,6 +703,7 @@ def _dung_machinery_section(
         key = (
             unavailable,
             None if decoded is None else tuple(sorted(str(x) for x in decoded)),
+            distinct_extensions(fw.get("extensions")),
             json.dumps(fw.get("arguments"), sort_keys=True, default=str),
             json.dumps(fw.get("attacks"), sort_keys=True, default=str),
             json.dumps(fw.get("population_total"), sort_keys=True, default=str),
@@ -782,7 +797,16 @@ def _dung_machinery_section(
             lines.append(
                 f"- noms d'arguments non résolus, écartés du graphe : {dropped}"
             )
-        if accepted:
+        alternatives = distinct_extensions(fw.get("extensions"))
+        if alternatives and not unavailable:
+            lines.append("- plusieurs extensions distinctes ont été calculées :")
+            for alternative in alternatives:
+                members = (
+                    ", ".join(argument_words(m) for m in alternative)
+                    or "aucun argument"
+                )
+                lines.append(f"  - {members}")
+        elif accepted:
             if set(map(str, fw_args)) == set(map(str, accepted)):
                 lines.append(f"- les {len(accepted)} arguments du graphe sont acceptés")
                 if not fw_attacks:
@@ -822,7 +846,11 @@ def _dung_machinery_section(
             raw = []
         if canonical:
             lines.append(
-                "- absents de l'extension : "
+                (
+                    "- absents de toutes les extensions : "
+                    if alternatives
+                    else "- absents de l'extension : "
+                )
                 + ", ".join(argument_words(item) for item in sorted(canonical))
             )
         if raw:

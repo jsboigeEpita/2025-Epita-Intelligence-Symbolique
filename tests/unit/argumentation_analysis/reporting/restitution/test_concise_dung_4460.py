@@ -39,6 +39,21 @@ def test_equal_answers_group_and_keep_all_citable_labels():
     assert "First invented argument" in text and "Second invented argument" in text
 
 
+def test_distinct_extensions_with_same_union_are_not_merged():
+    first = framework("grounded", ["arg_1", "arg_2"])
+    second = framework("preferred", ["arg_1"])
+    second["extensions"] = {"extensions": [["arg_1"], ["arg_2"]]}
+    state = {
+        "identified_arguments": {"arg_1": "First", "arg_2": "Second"},
+        "dung_frameworks": {"one": first, "two": second},
+    }
+    text = "\n".join(_dung_machinery_section(state, include_full=False))
+    assert text.count("#### ") == 2
+    assert "plusieurs extensions distinctes" in text
+    assert "  - « First »" in text
+    assert "  - « Second »" in text
+
+
 def test_argument_text_cannot_inject_markup():
     state = {
         "identified_arguments": {"arg_1": {"text": "<script>invented</script>"}},
