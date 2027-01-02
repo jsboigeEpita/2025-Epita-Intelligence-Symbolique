@@ -117,6 +117,11 @@ def vote_value_coverage(vote):
         "governance.social_choice.borda_winner": "règle de Borda",
     }
     counts = collections.Counter()
+    for number, option_value in enumerate(options, 1):
+        value = html.escape(str(option_value)).replace("|", "&#124;").replace("\n", " ")
+        expected = f"| option {number} | {value} |"
+        counts["vote_option_rows_checked"] += 1
+        counts["missing_vote_option_rows"] += expected not in text.splitlines()
 
     def visit(value, field="", in_options=False):
         if isinstance(value, dict):

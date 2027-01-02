@@ -46,6 +46,21 @@ def test_list_field_control_detects_changed_order(monkeypatch):
     assert replay.vote_value_coverage(vote)["missing_vote_list_associations"] == 1
 
 
+def test_option_control_detects_wrong_number(monkeypatch):
+    vote = {"game": {"options": ["Alpha", "Beta"]}}
+    assert replay.vote_value_coverage(vote)["vote_option_rows_checked"] == 2
+    original = replay.strategic_vote_section
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace("| option 2 | Beta |", "| option 2 | Alpha |")
+            for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_vote_option_rows"] == 1
+
+
 def test_schema_key_census_excludes_player_names_but_finds_unknown_keys():
     vote = {
         "preferences": {"invented participant": ["Alpha"]},
