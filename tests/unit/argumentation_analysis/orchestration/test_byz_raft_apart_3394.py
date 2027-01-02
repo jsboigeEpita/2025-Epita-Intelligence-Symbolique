@@ -287,8 +287,20 @@ def test_the_band_counts_scrutins_and_names_the_protocols_apart():
         "des 10 scrutins" in band
     ), "the denominator is the ten scrutins — 12 was the defect"
     assert (
-        "plus deux protocoles de consensus" in band
-    ), "the protocols ran: the reader must see them, named as what they are"
+        "protocole de consensus" not in band
+    ), "neither protocol selected this option, so neither supports it"
+    appendix = _appendix(state)
+    assert "Protocole de consensus byzantin" in appendix
+    assert "Protocole de consensus Raft" in appendix
+
+    agreeing = _twelve_method_output()
+    agreeing["vote_result"]["results"]["consensus_protocols"] = {
+        "byzantine": "arg_7",
+        "raft": "arg_7",
+    }
+    assert "plus deux protocoles de consensus" in _band_of(
+        _appendix(_written_state(agreeing))
+    )
     assert "byzantine" not in band and "Raft" not in band, (
         "named apart means NAMED AS PROTOCOLS — never listed among the "
         "voting methods that carried the winner"
