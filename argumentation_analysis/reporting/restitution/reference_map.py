@@ -648,6 +648,43 @@ def whose_move(f: Record) -> str:
     return f"{said} ({name})" if name else said
 
 
+_TREE_CHILD_CONTEXT = re.compile(
+    r"\b(?:(?:aucun(?:e|s)?(?:\s+des)?|les|ses|son|un)\s+|l['’])"
+    r"(?:enfants?|children|child)\b",
+    re.IGNORECASE,
+)
+
+
+def reader_fallacy_reason(value: Any) -> str:
+    """Remove the recorder's trace and navigation commentary, not the finding."""
+    text = reason_of(value)
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        child_navigation = _TREE_CHILD_CONTEXT.search(sentence) and re.search(
+            r"décri|préci|s.appli|sous.cas|niveau|spécifi|instanci|confirm|"
+            r"arrêt|en cause|mieux|non de|convi|évoqu",
+            sentence,
+            re.I,
+        )
+        if not child_navigation:
+            if not re.search(
+                r"\b(?:nœud|noeud|node|taxonomie|taxonomy)\b", sentence, re.I
+            ):
+                kept.append(sentence)
+            continue
+        # When navigation is only a trailing subordinate clause, retain the
+        # finding that precedes it rather than discarding the whole sentence.
+        prefix = re.split(
+            r"[,;]\s*(?:sans que|alors que|et aucun|et non de|que ses)\b",
+            sentence,
+            maxsplit=1,
+            flags=re.I,
+        )[0]
+        if prefix != sentence and not _TREE_CHILD_CONTEXT.search(prefix):
+            kept.append(prefix.rstrip(" ,;") + ".")
+    return " ".join(kept)
+
+
 def fallacy_line(f: Record) -> str:
     """One fallacy, as the map prints it: its type, whose it is, its reason."""
     family, who = one_line(f.get("family")), whose_move(f)
@@ -659,7 +696,7 @@ def fallacy_line(f: Record) -> str:
     return (
         f"- Sophisme relevé — {one_line(f.get('type'))} "
         f"({' ; '.join(k for k in known if k)}) : "
-        f"{head_sentences(reason_of(f.get('justification')), REASON_CAP)}"
+        f"{head_sentences(reader_fallacy_reason(f.get('justification')), REASON_CAP)}"
     )
 
 

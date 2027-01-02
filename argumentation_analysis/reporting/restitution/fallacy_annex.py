@@ -4,8 +4,6 @@ import html
 import re
 from typing import Any
 
-from argumentation_analysis.core.fallacy_attribution import reason_of
-
 from .reference_map import (
     REASON_CAP,
     UNPLACED,
@@ -14,6 +12,7 @@ from .reference_map import (
     conf_key,
     head_sentences,
     one_line,
+    reader_fallacy_reason,
     whose_move,
 )
 
@@ -43,6 +42,12 @@ def render_fallacy_annex(
     doc = doc if isinstance(doc, str) else ""
     provenance = state.get("argument_provenance") or {}
     provenance = provenance if isinstance(provenance, dict) else {}
+    coverage = state.get("analysis_coverage") or {}
+    coverage = coverage if isinstance(coverage, dict) else {}
+    per_argument = coverage.get("fallacy_per_argument") or {}
+    per_argument = per_argument if isinstance(per_argument, dict) else {}
+    outcomes = per_argument.get("per_unit_outcomes") or {}
+    outcomes = outcomes if isinstance(outcomes, dict) else {}
 
     # IDs identify placed records even if two records have identical contents.
     placements: dict[Any, tuple[int, bool]] = {}
@@ -87,9 +92,14 @@ def render_fallacy_annex(
             label += f" — raison présentée dans la carte ({where})."
         else:
             reason = _reader_text(
-                head_sentences(reason_of(finding.get("justification")), REASON_CAP)
+                head_sentences(
+                    reader_fallacy_reason(finding.get("justification")), REASON_CAP
+                )
             )
             label += f" — {reason}" if reason else " — raison non enregistrée."
+        verdict = outcomes.get(finding.get("target_argument_id"))
+        if isinstance(verdict, int) and not isinstance(verdict, bool) and verdict == 0:
+            label += " Une autre lecture de ce passage n'a retenu aucun procédé."
         # Unknown passages must not be joined merely because both lack a quote.
         key = (position, passage, movement, 0 if passage else sequence)
         grouped.setdefault(key, []).append(label)

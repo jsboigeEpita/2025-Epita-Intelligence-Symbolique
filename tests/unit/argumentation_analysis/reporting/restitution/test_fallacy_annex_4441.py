@@ -11,6 +11,7 @@ def test_each_record_is_listed_and_only_selected_reason_points_to_map():
         "type": "Faux choix",
         "justification": "La proposition omet une alternative.",
         "problematic_quote": passage,
+        "target_argument_id": "u1",
         "confidence": 0.8,
     }
     second = dict(first)
@@ -22,6 +23,7 @@ def test_each_record_is_listed_and_only_selected_reason_points_to_map():
     }
     state = {
         "raw_text": passage,
+        "analysis_coverage": {"fallacy_per_argument": {"per_unit_outcomes": {"u1": 0}}},
         "identified_fallacies": {"a": first, "b": second, "c": unplaced},
     }
     movements = [{"fallacies": [dict(first, id="a"), dict(second, id="b")]}]
@@ -36,6 +38,37 @@ def test_each_record_is_listed_and_only_selected_reason_points_to_map():
     assert "procédé du public" in result
     assert "Une phrase absente du document." not in result
     assert "Emplacement non établi" in result
+    assert (
+        result.count("Une autre lecture de ce passage n'a retenu aucun procédé.") == 2
+    )
+    state["analysis_coverage"]["fallacy_per_argument"]["per_unit_outcomes"][
+        "u1"
+    ] = False
+    assert "Une autre lecture" not in render_fallacy_annex(
+        state, movements, {"fallacy": [unplaced]}, set()
+    )
+
+
+def test_reason_removes_navigation_but_keeps_document_children_and_reason():
+    from argumentation_analysis.reporting.restitution.reference_map import (
+        reader_fallacy_reason,
+    )
+
+    reason = (
+        "Le passage remplace une preuve par une émotion. "
+        "Aucun des enfants plus spécifiques ne décrit mieux ce cas. "
+        "Les enfants du quartier sont mentionnés dans le texte."
+    )
+    assert reader_fallacy_reason(reason) == (
+        "Le passage remplace une preuve par une émotion. "
+        "Les enfants du quartier sont mentionnés dans le texte."
+    )
+    assert (
+        reader_fallacy_reason(
+            "La preuve manque, sans que ses enfants ne décrivent mieux ce cas."
+        )
+        == "La preuve manque."
+    )
 
 
 def test_judge_and_report_include_the_inventory_without_a_map():
