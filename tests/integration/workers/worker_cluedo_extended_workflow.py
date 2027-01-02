@@ -679,7 +679,12 @@ class TestPerformanceComparison:
         solutions_2 = []
         solutions_3 = []
 
-        for i in range(5):  # 5 instances de chaque
+        # #3346 — 50 draws, not 5, as in the twin of this test
+        # (test_cluedo_extended_workflow_recovered1.py): the generator picks
+        # among 27 outcomes with unseeded random.choice, and over 5 draws the
+        # `>= 3 distinct` assertion below fails by chance in ~0.15 % of runs.
+        # Over 50 draws that is ~10^-54, and the threshold stays as it was.
+        for i in range(50):
             # Workflow 2-agents
             state_2 = EnqueteCluedoState(
                 nom_enquete_cluedo=f"Quality Test 2-Agents {i}",
@@ -724,11 +729,11 @@ class TestPerformanceComparison:
         )
 
         # Toutes les solutions devraient être valides
-        assert valid_solutions_2 == 5
-        assert valid_solutions_3 == 5
+        assert valid_solutions_2 == 50
+        assert valid_solutions_3 == 50
 
         # La diversité devrait être présente (génération aléatoire)
-        assert unique_solutions_2 >= 3  # Au moins 3 solutions différentes sur 5
+        assert unique_solutions_2 >= 3
         assert unique_solutions_3 >= 3
 
 
