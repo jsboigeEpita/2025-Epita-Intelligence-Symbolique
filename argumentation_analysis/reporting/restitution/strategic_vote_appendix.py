@@ -127,9 +127,9 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
         lines.append("")
     # Unknown fields remain visible instead of being silently dropped.
     for key, value in vote.items():
-        if key in ("preferences", "ballot_matches"):
+        if key in ("preferences", "ballot_matches") and isinstance(value, dict):
             continue
-        if key == "game" and isinstance(value, dict):
+        if key == "game" and isinstance(value, dict) and options:
             value = {k: v for k, v in value.items() if k != "options"}
         lines.extend(
             [f"**{cell(_LABELS.get(str(key), str(key)))}** : {describe(value)}.", ""]

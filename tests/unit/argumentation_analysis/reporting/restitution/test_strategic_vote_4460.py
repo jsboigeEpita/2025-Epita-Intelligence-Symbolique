@@ -39,6 +39,20 @@ def test_options_are_named_once_and_ballot_references_and_results_survive():
     assert "| Participant |" in text
 
 
+def test_unexpected_vote_shapes_remain_visible():
+    vote = {
+        "preferences": "not a ballot",
+        "ballot_matches": 17,
+        "game": {"options": "unknown options"},
+    }
+    text = "\n".join(strategic_vote_section(vote))
+    assert "not a ballot" in text
+    assert "17" in text
+    assert "unknown options" in text
+    empty = "\n".join(strategic_vote_section({"game": {"options": []}}))
+    assert "options : aucun" in empty
+
+
 def test_untrusted_markup_is_text_even_in_option_and_player():
     vote = {"preferences": {"<script>": ["<img>"]}, "game": {"options": ["<img>"]}}
     text = "\n".join(strategic_vote_section(vote))

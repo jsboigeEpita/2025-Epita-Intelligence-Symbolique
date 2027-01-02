@@ -700,13 +700,17 @@ def _dung_machinery_section(
     arguments = arguments if isinstance(arguments, dict) else {}
     recorded_ids: Dict[str, int] = {}
     for fw in natives:
-        for item in fw.get("arguments") or []:
+        fw_arguments = fw.get("arguments")
+        for item in fw_arguments if isinstance(fw_arguments, list) else []:
             recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
-        for edge in fw.get("attacks") or []:
+        fw_edges = fw.get("attacks")
+        for edge in fw_edges if isinstance(fw_edges, list) else []:
             if isinstance(edge, (list, tuple)):
                 for item in edge[:2]:
                     recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
-        for item in decode_accepted_members(fw.get("extensions")) or []:
+        for item in sorted(
+            decode_accepted_members(fw.get("extensions")) or [], key=str
+        ):
             recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
 
     def argument_words(identifier: Any) -> str:
@@ -1119,9 +1123,17 @@ def _reader_table_value(value: Any) -> str:
         )
     if isinstance(value, (list, tuple)):
         return ", ".join(_reader_table_value(item) for item in value)
+    words = str(value)
+    labels = {
+        "axe_fol": "logique du premier ordre",
+        "axe_pl": "logique propositionnelle",
+        "setaf_reasoning": "raisonnement sur les attaques collectives",
+        "no_genuine_relations": "aucune relation authentique fournie",
+    }
+    for key, label in labels.items():
+        words = words.replace(key, label)
     return (
-        str(value)
-        .replace("_", " ")
+        words.replace("_", " ")
         .replace("=", " : ")
         .replace("|", " / ")
         .replace("\n", " ")

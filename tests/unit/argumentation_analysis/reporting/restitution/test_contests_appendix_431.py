@@ -142,6 +142,11 @@ def test_table_describes_structured_values_without_python_literals():
     assert _reader_table_value("aspic=disponible; axe_b=absent") == (
         "aspic : disponible; axe b : absent"
     )
+    assert _reader_table_value("axe_fol") == "logique du premier ordre"
+    assert _reader_table_value("axe_pl") == "logique propositionnelle"
+    assert _reader_table_value("setaf_reasoning=no_genuine_relations") == (
+        "raisonnement sur les attaques collectives : aucune relation authentique fournie"
+    )
 
 
 def test_vote_annex_uses_recorded_population_and_divergent_methods():

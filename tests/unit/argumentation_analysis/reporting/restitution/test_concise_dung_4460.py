@@ -39,6 +39,14 @@ def test_equal_answers_group_and_keep_all_citable_labels():
     assert "First invented argument" in text and "Second invented argument" in text
 
 
+def test_malformed_graph_collections_do_not_crash():
+    fw = framework("grounded", ["arg_2", "arg_1"])
+    fw["arguments"] = 42
+    fw["attacks"] = 17
+    state = {"dung_frameworks": {"one": fw}}
+    assert _dung_machinery_section(state, include_full=False)
+
+
 def test_different_graphs_are_not_merged_just_for_an_equal_answer():
     state = {
         "dung_frameworks": {
