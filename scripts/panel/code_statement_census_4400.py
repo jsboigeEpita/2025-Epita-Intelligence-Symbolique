@@ -34,6 +34,7 @@ from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import ( 
     DeepSynthesisAgent,
 )
 from argumentation_analysis.core.document_voices import say_who_speaks  # noqa: E402
+from argumentation_analysis.core.passage_groups import passage_groups  # noqa: E402
 from argumentation_analysis.orchestration.selection import (  # noqa: E402
     anchored_units_for_named_moves,
     merged_population_units,
@@ -50,6 +51,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     _collect_structured_arg_findings,
     build_act3_evidence,
     build_act3_prompt,
+    discourse_virtue_reader_sentence,
 )
 from argumentation_analysis.reporting.restitution.appendix import (
     render_appendix,
@@ -65,6 +67,7 @@ from argumentation_analysis.reporting.restitution.lens_convergence import (  # n
     ROLE_PORTEUR,
     _sentence_and_anchor,
     apply_convergence_sentences,
+    unit_passages,
 )
 from argumentation_analysis.reporting.restitution.global_projection import (  # noqa: E402
     project_global_findings,
@@ -1660,6 +1663,67 @@ def appendix_arbitration_screen(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def quality_writer_screen(
+    state: Mapping[str, Any], evidence: Any, prompt: str, page: str | None = None
+) -> Counter[str]:
+    """Check visible quality bases against scores, using the producer's grouping.
+
+    This checks the recorded arithmetic, not the quality of the scores or the
+    grouping; an exact historical match does not establish how it was composed.
+    """
+    result: Counter[str] = Counter()
+    sentence = discourse_virtue_reader_sentence(evidence.quality_strengths)
+    if not sentence:
+        return result
+    if sentence not in prompt:
+        return Counter({"prompt_unresolved": 1})
+    result["prompt_present"] += 1
+    if page is not None:
+        result["historical_exact" if sentence in page else "historical_unresolved"] += 1
+    args = state.get("identified_arguments")
+    quality = state.get("argument_quality_scores")
+    if not isinstance(args, dict) or not isinstance(quality, dict):
+        result["record_unknown"] += 1
+        return result
+    groups = passage_groups(
+        (str(key) for key in args), unit_passages(SimpleNamespace(**state))
+    )
+    group_for = {unit: i for i, group in enumerate(groups) for unit in group}
+    evaluated: dict[str, set[Any]] = {}
+    top: dict[str, set[Any]] = {}
+    for unit, entry in quality.items():
+        if not isinstance(entry, dict):
+            continue
+        scores = entry.get("scores")
+        if not isinstance(scores, dict):
+            scores = entry.get("scores_par_vertu")
+        if not isinstance(scores, dict):
+            continue
+        for virtue, score in scores.items():
+            if not isinstance(score, (int, float)):
+                continue
+            name = str(virtue)
+            group = group_for.get(str(unit), str(unit))
+            evaluated.setdefault(name, set()).add(group)
+            if score >= 1:
+                top.setdefault(name, set()).add(group)
+    for strength in evidence.quality_strengths:
+        if (
+            not strength.args_evaluated
+            or strength.args_at_top / strength.args_evaluated < 0.75
+        ):
+            continue
+        result["virtues_checked"] += 1
+        expected = (
+            len(top.get(strength.virtue, set())),
+            len(evaluated.get(strength.virtue, set())),
+            len(groups),
+        )
+        observed = (strength.args_at_top, strength.args_evaluated, strength.units_total)
+        result["record_matches" if observed == expected else "record_different"] += 1
+    return result
+
+
 def writer_boundary_screen(
     act2_evidence: Any,
     act3_evidence: Any,
@@ -2606,6 +2670,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         totals.update(
             {
+                f"quality_writer_{key}": value
+                for key, value in quality_writer_screen(
+                    state, act3_evidence, prompts["act3"], report_text
+                ).items()
+            }
+        )
+        totals.update(
+            {
                 f"appendix_arbitration_{key}": value
                 for key, value in appendix_arbitration_screen(state).items()
             }
@@ -2694,7 +2766,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     for key in sorted(totals):
         if key.startswith(
-            ("act2_role_", "act3_structured_", "act2_global_", "act3_global_")
+            (
+                "act2_role_",
+                "act3_structured_",
+                "act2_global_",
+                "act3_global_",
+                "quality_writer_",
+            )
         ):
             print(f"writer.boundary.{key}={totals[key]}")
     for key in sorted(totals):

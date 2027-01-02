@@ -207,6 +207,40 @@ def test_setaf_passages_checked_only_when_writer_statement_visible():
     assert counts["act3_structured_setaf_reasoning_document_passages_false"] == 0
 
 
+def test_quality_writer_screen_checks_recorded_base_and_presence():
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        QualityStrength,
+    )
+
+    state = {
+        "identified_arguments": {"a": {"text": "first argument"}},
+        "argument_quality_scores": {"a": {"scores": {"clarte": 1.0}}},
+    }
+    evidence = replace(
+        census.build_act3_evidence(SimpleNamespace()),
+        quality_strengths=[QualityStrength("clarte", 1.0, 1, 1, 1, 1)],
+    )
+    sentence = census.discourse_virtue_reader_sentence(evidence.quality_strengths)
+    result = census.quality_writer_screen(state, evidence, sentence, sentence)
+    assert result["prompt_present"] == result["historical_exact"] == 1
+    assert result["record_matches"] == result["virtues_checked"] == 1
+    state["argument_quality_scores"]["a"]["scores"]["clarte"] = 0.5
+    assert (
+        census.quality_writer_screen(state, evidence, sentence)["record_different"] == 1
+    )
+    assert (
+        census.quality_writer_screen(state, evidence, "different")["prompt_unresolved"]
+        == 1
+    )
+    assert census.quality_writer_screen({}, evidence, sentence)["record_unknown"] == 1
+    assert (
+        census.quality_writer_screen(state, evidence, sentence, "different")[
+            "historical_unresolved"
+        ]
+        == 1
+    )
+
+
 def _state(applied):
     return {
         "identified_arguments": {"a": "first", "b": "second"},
