@@ -163,6 +163,30 @@ def test_participant_row_control_detects_wrong_match(monkeypatch):
     assert replay.vote_value_coverage(vote)["missing_vote_participant_rows"] == 1
 
 
+def test_participant_control_detects_wrong_summary_count(monkeypatch):
+    vote = {
+        "preferences": {"A": ["Alpha", "Beta"]},
+        "ballot_matches": {
+            "A": [
+                {"declared": "Alpha", "matched_option": "Alpha"},
+                {"declared": "Beta", "matched_option": "Beta"},
+            ]
+        },
+        "game": {"options": ["Alpha", "Beta"]},
+    }
+    assert replay.vote_value_coverage(vote)["missing_vote_participant_rows"] == 0
+    original = replay.strategic_vote_section
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace("2 correspondance(s)", "1 correspondance(s)")
+            for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_vote_participant_rows"] == 1
+
+
 def test_condorcet_association_control_detects_changed_winner(monkeypatch):
     vote = {
         "game": {

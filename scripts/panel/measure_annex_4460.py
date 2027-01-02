@@ -211,7 +211,7 @@ def vote_value_coverage(vote):
         scalar_fields(game)
     for association, expected in associations.items():
         counts["vote_scalar_associations_checked"] += expected
-        actual = len(re.findall(re.escape(association) + r"(?=;|\)|\.)", text))
+        actual = len(re.findall(re.escape(association) + r"(?=;|\)|\.|\n|$)", text))
         counts["missing_vote_scalar_associations"] += max(0, expected - actual)
 
     # Check lists of scalar values as ordered field/value associations too.
@@ -260,7 +260,7 @@ def vote_value_coverage(vote):
         list_fields(game)
     for association, expected in list_associations.items():
         counts["vote_list_associations_checked"] += expected
-        actual = len(re.findall(re.escape(association) + r"(?=;|\)|\.)", text))
+        actual = len(re.findall(re.escape(association) + r"(?=;|\)|\.|\n|$)", text))
         counts["missing_vote_list_associations"] += max(0, expected - actual)
 
     # Independently check complete Borda move records, not just their leaves.
@@ -288,7 +288,14 @@ def vote_value_coverage(vote):
                 continue
             pref_text = " ; ".join(option(v) for v in pref) or "aucun"
             entries = []
+            matching = 0
             for item in match:
+                if (
+                    item["matched_option"] is not None
+                    and item["declared"] == item["matched_option"]
+                ):
+                    matching += 1
+                    continue
                 declared = option(item["declared"])
                 matched = (
                     "non enregistré"
@@ -298,7 +305,10 @@ def vote_value_coverage(vote):
                 entries.append(
                     f"(entrée déclarée : {declared}; option correspondante : {matched})"
                 )
-            match_text = " ; ".join(entries) or "aucun"
+            parts = (
+                [f"{matching} correspondance(s) identique(s)"] if matching else []
+            ) + entries
+            match_text = " ; ".join(parts) or "aucune correspondance enregistrée"
             expected = f"| {escape(player)} | {pref_text} | {match_text} |"
             counts["vote_participant_rows_checked"] += 1
             counts["missing_vote_participant_rows"] += expected not in text
@@ -531,6 +541,14 @@ def compare(states_dir):
             != native.arbitration_note(view, decided_only=mode)
             for mode in (False, True)
         )
+        # Resolve the old renderer's synthetic unit labels to their recorded
+        # passages for association comparison only; the size baseline is untouched.
+        old_state = dict(state)
+        old_arguments = dict(state.get("identified_arguments") or {})
+        for unit, words in (state.get("arbitration_passages") or {}).items():
+            old_arguments.setdefault(unit, words)
+        old_state["identified_arguments"] = old_arguments
+        old_view = SimpleNamespace(**old_state)
         # Stub definitions identically so pair/outcome associations can be
         # compared without parsing arbitrary parenthesized definitions.
         original_definition = taxonomy_loader.taxonomy_definition
@@ -538,7 +556,7 @@ def compare(states_dir):
         taxonomy_loader.taxonomy_definition = lambda *args: ""
         taxonomy_loader.taxonomy_definition_choices = lambda *args: []
         try:
-            old_note = old_native.arbitration_note(view, appendix=True)
+            old_note = old_native.arbitration_note(old_view, appendix=True)
             new_note = native.arbitration_note(view, appendix=True)
         finally:
             taxonomy_loader.taxonomy_definition = original_definition
@@ -587,7 +605,7 @@ def compare(states_dir):
         taxonomy_loader.taxonomy_definition = marker
         taxonomy_loader.taxonomy_definition_choices = lambda *args: []
         try:
-            old_definition_note = old_native.arbitration_note(view, appendix=True)
+            old_definition_note = old_native.arbitration_note(old_view, appendix=True)
             new_definition_note = native.arbitration_note(view, appendix=True)
             old_definitions = definition_associations(old_definition_note, headings)
             new_definitions = definition_associations(new_definition_note, headings)
