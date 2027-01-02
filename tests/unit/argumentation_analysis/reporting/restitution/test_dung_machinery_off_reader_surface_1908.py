@@ -16,6 +16,7 @@ pre-fix artifact in BOTH its July `[tags]` form and its September « » form
 
 from __future__ import annotations
 
+from html import unescape
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution.readability_gate import (
@@ -186,7 +187,7 @@ class TestDungAppendixReconstructs:
         assert "Annexe Dung[preferred]" in html
         assert (
             "« L'orateur écarte l'opposant par une attaque personnelle. » → « Un procès d'intention sur les motifs de l'opposant. »"
-            in html
+            in unescape(html)
         )
         assert "verification_" in html  # protocol / writer provenance
 
