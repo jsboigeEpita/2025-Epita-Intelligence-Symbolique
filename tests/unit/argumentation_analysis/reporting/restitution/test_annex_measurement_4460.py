@@ -3,6 +3,23 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
+def test_scalar_field_control_detects_swapped_values(monkeypatch):
+    vote = {"game": {"borda": {"ballots_examined": 7, "pairs_examined": 9}}}
+    counts = replay.vote_value_coverage(vote)
+    assert counts["vote_scalar_associations_checked"] == 2
+    assert counts["missing_vote_scalar_associations"] == 0
+    original = replay.strategic_vote_section
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace("bulletins examinés : 7", "bulletins examinés : 9")
+            for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_vote_scalar_associations"] == 1
+
+
 def test_schema_key_census_excludes_player_names_but_finds_unknown_keys():
     vote = {
         "preferences": {"invented participant": ["Alpha"]},

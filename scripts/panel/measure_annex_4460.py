@@ -163,6 +163,52 @@ def vote_value_coverage(vote):
 
     visit(vote)
 
+    # Compare multiplicities of scalar field/value associations. This does not
+    # establish the enclosing record: dedicated move controls below do that.
+    associations = collections.Counter()
+
+    def scalar_fields(value, field=""):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if isinstance(item, (dict, list)):
+                    scalar_fields(item, str(key))
+                elif field in {"completed", "unmatched", "ballots"}:
+                    continue
+                elif key in _LABELS:
+                    if item is None:
+                        rendered = "non enregistré"
+                    elif isinstance(item, bool):
+                        rendered = "oui" if item else "non"
+                    elif isinstance(item, str) and key in {"status", "engine", "cut"}:
+                        rendered = translations.get(item, item)
+                    elif (
+                        isinstance(item, str)
+                        and key not in {"player", "players"}
+                        and item in options
+                    ):
+                        rendered = f"option {options.index(item) + 1}"
+                    else:
+                        rendered = str(item)
+                    label = (
+                        html.escape(_LABELS[key])
+                        .replace("|", "&#124;")
+                        .replace("\n", " ")
+                    )
+                    rendered = (
+                        html.escape(rendered).replace("|", "&#124;").replace("\n", " ")
+                    )
+                    associations[f"{label} : {rendered}"] += 1
+        elif isinstance(value, list):
+            for item in value:
+                scalar_fields(item)
+
+    if isinstance(game, dict):
+        scalar_fields(game)
+    for association, expected in associations.items():
+        counts["vote_scalar_associations_checked"] += expected
+        actual = len(re.findall(re.escape(association) + r"(?=;|\)|\.)", text))
+        counts["missing_vote_scalar_associations"] += max(0, expected - actual)
+
     # Independently check complete Borda move records, not just their leaves.
     # The producer's documented schemas use positional players/ballots.
     def escape(value):
