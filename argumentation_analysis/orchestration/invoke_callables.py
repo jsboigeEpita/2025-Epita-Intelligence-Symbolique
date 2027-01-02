@@ -18471,8 +18471,8 @@ async def _invoke_act1_framing(
 ) -> Dict[str, Any]:
     """Invoke the Acte I framing generator (Epic #1134 / R2 #1136).
 
-    Builds the deterministic framing evidence (metadata + enjeux + derived
-    spectrum + game-theoretic read), then conducts the narrative via the LLM
+    Builds the deterministic framing evidence (metadata + enjeux +
+    fallacies to watch for + game-theoretic read), then conducts the narrative via the LLM
     (fail-loud, no template — #1108/#405). The result populates
     ``state.act1_framing``, the key the R6 renderer consumes for
     ``RestitutionActs.act1_framing``.

@@ -11,7 +11,7 @@ This slice wires the question end to end:
 * Acte I's prompt instructs the LLM to CLOSE the framing with a final
   delimited line ``QUESTION INTERPRÉTATIVE : <question>``, derived from
   THIS document's verified evidence (genre, enjeux, parties engagées,
-  spectre) — a reusable template question is the named failure mode.
+  ce qu'il faut guetter) — a reusable template question is the named failure mode.
 * :func:`build_act1_framing` extracts that line into
   ``Act1Result.interpretive_question`` (honest absence when the LLM emits
   no marker / no LLM at all — never a fabricated question).
@@ -38,6 +38,7 @@ from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
     build_act1_evidence,
     build_act1_framing,
     build_act1_prompt,
+    _load_families,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
@@ -129,12 +130,12 @@ def _genre_echo_llm():
     questions — the document-specificity the issue demands."""
 
     async def _call(prompt: str) -> str:
-        m = re.search(r"Spectre : DÉRIVÉ du genre « (.+?) »", prompt)
+        m = re.search(r"Arène discursive : ([^\n(]+?) *(?:\(|\n)", prompt)
         genre = m.group(1) if m else "genre inconnu"
         return (
             "### Le texte\n\nProse de cadrage pour ce document.\n\n"
             "### Les enjeux\n\nCe qui se joue ici.\n\n"
-            "### Le spectre attendu\n\nAntipation ancrée.\n\n"
+            "### Ce qu'il faut guetter\n\nAntipation ancrée.\n\n"
             "### La lecture game-theoretic\n\nLecture stratégique.\n\n"
             f"QUESTION INTERPRÉTATIVE : Ce discours {genre} survit-il à "
             "l'examen argumentatif de ses propres engagements ?"
@@ -173,7 +174,7 @@ def test_act1_prompt_demands_a_document_specific_question():
 def test_woven_result_carries_the_extracted_question():
     narrative_with_question = (
         "### Le texte\n\nCadrage.\n\n### Les enjeux\n\nEnjeux.\n\n"
-        "### Le spectre attendu\n\nAnticipation.\n\n"
+        "### Ce qu'il faut guetter\n\nAnticipation.\n\n"
         "### La lecture game-theoretic\n\nLecture.\n\n"
         "QUESTION INTERPRÉTATIVE : La décision promue résiste-t-elle à "
         "l'examen de ses appuis factuels ?"
@@ -238,7 +239,7 @@ def test_unrequested_announced_point_is_not_extracted():
 def test_honest_absence_when_no_marker_line():
     narrative_without_question = (
         "### Le texte\n\nCadrage.\n\n### Les enjeux\n\nEnjeux.\n\n"
-        "### Le spectre attendu\n\nAnticipation.\n\n"
+        "### Ce qu'il faut guetter\n\nAnticipation.\n\n"
         "### La lecture game-theoretic\n\nLecture."
     )
     import asyncio
@@ -403,9 +404,10 @@ def test_metadata_absent_state_keeps_the_question_grounded():
     honest-absence channel stays open when nothing is woven."""
     empty = _state()
     prompt = build_act1_prompt(build_act1_evidence(empty))
-    # Genre unknown → general spectrum (pre-existing honesty, unchanged).
-    assert "GÉNÉRAL" in prompt
+    # Genre unknown → every family is offered, and the prompt does not say that
+    # the genre is missing (#4444).
+    assert prompt.count("\n  - Sophismes ") == len(_load_families())
     # The question directive is still instructed — the question may anchor
-    # on verified claims/spectrum — but must not lean on invented context.
+    # on recorded data — but must not lean on invented context.
     directive_zone = prompt[prompt.index("QUESTION INTERPRÉTATIVE") :]
     assert "n'invente" in directive_zone or "JAMAIS" in directive_zone

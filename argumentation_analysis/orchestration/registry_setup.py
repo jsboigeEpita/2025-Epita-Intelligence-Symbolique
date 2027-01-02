@@ -720,7 +720,7 @@ def setup_registry(
             metadata={
                 "description": (
                     "Generate the Acte I framing — mise en situation: genre, "
-                    "enjeux, derived expected fallacy spectrum, game-theoretic "
+                    "enjeux, fallacies to watch for, game-theoretic "
                     "read. LLM-conducted, fail-loud. Consumed by the R6 renderer."
                 )
             },

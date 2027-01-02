@@ -1463,7 +1463,7 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             timeout_seconds=600,
         )
         # L11a — Acte I framing (Epic #1134 / R2 #1136). Mise en situation:
-        # genre, enjeux, derived expected fallacy spectrum, game-theoretic read.
+        # genre, enjeux, fallacies to watch for, game-theoretic read.
         # LLM-conducted + fail-loud, produced BEFORE the microscope (the only
         # act that may anticipate, spec §1.1). Depends on extract (metadata) +
         # stakes (enjeux/game-theoretic) — NOT on the analysis phases, which are

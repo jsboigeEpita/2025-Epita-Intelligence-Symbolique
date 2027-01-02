@@ -93,7 +93,7 @@ _WOVEN_ACT1 = (
     "### La couverture\n\n"
     "L'analyse a porté sur de 6 à 10 unités selon les modules. "
     "Leurs conclusions ne valent donc que pour ce sous-ensemble.\n\n"
-    "### Le spectre attendu\n\n"
+    "### Ce qu'il faut guetter\n\n"
     "Un auditeur averti doit guetter l'appel à l'autorité pour ce genre.\n\n"
     "QUESTION INTERPRÉTATIVE : Ce discours gagne-t-il l'adhésion par l'autorité ?"
 )
