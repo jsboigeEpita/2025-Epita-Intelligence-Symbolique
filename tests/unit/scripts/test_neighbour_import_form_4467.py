@@ -118,6 +118,7 @@ class TestWhatStaysOut:
             "CODE = 'from pkg.core import utils'\n",
             "from pkg.other import utils\n",
             "from pkg.core import utils_extra\n",
+            "from pkg.core import helper  # utils is read through the package\n",
         ],
         ids=[
             "same-name-another-package",
@@ -129,6 +130,7 @@ class TestWhatStaysOut:
             "string",
             "another-parent-of-the-same-package",
             "a-longer-name",
+            "another-name-out-of-the-package",
         ],
     )
     def test_it_is_not_a_neighbour(self, source):
@@ -136,6 +138,20 @@ class TestWhatStaysOut:
 
         assert found.mentions[TOUCHED] == []
         assert found.imported == {}
+
+    def test_another_name_out_of_the_package_does_not_bind_the_module(self):
+        """The file is a mention (the word is in its comment) and its
+        statement names the package of the touched file; it binds another
+        module. The rule reads the names of the statement: this one stays
+        out."""
+        source = "from pkg.core import helper  # utils is read through the package\n"
+        found, book = _select(source)
+
+        # The file was read, and counted among the mentions that were narrowed.
+        assert len(book) == 7
+        assert found.narrowed == {TOUCHED: 6}
+        assert found.imported == {}
+        assert found.run_paths() == []
 
     def test_the_narrowing_itself_stays(self):
         """The repair adds a form to the narrowing, it does not lift it: the
