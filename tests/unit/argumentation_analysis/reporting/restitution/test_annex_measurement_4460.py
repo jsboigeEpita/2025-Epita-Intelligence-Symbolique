@@ -3,6 +3,33 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
+def test_participant_row_control_detects_wrong_match(monkeypatch):
+    vote = {
+        "preferences": {"A": ["Alpha"]},
+        "ballot_matches": {"A": [{"declared": "Alpha", "matched_option": "Beta"}]},
+        "game": {"options": ["Alpha", "Beta"]},
+    }
+    counts = replay.vote_value_coverage(vote)
+    assert (
+        counts["vote_participant_rows_seen"]
+        == counts["vote_participant_rows_checked"]
+        == 1
+    )
+    assert counts["missing_vote_participant_rows"] == 0
+    original = replay.strategic_vote_section
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace(
+                "option correspondante : option 2", "option correspondante : option 1"
+            )
+            for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_vote_participant_rows"] == 1
+
+
 def test_condorcet_association_control_detects_changed_winner(monkeypatch):
     vote = {
         "game": {

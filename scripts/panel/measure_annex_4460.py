@@ -169,6 +169,36 @@ def vote_value_coverage(vote):
             f"option {options.index(value) + 1}" if value in options else escape(value)
         )
 
+    preferences = vote.get("preferences")
+    matches = vote.get("ballot_matches")
+    if isinstance(preferences, dict) and isinstance(matches, dict):
+        for player in dict.fromkeys([*preferences, *matches]):
+            counts["vote_participant_rows_seen"] += 1
+            pref, match = preferences.get(player), matches.get(player)
+            if not isinstance(pref, list) or not isinstance(match, list):
+                continue
+            if not all(
+                isinstance(item, dict) and set(item) == {"declared", "matched_option"}
+                for item in match
+            ):
+                continue
+            pref_text = " ; ".join(option(v) for v in pref) or "aucun"
+            entries = []
+            for item in match:
+                declared = option(item["declared"])
+                matched = (
+                    "non enregistré"
+                    if item["matched_option"] is None
+                    else option(item["matched_option"])
+                )
+                entries.append(
+                    f"(entrée déclarée : {declared}; option correspondante : {matched})"
+                )
+            match_text = " ; ".join(entries) or "aucun"
+            expected = f"| {escape(player)} | {pref_text} | {match_text} |"
+            counts["vote_participant_rows_checked"] += 1
+            counts["missing_vote_participant_rows"] += expected not in text
+
     if isinstance(game, dict):
         for entry in game.get("single_player", []):
             counts["condorcet_moves_seen"] += 1
