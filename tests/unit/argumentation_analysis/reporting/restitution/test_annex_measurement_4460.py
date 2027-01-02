@@ -3,7 +3,7 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
-def test_scalar_field_control_detects_swapped_values(monkeypatch):
+def test_scalar_field_control_detects_changed_value(monkeypatch):
     vote = {"game": {"borda": {"ballots_examined": 7, "pairs_examined": 9}}}
     counts = replay.vote_value_coverage(vote)
     assert counts["vote_scalar_associations_checked"] == 2
@@ -14,6 +14,15 @@ def test_scalar_field_control_detects_swapped_values(monkeypatch):
         "strategic_vote_section",
         lambda v: [
             line.replace("bulletins examinés : 7", "bulletins examinés : 9")
+            for line in original(v)
+        ],
+    )
+    assert replay.vote_value_coverage(vote)["missing_vote_scalar_associations"] == 1
+    monkeypatch.setattr(
+        replay,
+        "strategic_vote_section",
+        lambda v: [
+            line.replace("bulletins examinés : 7", "bulletins examinés : 70")
             for line in original(v)
         ],
     )
