@@ -17,6 +17,19 @@ def framework(label, accepted, attacks=None):
     }
 
 
+def test_no_attack_graph_explains_admissibility_without_inventing_solver_result():
+    fw = framework("admissible", ["arg_1"])
+    fw["extensions"] = {}
+    state = {"dung_frameworks": {"one": fw}}
+    text = "\n".join(_dung_machinery_section(state, include_full=False))
+    assert "tout ensemble de ses arguments" in text
+    assert "résultat enregistré non décodable" in text
+    fw.pop("attacks")
+    text = "\n".join(_dung_machinery_section(state, include_full=False))
+    assert "tout ensemble de ses arguments" not in text
+    assert "forme non décodable" in text
+
+
 def test_equal_answers_group_and_keep_all_citable_labels():
     state = {
         "identified_arguments": {

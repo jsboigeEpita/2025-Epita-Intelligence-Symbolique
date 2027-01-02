@@ -39,6 +39,31 @@ def test_options_are_named_once_and_ballot_references_and_results_survive():
     assert "| Participant |" in text
 
 
+def test_identical_matches_are_summarized_and_exceptions_remain():
+    vote = {
+        "preferences": {"Alice": ["Alpha", "Beta", "unknown"]},
+        "ballot_matches": {
+            "Alice": [
+                {"declared": "Alpha", "matched_option": "Alpha"},
+                {"declared": "Beta", "matched_option": "Beta"},
+                {"declared": "unknown", "matched_option": None},
+            ]
+        },
+        "game": {
+            "options": ["Alpha", "Beta"],
+            "winner": "Alpha",
+            "engine": "governance.social_choice.condorcet_winner",
+            "borda": {"winner": "Beta"},
+        },
+    }
+    text = "\n".join(strategic_vote_section(vote))
+    assert "2 correspondance(s) identique(s)" in text
+    assert "entrée déclarée : unknown" in text
+    assert "entrée déclarée : option 1" not in text
+    assert "- option retenue : option 1" in text
+    assert "- Borda — option retenue : option 2" in text
+
+
 def test_status_words_in_recorded_preferences_are_not_reinterpreted():
     vote = {
         "preferences": {"Alice": ["ok", "capped"]},

@@ -840,9 +840,23 @@ def _dung_machinery_section(
                 "d'admission (#3050)"
             )
         elif accepted is None:
-            lines.append(
-                "- extension acceptée : forme non décodable — aucun rejet " "déductible"
-            )
+            if (
+                all(
+                    native_semantics_label(member) in {"admissible", "conflict_free"}
+                    for member in group
+                )
+                and fw.get("attacks") == []
+                and isinstance(fw.get("arguments"), list)
+                and all(isinstance(arg, str) for arg in fw["arguments"])
+            ):
+                lines.append(
+                    "- graphe sans attaque : tout ensemble de ses arguments est "
+                    "sans conflit et admissible ; résultat enregistré non décodable."
+                )
+            else:
+                lines.append(
+                    "- extension acceptée : forme non décodable — aucun rejet déductible"
+                )
         else:
             lines.append("- extension acceptée : vide (aucun argument accepté)")
         # Absence from the extension is meaningful only if it was decoded.

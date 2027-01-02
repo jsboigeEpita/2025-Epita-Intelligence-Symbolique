@@ -134,14 +134,48 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
         for player in players:
             pref = preferences.get(player) if isinstance(preferences, dict) else None
             match = matches.get(player) if isinstance(matches, dict) else None
-            lines.append(f"| {cell(player)} | {describe(pref)} | {describe(match)} |")
+            if isinstance(match, list):
+                exceptions = [
+                    entry
+                    for entry in match
+                    if not (
+                        isinstance(entry, dict)
+                        and set(entry) == {"declared", "matched_option"}
+                        and entry["matched_option"] is not None
+                        and entry["declared"] == entry["matched_option"]
+                    )
+                ]
+                matching = len(match) - len(exceptions)
+                match_text = (
+                    f"{matching} correspondance(s) identique(s)" if matching else ""
+                )
+                if exceptions:
+                    match_text += (" ; " if match_text else "") + describe(exceptions)
+                match_text = match_text or "aucune correspondance enregistrée"
+            else:
+                match_text = describe(match)
+            lines.append(f"| {cell(player)} | {describe(pref)} | {match_text} |")
         lines.append("")
     # Unknown fields remain visible instead of being silently dropped.
     for key, value in vote.items():
         if key in ("preferences", "ballot_matches") and isinstance(value, dict):
             continue
-        if key == "game" and isinstance(value, dict) and options:
-            value = {k: v for k, v in value.items() if k != "options"}
+        if key == "game" and isinstance(value, dict):
+            lines.extend(["**Résultat du calcul**", ""])
+            for field, result in value.items():
+                if field == "options" and options:
+                    continue
+                if field == "borda" and isinstance(result, dict):
+                    for subfield, detail in result.items():
+                        label = _LABELS.get(str(subfield), str(subfield))
+                        lines.append(
+                            f"- Borda — {cell(label)} : {describe(detail, str(subfield))}"
+                        )
+                else:
+                    label = _LABELS.get(str(field), str(field))
+                    lines.append(f"- {cell(label)} : {describe(result, str(field))}")
+            lines.append("")
+            continue
         lines.extend(
             [f"**{cell(_LABELS.get(str(key), str(key)))}** : {describe(value)}.", ""]
         )

@@ -222,9 +222,9 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
     assert "2 des 3 scrutins" in rendered
     assert "1 des 3 scrutins" in rendered
     assert "Other option (borda)" not in rendered  # passage is quoted
-    assert "« Other option » (borda)" in rendered
-    assert "Méthodes pour le passage en tête : « First option » (majority)" in rendered
-    assert "Protocole de consensus raft : « Other option »" in rendered
+    assert "« Other option » (Borda)" in rendered
+    assert "Méthodes pour le passage en tête : « First option » (majorité)" in rendered
+    assert "Protocole de consensus Raft : « Other option »" in rendered
     assert "Manipulabilité" in rendered
     assert "pas de contenu de corpus" not in rendered
 
