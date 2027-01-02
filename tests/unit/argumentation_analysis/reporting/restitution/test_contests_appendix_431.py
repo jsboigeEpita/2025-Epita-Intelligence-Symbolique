@@ -1,4 +1,4 @@
-"""Contests remain readable in the folded appendix, one line per pair."""
+"""Contests remain readable in the folded appendix, grouped by passage."""
 
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
 from argumentation_analysis.utils import taxonomy_loader
@@ -46,14 +46,63 @@ def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch)
         if "se contestent sur la même unité" in line
     ]
     assert len(lines) == 2
-    assert "First meaning (one)" in lines[0] and "Second meaning (two)" in lines[0]
-    assert "First meaning (one)" in lines[1] and "Third meaning (three)" in lines[1]
+    assert rendered.count("A &lt;script&gt; invented passage") == 1
+    for name in ("one", "two", "three"):
+        assert rendered.count(f"{meanings[name]} ({name})") == 1
+    assert "one et two se contestent" in lines[0]
+    assert "one et three se contestent" in lines[1]
     assert "les deux lectures sont maintenues" in lines[1]
     assert "&lt;script&gt;" in rendered and "<script>" not in rendered
     assert "pas de contenu de corpus" not in rendered
     monkeypatch.setattr(taxonomy_loader, "taxonomy_definition", lambda name, path: "")
     unresolved = render_appendix(state)
-    assert unresolved.count("définition indisponible") == 4
+    assert unresolved.count("définition indisponible") == 3
+
+
+def test_same_named_readings_keep_their_distinct_paths_in_each_pair(monkeypatch):
+    monkeypatch.setattr(
+        taxonomy_loader, "taxonomy_definition", lambda name, path: f"definition {path}"
+    )
+    state = {
+        "identified_arguments": {"unit": {"text": "Invented passage"}},
+        "dung_frameworks": {
+            "f": {
+                "name": "dung_arbitration",
+                "attacks": [["a", "b"], ["c", "b"]],
+                "extensions": {
+                    "enabled": True,
+                    "candidates_provenance": [
+                        {
+                            "id": "a",
+                            "target_argument": "unit",
+                            "fallacy_type": "one",
+                            "taxonomy_path": "first",
+                        },
+                        {
+                            "id": "c",
+                            "target_argument": "unit",
+                            "fallacy_type": "one",
+                            "taxonomy_path": "second",
+                        },
+                        {
+                            "id": "b",
+                            "target_argument": "unit",
+                            "fallacy_type": "two",
+                            "taxonomy_path": "third",
+                        },
+                    ],
+                    "surviving_ids": ["a", "b"],
+                    "eliminated_ids": {"c": "b"},
+                },
+            }
+        },
+    }
+    rendered = render_appendix(state)
+    assert "definition first (one) (lecture 1)" in rendered
+    assert "definition second (one) (lecture 3)" in rendered
+    assert "one (lecture 1) et two se contestent" in rendered
+    assert "one (lecture 3) et two se contestent" in rendered
+    assert "écarte one (lecture 3) et maintient two" in rendered
 
 
 def test_ambiguous_taxonomy_meanings_are_shown_without_choosing(tmp_path, monkeypatch):
@@ -128,6 +177,21 @@ def test_contest_without_two_matching_units_is_not_claimed_as_same_passage():
     assert "1 concours" in rendered
 
 
+def test_formal_derivation_verdict_is_not_a_python_dictionary():
+    from argumentation_analysis.reporting.restitution.appendix import (
+        _formal_derivation_section,
+    )
+
+    state = {
+        "fol_analysis_results": [{"consistent": True}],
+        "propositional_analysis_results": [{"satisfiable": False}],
+    }
+    text = "\n".join(_formal_derivation_section(state, include_full=False))
+    assert "verdict : décidé" in text
+    assert "incompatibles : 1" in text
+    assert "{'verdict'" not in text
+
+
 def test_table_describes_structured_values_without_python_literals():
     from argumentation_analysis.reporting.restitution.appendix import (
         _reader_table_value,
@@ -138,6 +202,11 @@ def test_table_describes_structured_values_without_python_literals():
     )
     assert _reader_table_value("aspic=disponible; axe_b=absent") == (
         "aspic : disponible; axe b : absent"
+    )
+    assert _reader_table_value("axe_fol") == "logique du premier ordre"
+    assert _reader_table_value("axe_pl") == "logique propositionnelle"
+    assert _reader_table_value("setaf_reasoning=no_genuine_relations") == (
+        "raisonnement sur les attaques collectives : aucune relation authentique fournie"
     )
 
 
@@ -168,9 +237,9 @@ def test_vote_annex_uses_recorded_population_and_divergent_methods():
     assert "2 des 3 scrutins" in rendered
     assert "1 des 3 scrutins" in rendered
     assert "Other option (borda)" not in rendered  # passage is quoted
-    assert "« Other option » (borda)" in rendered
-    assert "Méthodes pour le passage en tête : « First option » (majority)" in rendered
-    assert "Protocole de consensus raft : « Other option »" in rendered
+    assert "« Other option » (Borda)" in rendered
+    assert "Méthodes pour le passage en tête : « First option » (majorité)" in rendered
+    assert "Protocole de consensus Raft : « Other option »" in rendered
     assert "Manipulabilité" in rendered
     assert "pas de contenu de corpus" not in rendered
 

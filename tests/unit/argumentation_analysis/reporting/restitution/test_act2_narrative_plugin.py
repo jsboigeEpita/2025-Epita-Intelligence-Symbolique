@@ -1232,8 +1232,8 @@ class TestDungDetailPrivacy:
         )
 
         html = render_appendix({"dung_frameworks": _rich_state().dung_frameworks})
-        assert "arg_2" in html
-        assert "arg_2 → arg_1" in html
+        assert "arg_2" not in html
+        assert "passage 2 (texte non retrouvé) → passage 1 (texte non retrouvé)" in html
 
 
 def _state_with_unattributed(n_unattributed: int) -> SimpleNamespace:

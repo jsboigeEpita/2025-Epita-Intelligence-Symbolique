@@ -187,7 +187,12 @@ class TestAppendixSurfacesHonestAbsent:
         assert "arg structuree" in rendered
         assert "absent" in rendered
         for cap, _writer in _WRITERS:
-            assert cap.replace("_", " ") in rendered
+            label = (
+                "raisonnement sur les attaques collectives"
+                if cap == "setaf_reasoning"
+                else cap.replace("_", " ")
+            )
+            assert label in rendered
 
     def test_appendix_indisponible_when_no_structured_arg_run(self):
         state = _new_state()
