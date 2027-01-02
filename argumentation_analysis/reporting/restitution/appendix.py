@@ -672,7 +672,11 @@ def _dung_machinery_section(
     """
     from .dung_reader import UNAVAILABLE_STATUS, appendix_ref, backend_provenance
     from .formal_derivation import is_machine_shaped
-    from .native_dung import decode_accepted_members, native_semantics_label
+    from .native_dung import (
+        decode_accepted_members,
+        extension_lists,
+        native_semantics_label,
+    )
 
     frameworks = state.get("dung_frameworks") or {}
     if not isinstance(frameworks, dict):
@@ -693,7 +697,81 @@ def _dung_machinery_section(
         f"{backend_provenance()}.",
         "",
     ]
+
+    def distinct_extensions(
+        fw: Dict[str, Any],
+    ) -> Optional[Tuple[Tuple[str, ...], ...]]:
+        """Retain separately recorded extensions, not just their union."""
+        value = fw.get("extensions")
+        if isinstance(value, dict):
+            if "extensions" in value:
+                value = value.get("extensions")
+            else:
+                by_semantics = extension_lists(fw) or {}
+                sem = native_semantics_label(fw)
+                value = by_semantics.get(sem) if set(value) == {sem} else None
+        if not isinstance(value, list) or not value:
+            return None
+        if not all(isinstance(item, list) for item in value):
+            return None
+        if not all(isinstance(member, str) for item in value for member in item):
+            return None
+        extensions = tuple(sorted({tuple(sorted(set(item))) for item in value}))
+        return extensions if len(extensions) > 1 else None
+
+    # Group only when the answer AND the graph and its provenance agree. A
+    # shared answer on different graphs must not silently erase either graph.
+    groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
     for fw in natives:
+        sem = native_semantics_label(fw) or "dung"
+        unavailable = sem.strip().lower() == UNAVAILABLE_STATUS
+        decoded = None if unavailable else decode_accepted_members(fw.get("extensions"))
+        key = (
+            unavailable,
+            None if decoded is None else tuple(sorted(str(x) for x in decoded)),
+            distinct_extensions(fw),
+            json.dumps(fw.get("arguments"), sort_keys=True, default=str),
+            json.dumps(fw.get("attacks"), sort_keys=True, default=str),
+            json.dumps(fw.get("population_total"), sort_keys=True, default=str),
+            json.dumps(fw.get("dropped_unresolved"), sort_keys=True, default=str),
+        )
+        groups.setdefault(key, []).append(fw)
+
+    arguments = state.get("identified_arguments") or {}
+    arguments = arguments if isinstance(arguments, dict) else {}
+    recorded_ids: Dict[str, int] = {}
+    for fw in natives:
+        fw_arguments = fw.get("arguments")
+        for item in fw_arguments if isinstance(fw_arguments, list) else []:
+            recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+        fw_edges = fw.get("attacks")
+        for edge in fw_edges if isinstance(fw_edges, list) else []:
+            if isinstance(edge, (list, tuple)):
+                for item in edge[:2]:
+                    recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+        for item in sorted(
+            decode_accepted_members(fw.get("extensions")) or [], key=str
+        ):
+            recorded_ids.setdefault(str(item), len(recorded_ids) + 1)
+
+    def argument_words(identifier: Any) -> str:
+        from .cited_units import truncate_at_boundary
+
+        raw = arguments.get(str(identifier))
+        text = raw.get("text") if isinstance(raw, dict) else raw
+        if isinstance(text, str) and text.strip():
+            return (
+                f"« {html.escape(truncate_at_boundary(' '.join(text.split()), 120))} »"
+            )
+        number = recorded_ids.get(str(identifier))
+        return (
+            f"passage {number} (texte non retrouvé)"
+            if number
+            else "passage non retrouvé"
+        )
+
+    for group in groups.values():
+        fw = group[0]
         sem = native_semantics_label(fw) or "dung"
         # #3050 (R1093): the compare-mode degraded entry files the STATUS in
         # the semantics slot; appendix_ref folds it to "" (nothing was
@@ -708,10 +786,16 @@ def _dung_machinery_section(
         accepted = (
             None if unavailable else decode_accepted_members(fw.get("extensions"))
         )
-        ref = appendix_ref(sem)
+        refs = list(
+            dict.fromkeys(
+                ref
+                for member in group
+                if (ref := appendix_ref(native_semantics_label(member) or "dung"))
+            )
+        )
         lines.append(
-            f"#### {ref}"
-            if ref
+            f"#### {', '.join(refs)}"
+            if refs
             else "#### Cadre de Dung non évalué (aucune sémantique calculée)"
         )
         lines.append("")
@@ -739,9 +823,27 @@ def _dung_machinery_section(
             lines.append(
                 f"- noms d'arguments non résolus, écartés du graphe : {dropped}"
             )
-        if accepted:
-            members = ", ".join(sorted(str(m) for m in accepted))
-            lines.append(f"- extension acceptée : {members}")
+        alternatives = distinct_extensions(fw)
+        if alternatives and not unavailable:
+            members_used = sorted({member for alt in alternatives for member in alt})
+            labels = {member: number for number, member in enumerate(members_used, 1)}
+            lines.append("- passages des extensions :")
+            for member in members_used:
+                lines.append(f"  - passage {labels[member]} : {argument_words(member)}")
+            lines.append("- plusieurs extensions distinctes ont été calculées :")
+            for alternative in alternatives:
+                members = ", ".join(str(labels[m]) for m in alternative) or "aucun"
+                lines.append(f"  - passages {members}")
+        elif accepted:
+            if set(map(str, fw_args)) == set(map(str, accepted)):
+                lines.append(f"- les {len(accepted)} arguments du graphe sont acceptés")
+                if not fw_attacks:
+                    lines.append(
+                        "- Rien n'attaque quoi que ce soit ici : rien n'est rejeté."
+                    )
+            else:
+                members = ", ".join(argument_words(m) for m in sorted(accepted))
+                lines.append(f"- arguments acceptés : {members}")
         elif unavailable:
             # The honest status line (same reader language as Act II) — not
             # the #1912 « non décodable » line, which would claim a form was
@@ -752,9 +854,23 @@ def _dung_machinery_section(
                 "d'admission (#3050)"
             )
         elif accepted is None:
-            lines.append(
-                "- extension acceptée : forme non décodable — aucun rejet " "déductible"
-            )
+            if (
+                all(
+                    native_semantics_label(member) in {"admissible", "conflict_free"}
+                    for member in group
+                )
+                and fw.get("attacks") == []
+                and isinstance(fw.get("arguments"), list)
+                and all(isinstance(arg, str) for arg in fw["arguments"])
+            ):
+                lines.append(
+                    "- graphe sans attaque : tout ensemble de ses arguments est "
+                    "sans conflit et admissible ; résultat enregistré non décodable."
+                )
+            else:
+                lines.append(
+                    "- extension acceptée : forme non décodable — aucun rejet déductible"
+                )
         else:
             lines.append("- extension acceptée : vide (aucun argument accepté)")
         # Absence from the extension is meaningful only if it was decoded.
@@ -771,7 +887,14 @@ def _dung_machinery_section(
             canonical = []
             raw = []
         if canonical:
-            lines.append(f"- absents de l'extension : {', '.join(sorted(canonical))}")
+            lines.append(
+                (
+                    "- absents de toutes les extensions : "
+                    if alternatives
+                    else "- absents de l'extension : "
+                )
+                + ", ".join(argument_words(item) for item in sorted(canonical))
+            )
         if raw:
             if include_full:
                 for entry in raw:
@@ -786,7 +909,7 @@ def _dung_machinery_section(
             # with the separator (« .; » measured 165× on a real render) —
             # each edge drops its final period, the list carries one at the end.
             edges = "; ".join(
-                f"{p[0]} → {p[1]}".rstrip(".")
+                f"{argument_words(p[0])} → {argument_words(p[1])}".rstrip(".")
                 for p in fw_attacks
                 if isinstance(p, (list, tuple)) and len(p) >= 2
             )
@@ -863,7 +986,17 @@ def _formal_derivation_section(
         )
         lines.append(f"#### {formal_axis_ref(family)}")
         lines.append("")
-        lines.append(f"- verdict : {_FORMAL_STATUS_READERS[family](records)}")
+        status = _FORMAL_STATUS_READERS[family](records)
+        if isinstance(status, Mapping) and "verdict" in status:
+            verdict = _reader_table_value(status["verdict"])
+            details = _reader_table_value(
+                {k: v for k, v in status.items() if k != "verdict"}
+            )
+            lines.append(
+                f"- verdict : {verdict}" + (f" ; {details}" if details else "")
+            )
+        else:
+            lines.append(f"- verdict : {_reader_table_value(status)}")
         tested = f"- formules testées : {accord(len(real), 'formule', 'formules')}"
         if placeholders:
             tested += (
@@ -1072,9 +1205,17 @@ def _reader_table_value(value: Any) -> str:
         )
     if isinstance(value, (list, tuple)):
         return ", ".join(_reader_table_value(item) for item in value)
+    words = str(value)
+    labels = {
+        "axe_fol": "logique du premier ordre",
+        "axe_pl": "logique propositionnelle",
+        "setaf_reasoning": "raisonnement sur les attaques collectives",
+        "no_genuine_relations": "aucune relation authentique fournie",
+    }
+    for key, label in labels.items():
+        words = words.replace(key, label)
     return (
-        str(value)
-        .replace("_", " ")
+        words.replace("_", " ")
         .replace("=", " : ")
         .replace("|", " / ")
         .replace("\n", " ")
@@ -1207,34 +1348,11 @@ def render_appendix(
 
     vote = state.get("strategic_vote")
     if isinstance(vote, dict) and vote:
-        # Explicit experimental opt-in: the preferences and computed moves are
-        # model-derived content, not the counts-only default appendix. Escape
-        # HTML so a model-produced string cannot close the folded section.
-        lines.extend(
-            [
-                "### Calcul de gouvernance (préférences supposées)",
-                "",
-                "Données issues du modèle et du calcul, pas des faits vérifiés du texte. "
-                "Les déplacements écartés ne sont conservés que sous forme de compte. "
-                "Les références numérotées distinguent des libellés différents "
-                "devenus identiques après correction d'un lieu. "
-                "Les préférences déclarées corrigées peuvent se ressembler : "
-                "`ballot_matches` relie chaque entrée à son option, sans affirmer "
-                "qu'un bulletin a été retenu pour le calcul.",
-                "",
-                "<pre>"
-                + html.escape(
-                    json.dumps(
-                        _strip_nested_leak_keys(vote),
-                        ensure_ascii=False,
-                        indent=2,
-                        default=str,
-                    )
-                )
-                + "</pre>",
-                "",
-            ]
-        )
+        # Render only the same privacy-scrubbed fields as before; the vote is
+        # recorded data, not a reconstruction of what the actors believed.
+        from .strategic_vote_appendix import strategic_vote_section
+
+        lines.extend(strategic_vote_section(_strip_nested_leak_keys(vote)))
 
     # #4309: contests live in the fold, not in the act writers' evidence.
     if contests:

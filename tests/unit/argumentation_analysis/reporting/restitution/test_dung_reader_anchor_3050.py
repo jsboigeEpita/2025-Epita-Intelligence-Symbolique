@@ -174,11 +174,14 @@ class TestDungMachinerySectionUnavailable:
         empty = render({"all_members": []})
         assert "extension acceptée : vide (aucun argument accepté)" in empty
         assert "forme non décodable" not in empty
-        assert "absents de l'extension : arg_1, arg_2" in empty
+        assert (
+            "absents de l'extension : passage 1 (texte non retrouvé), passage 2 (texte non retrouvé)"
+            in empty
+        )
 
         nonempty = render({"all_members": ["arg_1"]})
-        assert "extension acceptée : arg_1" in nonempty
-        assert "absents de l'extension : arg_2" in nonempty
+        assert "arguments acceptés : passage 1 (texte non retrouvé)" in nonempty
+        assert "absents de l'extension : passage 2 (texte non retrouvé)" in nonempty
         assert "extension acceptée : vide" not in nonempty
 
         unreadable = render({})
