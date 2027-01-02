@@ -132,12 +132,15 @@ class TestARunOfInitialsIsNotASentenceEnd:
         assert _split_sentences("He met J. P.") == ["He met J. P."]
 
     def test_the_class_is_read_by_form(self) -> None:
-        assert _ends_on_initial_run("He voted for the U.")
-        assert _ends_on_initial_run("He met J. P.")
-        assert _ends_on_initial_run("the former U.S.")
-        assert not _ends_on_initial_run("He saw M.")
-        assert not _ends_on_initial_run("The council agreed.")
-        assert not _ends_on_initial_run("MARA.")
+        def ends_on(text: str) -> bool:
+            return _ends_on_initial_run(text, len(text))
+
+        assert ends_on("He voted for the U.")
+        assert ends_on("He met J. P.")
+        assert ends_on("the former U.S.")
+        assert not ends_on("He saw M.")
+        assert not ends_on("The council agreed.")
+        assert not ends_on("MARA.")
 
 
 class TestTheUnitNoLongerEndsOnAnInitial:

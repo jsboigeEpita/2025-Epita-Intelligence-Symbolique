@@ -130,9 +130,15 @@ def _is_initial_run(run: str) -> bool:
     return bool(run) and not run.strip().endswith(_MISTER)
 
 
-def _ends_on_initial_run(text: str) -> bool:
-    """True when ``text`` ends on a run of initials ("U.", "U. S.", "U.S.")."""
-    match = _INITIAL_RUN.search(text)
+def _ends_on_initial_run(text: str, end: int) -> bool:
+    """True when the text before ``end`` ends on a run of initials ("U.", "U. S.", "U.S.").
+
+    The prefix is given to ``search`` as a window (``endpos``), not as a
+    slice: a head slice of a text-bearing variable is a coverage-limiting
+    site (#2850) and this one limits nothing — the whole text is still
+    analysed, and only the FORM of the end of the prefix is read.
+    """
+    match = _INITIAL_RUN.search(text, 0, end)
     return match is not None and _is_initial_run(match.group(0))
 
 
@@ -146,7 +152,7 @@ def _sentence_cuts(text: str) -> List[Tuple[int, int]]:
     """
     cuts: List[Tuple[int, int]] = []
     for m in _SENTENCE_SPLIT.finditer(text):
-        if m.end() < len(text) and _ends_on_initial_run(text[: m.start()]):
+        if m.end() < len(text) and _ends_on_initial_run(text, m.start()):
             continue
         cuts.append((m.start(), m.end()))
     return cuts
@@ -173,7 +179,7 @@ def _paragraph_tag_cuts(text: str) -> List[Tuple[int, int]]:
     for break_match in _PARAGRAPH_BREAK.finditer(text):
         # #4464 — a break that falls inside a name is not a turn: the text
         # before it ends on a run of initials, and the name goes on after it.
-        if _ends_on_initial_run(text[: break_match.start()]):
+        if _ends_on_initial_run(text, break_match.start()):
             continue
         rest = text[break_match.end() :]
         stripped = rest.lstrip()
