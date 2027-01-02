@@ -3,6 +3,33 @@
 from scripts.panel import measure_annex_4460 as replay
 
 
+def test_multi_extension_control_detects_swapped_legend():
+    state = {
+        "identified_arguments": {"arg_1": "First", "arg_2": "Second"},
+        "dung_frameworks": {
+            "f": {
+                "name": "verification_preferred",
+                "arguments": ["arg_1", "arg_2"],
+                "attacks": [],
+                "extensions": {"extensions": [["arg_1"], ["arg_2"]]},
+            }
+        },
+    }
+    text = "\n".join(replay.current._dung_machinery_section(state, include_full=False))
+    counts = replay.multi_extension_coverage(state, text)
+    assert (
+        counts["multi_extension_frames_seen"]
+        == counts["multi_extension_frames_checked"]
+        == 1
+    )
+    assert counts["multi_extension_mismatches"] == 0
+    broken = text.replace("passage 1 : « First »", "passage 1 : « Second »")
+    assert (
+        replay.multi_extension_coverage(state, broken)["multi_extension_mismatches"]
+        == 1
+    )
+
+
 def test_participant_row_control_detects_wrong_match(monkeypatch):
     vote = {
         "preferences": {"A": ["Alpha"]},

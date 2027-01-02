@@ -281,6 +281,71 @@ def vote_value_coverage(vote):
     return counts
 
 
+def multi_extension_coverage(state, rendered):
+    """Check every numbered alternative and legend against its source frame."""
+    from argumentation_analysis.reporting.restitution.cited_units import (
+        truncate_at_boundary,
+    )
+    from argumentation_analysis.reporting.restitution.dung_reader import appendix_ref
+
+    counts = collections.Counter()
+    sections = re.split(r"(?=^#### )", rendered, flags=re.M)
+    frames = state.get("dung_frameworks") or {}
+    arguments = state.get("identified_arguments") or {}
+    for fw in frames.values():
+        if not isinstance(fw, dict) or not str(fw.get("name", "")).startswith(
+            "verification_"
+        ):
+            continue
+        ext = fw.get("extensions")
+        if isinstance(ext, dict):
+            ext = ext.get("extensions")
+        if (
+            not isinstance(ext, list)
+            or not ext
+            or not all(
+                isinstance(item, list) and all(isinstance(x, str) for x in item)
+                for item in ext
+            )
+        ):
+            continue
+        alternatives = {tuple(sorted(set(item))) for item in ext}
+        if len(alternatives) < 2:
+            continue
+        counts["multi_extension_frames_seen"] += 1
+        ref = appendix_ref(native.native_semantics_label(fw))
+        candidates = [
+            s for s in sections if s.startswith("#### ") and ref in s.splitlines()[0]
+        ]
+        if len(candidates) != 1:
+            counts["multi_extension_mismatches"] += 1
+            continue
+        section = candidates[0]
+        members = sorted({member for alt in alternatives for member in alt})
+        labels = {member: i for i, member in enumerate(members, 1)}
+        expected = {
+            "  - passages " + (", ".join(str(labels[m]) for m in alt) or "aucun")
+            for alt in alternatives
+        }
+        actual = {
+            line for line in section.splitlines() if line.startswith("  - passages ")
+        }
+        valid = expected == actual
+        for member in members:
+            raw = arguments.get(member)
+            text = raw.get("text") if isinstance(raw, dict) else raw
+            if isinstance(text, str) and text.strip():
+                words = (
+                    "« "
+                    + html.escape(truncate_at_boundary(" ".join(text.split()), 120))
+                    + " »"
+                )
+                valid = valid and f"  - passage {labels[member]} : {words}" in section
+        counts["multi_extension_frames_checked"] += 1
+        counts["multi_extension_mismatches"] += not valid
+    return counts
+
+
 def compare(states_dir):
     old_native = baseline_module("native_dung")
     old = baseline_module("appendix")
@@ -327,6 +392,7 @@ def compare(states_dir):
         finally:
             sys.modules[PACKAGE + "native_dung"] = native
         after = current.render_appendix(state)
+        totals.update(multi_extension_coverage(state, after))
         view = SimpleNamespace(**state)
         totals["states"] += 1
         totals["writer_arbitration_differences"] += sum(
