@@ -39,6 +39,16 @@ def test_equal_answers_group_and_keep_all_citable_labels():
     assert "First invented argument" in text and "Second invented argument" in text
 
 
+def test_argument_text_cannot_inject_markup():
+    state = {
+        "identified_arguments": {"arg_1": {"text": "<script>invented</script>"}},
+        "dung_frameworks": {"one": framework("grounded", ["arg_1"])},
+    }
+    text = "\n".join(_dung_machinery_section(state, include_full=False))
+    assert "<script>" not in text
+    assert "&lt;script&gt;" in text
+
+
 def test_malformed_graph_collections_do_not_crash():
     fw = framework("grounded", ["arg_2", "arg_1"])
     fw["arguments"] = 42

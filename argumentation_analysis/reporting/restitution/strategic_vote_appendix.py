@@ -103,6 +103,7 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
         "### Calcul de gouvernance (préférences supposées)",
         "",
         "Données issues du modèle et du calcul, pas des faits vérifiés du texte. Les déplacements écartés ne sont conservés que sous forme de compte.",
+        "Les options numérotées distinguent les libellés qui peuvent se ressembler après correction d'un lieu. Les correspondances relient les entrées aux options sans affirmer qu'un bulletin a été retenu pour le calcul.",
         "",
     ]
     if options:

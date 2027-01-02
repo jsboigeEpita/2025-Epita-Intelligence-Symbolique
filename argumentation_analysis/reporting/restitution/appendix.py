@@ -719,7 +719,9 @@ def _dung_machinery_section(
         raw = arguments.get(str(identifier))
         text = raw.get("text") if isinstance(raw, dict) else raw
         if isinstance(text, str) and text.strip():
-            return f"« {truncate_at_boundary(' '.join(text.split()), 120)} »"
+            return (
+                f"« {html.escape(truncate_at_boundary(' '.join(text.split()), 120))} »"
+            )
         number = recorded_ids.get(str(identifier))
         return (
             f"passage {number} (texte non retrouvé)"
