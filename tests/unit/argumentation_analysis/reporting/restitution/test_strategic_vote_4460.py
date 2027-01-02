@@ -94,6 +94,26 @@ def test_moves_keep_player_ballot_and_result_associated():
     )
 
 
+def test_coalition_ballots_remain_separate_and_in_player_order():
+    vote = {
+        "game": {
+            "options": ["Alpha", "Beta"],
+            "coalitions": [
+                {
+                    "players": ["Alice", "Bob"],
+                    "ballots": [["Alpha", "Beta"], ["Beta", "Alpha"]],
+                    "winner": "Beta",
+                }
+            ],
+        }
+    }
+    text = "\n".join(strategic_vote_section(vote))
+    assert (
+        "participants : Alice ; Bob; bulletins : (option 1 ; option 2) ; "
+        "(option 2 ; option 1); option retenue : option 2"
+    ) in text
+
+
 def test_unexpected_vote_shapes_remain_visible():
     vote = {
         "preferences": "not a ballot",

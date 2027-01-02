@@ -95,7 +95,12 @@ def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
             )
             return f"({details})"
         if isinstance(value, list):
-            return " ; ".join(describe(v, field) for v in value) if value else "aucun"
+            if not value:
+                return "aucun"
+            return " ; ".join(
+                f"({describe(v, field)})" if isinstance(v, list) else describe(v, field)
+                for v in value
+            )
         return scalar(value, field)
 
     lines = [
