@@ -293,6 +293,18 @@ def test_appendix_arbitration_counts_only_rendered_phrase(monkeypatch):
     assert census.appendix_arbitration_screen(state)["no_contest_false"] == 1
 
 
+def test_appendix_coverage_counts_only_the_rendered_ledger(monkeypatch):
+    state = {"analysis_coverage": {"quality": {"k": 1, "N": 1, "unit_ids": ["a"]}}}
+    result = census.appendix_coverage_screen(state)
+    assert result["line_rendered"] == 1
+    assert result["said"] == 1
+    assert result["true"] == 1
+    state["analysis_coverage"]["quality"]["unit_ids"].append("b")
+    assert census.appendix_coverage_screen(state)["false"] == 1
+    monkeypatch.setattr(census, "render_appendix", lambda state, **kwargs: "")
+    assert census.appendix_coverage_screen(state) == {"line_unresolved": 1}
+
+
 def test_arbitration_pair_targets_use_raw_provenance():
     frame = {
         "name": "dung_arbitration",

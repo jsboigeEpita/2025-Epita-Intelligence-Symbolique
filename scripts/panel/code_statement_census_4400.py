@@ -1592,6 +1592,31 @@ def arbitration_empty_graph_verdict(state: Mapping[str, Any]) -> str:
     return "unknown"
 
 
+def appendix_coverage_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Check selection counts only when their ledger line reaches the appendix."""
+    view = SimpleNamespace(**state)
+    ledger = format_coverage_ledger(view)
+    projected = state_to_appendix_mapping(view)
+    appendix = render_appendix(projected, reading_ledger=ledger)
+    line = next(
+        (
+            text
+            for text in ledger
+            if text.startswith("Unités examinées à chaque étape : ")
+        ),
+        "",
+    )
+    if not line:
+        return Counter()
+    if f"- {line.strip()}" not in appendix:
+        return Counter({"line_unresolved": 1})
+    result = Counter({"line_rendered": 1})
+    for key, value in coverage_count_screen(state).items():
+        if key in ("said", "true", "false", "unknown"):
+            result[key] += value
+    return result
+
+
 def appendix_arbitration_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Check the no-contest phrase on the actual current appendix projection."""
     projected = state_to_appendix_mapping(SimpleNamespace(**state))
@@ -2537,6 +2562,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for key, value in appendix_arbitration_screen(state).items()
             }
         )
+        totals.update(
+            {
+                f"appendix_coverage_{key}": value
+                for key, value in appendix_coverage_screen(state).items()
+            }
+        )
         totals.update(writer_source_presence_screen(state, prompts))
         totals.update(
             {
@@ -2616,7 +2647,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ):
             print(f"writer.boundary.{key}={totals[key]}")
     for key in sorted(totals):
-        if key.startswith("appendix_arbitration_"):
+        if key.startswith(("appendix_arbitration_", "appendix_coverage_")):
             print(f"page.{key}={totals[key]}")
     print(
         "producer census follows: production alone does not establish writer or page reach"
