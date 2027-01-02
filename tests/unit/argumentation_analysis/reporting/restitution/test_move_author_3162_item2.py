@@ -18,8 +18,8 @@ The coordinator's decision (R1110) accepts the measured shape:
   raw provenance says ``reported`` — read raw, never through
   ``move_author_of()`` whose ``speaker`` default is the fallacy reader's legacy,
   not a measurement for a unit;
-* the Act III briefing carries the reading rule **only when a line carries the
-  qualifier**: a defeat of a reported position is a defeat of that camp, never a
+* the Act III briefing carries the reading rule **only when a line it prints
+  carries the qualifier** (the SETAF line itself is the annex's since #4322): a defeat of a reported position is a defeat of that camp, never a
   weakness of the attacker.
 
 Anti-pendulum: the line keeps claiming no side when the datum is absent — the
@@ -28,11 +28,16 @@ qualifier appears only on a measured value.
 Synthetic atoms only (privacy HARD).
 """
 
+from dataclasses import replace
+
+import pytest
+
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration.state_writers import (
     _write_fact_extraction_to_state,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    StructuringWeakPoint,
     build_act3_evidence,
     build_act3_prompt,
 )
@@ -140,14 +145,24 @@ class TestTheSetafLineNamesTheSide:
 class TestTheReadingRuleFollowsTheQualifier:
     """The briefing rule exists only where it has something to govern."""
 
-    def test_the_rule_is_in_the_briefing_with_a_reported_target(self):
-        prompt = build_act3_prompt(
-            build_act3_evidence(_state_with_move_author("reported"))
+    def test_the_rule_is_in_the_briefing_with_a_qualified_line(self):
+        evidence = replace(
+            build_act3_evidence(_state_with_move_author("speaker")),
+            weak_points=[
+                StructuringWeakPoint(
+                    "dung", f"« claim_gamma » {_QUALIFIER} ne tient pas", "claim_gamma"
+                )
+            ],
         )
-        assert _RULE_MARKER in prompt
+        assert _RULE_MARKER in build_act3_prompt(evidence)
 
-    def test_the_rule_is_absent_without_the_qualifier(self):
-        prompt = build_act3_prompt(
-            build_act3_evidence(_state_with_move_author("speaker"))
+    @pytest.mark.parametrize("move_author", ["reported", "speaker"])
+    def test_the_rule_is_absent_without_a_qualified_line(self, move_author):
+        """The SETAF line names rules by their machine names: it is the
+        annex's (#4322), and the rule goes with it."""
+        evidence = build_act3_evidence(_state_with_move_author(move_author))
+        prompt = build_act3_prompt(evidence)
+        assert _setaf_finding(_state_with_move_author(move_author)).statement not in (
+            prompt
         )
         assert _RULE_MARKER not in prompt

@@ -65,20 +65,9 @@ ABSENCE_CLAIM_RULE = (
 )
 
 
-# #3748: shared verbatim by the Act II and Act III writer prompts.
-ABSENCE_SCOPE_RULE = (
-    "- QUESTION — PORTÉE D'UNE ABSENCE : une absence que tu constates ne\n"
-    "  porte JAMAIS sur le texte, toujours sur ce que l'analyse en a\n"
-    "  porté. Dis ce que les unités analysées n'établissent pas (« les\n"
-    "  revendications citées ici n'en portent pas la trace nette »),\n"
-    "  jamais que le texte ne le montre ou ne le contient pas. Tu n'as lu\n"
-    "  que ces unités : une absence dans l'analyse n'est pas une absence\n"
-    "  dans le texte.\n"
-)
-
-# #4322: the same guard for a writer that receives only what speaks of the
-# document. The rule above tells the writer to say what « the analysis » or
-# « the analysed units » did not carry, which is a sentence about our run.
+# #4322: the same guard for the writers of Acts II and III, which receive only
+# what speaks of the document. A rule asking them to say what « the analysis » or
+# « the analysed units » did not carry would ask for a sentence about our run.
 ABSENCE_IN_THE_TEXT_RULE = (
     "- N'AFFIRME AUCUNE ABSENCE DANS LE TEXTE : tu n'en as reçu que les\n"
     "  passages ci-dessus. D'un passage cité, tu peux dire ce qu'il ne donne\n"
@@ -111,7 +100,6 @@ def stamp_basis(items: Iterable[Dict[str, Any]], basis: str = MODEL_KNOWLEDGE_BA
 __all__ = [
     "ABSENCE_CLAIM_RULE",
     "ABSENCE_IN_THE_TEXT_RULE",
-    "ABSENCE_SCOPE_RULE",
     "MODEL_KNOWLEDGE_BASIS",
     "TEXT_BASIS",
     "stamp_basis",

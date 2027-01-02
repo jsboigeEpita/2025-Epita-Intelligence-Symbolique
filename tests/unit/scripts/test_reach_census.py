@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 JTMS = "1.4.1-JTMS"
+GOVERNANCE = "2.1.6_multiagent_governance_prototype"
 
 
 def _census(cycle_dir):
@@ -132,10 +133,8 @@ _PROJECTOR_FIXTURES = [
             ]
         },
     ),
-    (
-        "2.1.6_multiagent_governance_prototype",
-        {"governance_decisions": [{"method": "synthetic_m", "winner": "synthetic_w"}]},
-    ),
+    # #4322 — nor has 2.1.6_multiagent_governance_prototype: the vote of the
+    # deliberation is in the annex.
     (
         "2.3.2-detection-sophismes",
         {
@@ -175,8 +174,8 @@ _PROJECTOR_FIXTURES = [
 
 def test_every_ported_projector_is_measured_through_the_real_prompt(tmp_path):
     """The reach column is measured for every project that has an Act III
-    projector. ONE cycle carries the empty state and the six single-field
-    states: a projector is proven when its row reads exactly ``1 of 7`` — it
+    projector. ONE cycle carries the empty state and the five single-field
+    states: a projector is proven when its row reads exactly ``1 of 6`` — it
     fires for its own state (reach), for no other fixture's state
     (specificity), and for neither the empty state nor its neighbours (no
     constant column). The prompt is the pipeline's own render, never a string
@@ -186,13 +185,14 @@ def test_every_ported_projector_is_measured_through_the_real_prompt(tmp_path):
     assert result.returncode == 0, result.stderr[-800:]
     for project, _ in _PROJECTOR_FIXTURES:
         cells = _cells(result.stdout, project)
-        assert cells[1:3] == ["1 of 7", "1 of 7"], (project, cells)
+        assert cells[1:3] == ["1 of 6", "1 of 6"], (project, cells)
     # Projects with no Act III projector say so: a 0 there would be a number
     # the instrument cannot turn non-zero, whatever the state holds. JTMS
-    # joined them in #4060: it has no Act III reader sentence.
-    for project in (JTMS, "2.3.6_local_llm", "Arg_Semantic_Index"):
+    # joined them in #4060: it has no Act III reader sentence; the vote of the
+    # deliberation in #4322.
+    for project in (JTMS, GOVERNANCE, "2.3.6_local_llm", "Arg_Semantic_Index"):
         cells = _cells(result.stdout, project)
-        assert cells[1] == "0 of 7", cells
+        assert cells[1] == "0 of 6", cells
         assert cells[2] == "no Act III projector", cells
     for project in ("3.1.5_Interface_Mobile", "speech-to-text"):
         assert _cells(result.stdout, project)[1:4] == ["n/a (channel)"] * 3

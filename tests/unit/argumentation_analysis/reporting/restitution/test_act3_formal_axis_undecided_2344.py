@@ -121,14 +121,14 @@ class TestNeverRunAndBrokenReadDifferently:
         ],
         ids=["pl-parser", "sat-backend", "fol-translation"],
     )
-    def test_broken_axis_changes_prompt_conclusion_and_degraded(
-        self, break_axis, label
-    ):
+    def test_broken_axis_changes_conclusion_and_degraded(self, break_axis, label):
         never = _state()
         broken = _state()
         break_axis(broken)
 
-        assert build_act3_prompt(build_act3_evidence(never)) != build_act3_prompt(
+        # #4322: the writer is not told of a loss it could only repeat. The
+        # code says it after the writer, and the record keeps the cause.
+        assert build_act3_prompt(build_act3_evidence(never)) == build_act3_prompt(
             build_act3_evidence(broken)
         )
         never_result, broken_result = _conclude(never), _conclude(broken)
@@ -149,7 +149,7 @@ class TestNeverRunAndBrokenReadDifferently:
         assert f"n'a pas abouti sur ce texte : {_PL_LABEL}" in result.narrative
 
 
-class TestTheCauseReachesThePrompt:
+class TestTheCauseIsKept:
     def test_producer_message_is_the_reason(self):
         state = _state()
         _pl_broken(state)
@@ -157,7 +157,6 @@ class TestTheCauseReachesThePrompt:
         assert dim.status == "undecided"
         assert dim.reason.startswith("1 résultat sans verdict décidé : ")
         assert "parser rejected p2" in dim.reason
-        assert "parser rejected p2" in build_act3_prompt(build_act3_evidence(state))
 
     def test_sat_error_is_kept_as_the_entry_message(self):
         # The SAT writer used to drop the producer's ``error``: an undecided SAT

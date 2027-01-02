@@ -136,5 +136,4 @@ class TestTheStatedCauseIsReadFromTheRecord:
         prompt = build_act2_prompt(build_act2_evidence(_state(records)))
         assert _BATCH_SENTENCE not in prompt
         assert "self_contradiction" not in prompt
-        assert "jeu de phrases PL consistant" in prompt
         assert "inférence PL" not in prompt

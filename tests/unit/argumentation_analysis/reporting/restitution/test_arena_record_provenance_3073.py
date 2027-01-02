@@ -109,9 +109,10 @@ def test_act2_heading_names_its_blocks_it_does_not_verify_them():
     specialists' readings of the text (extracted units, detected procedures),
     and its global heading still promoted them to « vérifiées ». Born red on
     main; restoring the old heading must redden it again. « ne citer que
-    celles-ci » stays (it says what to cite, not what is verified), and TENUE
-    FORMELLE keeps « ancres vérifiées » — solver verdicts are the one thing
-    verified here."""
+    celles-ci » stays (it says what to cite, not what is verified). TENUE
+    FORMELLE and its « ancres vérifiées » are printed only above a solver result
+    that separates something (#4322), so this state has neither. Checked on the
+    headings: the consigne speaks of « données vérifiées » in its first line."""
     p2 = build_act2_prompt(build_act2_evidence(_state()))
     assert (
         "DONNÉES VERIFIÉES DANS LE STATE" not in p2
@@ -120,9 +121,9 @@ def test_act2_heading_names_its_blocks_it_does_not_verify_them():
     assert (
         "ne citer que celles-ci" in p2
     ), "the citation clause stays — it says what to cite, not what is verified"
-    assert (
-        "ancres vérifiées" in p2
-    ), "solver verdicts keep their 'verified' wording (anti-pendule pin)"
+    headings = [line for line in p2.splitlines() if line.startswith("[")]
+    assert headings
+    assert not any("vérifiées" in line for line in headings)
 
 
 def test_a_documented_arena_is_labelled_a_recorded_metadata_fact():

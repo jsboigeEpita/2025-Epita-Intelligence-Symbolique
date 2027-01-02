@@ -310,13 +310,15 @@ class TestActsConsumeTheHierarchy:
 
         In the violation state the prompt carries a DÉCISIF line (a formal
         refutation exists — the narrative CAN claim a tested theory fails)
-        and a CONTRADICTOIRE line. In the settled state neither line exists
-        and the FOL axis renders NON-DISCRIMINANT — the narrative
-        structurally cannot claim any formal finding moves the judgment.
+        and a CONTRADICTOIRE line. In the settled state neither line exists —
+        the narrative structurally cannot claim any formal finding moves the
+        judgment. The FOL axis that distinguished nothing keeps its role in the
+        evidence and is not told to the writer (#4322).
         """
         violation_ev = build_act2_evidence(_violation_state())
         violation = build_act2_prompt(violation_ev)
-        settled = build_act2_prompt(build_act2_evidence(_settled_state()))
+        settled_ev = build_act2_evidence(_settled_state())
+        settled = build_act2_prompt(settled_ev)
         # #2046: readable leads carry the role; the tags are gone.
         assert "Décisif — " in violation
         assert "Contradictoire — " in violation
@@ -328,17 +330,19 @@ class TestActsConsumeTheHierarchy:
         assert "Décisif — " not in settled
         assert "Contradictoire — " not in settled
         assert "Corroborant — " not in settled
-        assert "Non discriminant — " in settled
+        assert sr.ROLE_NON_DISCRIMINANT in {r.role for r in settled_ev.role_assignments}
+        assert "Non discriminant — " not in settled
         # the Dung-excluded argument keeps its corpus presence in both
         # states — only the ROLE line disappears (canary discipline). #3296:
         # presence is the unit's TEXT travelling (movement + legend), the id
         # itself no longer prints.
         assert "these C" in settled
 
-    def test_clean_state_renders_honest_absence(self):
+    def test_clean_state_prints_no_role_heading(self):
+        """No finding, no heading: an empty section asks for a sentence about our
+        instruments (#4322)."""
         prompt = build_act2_prompt(build_act2_evidence(_ns(_base())))
-        assert "RÔLES DES RÉSULTATS DE SPÉCIALISTES" in prompt
-        assert "aucun résultat de spécialiste" in prompt
+        assert "RÔLES DES RÉSULTATS DE SPÉCIALISTES" not in prompt
         assert "Décisif" not in prompt  # #2046: no lead without a finding
 
     def test_prompt_section_stays_bounded(self):

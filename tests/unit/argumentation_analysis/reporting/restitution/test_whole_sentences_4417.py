@@ -139,14 +139,18 @@ def test_the_trace_of_the_walk_and_our_keys_stay_with_us(prompt_of, recorded):
 
 
 def test_an_unattached_detection_gives_its_reason_whole_too():
+    """A detection no unit carries reaches the writer when it quotes the
+    document (#4322)."""
+    passage = "Votre adversaire n'a jamais tenu une seule de ses promesses."
     loose = {
         "fallacy_1": {
             "type": "Attaque personnelle",
             "family": "Influence",
             "justification": _RECORDED,
+            "problematic_quote": passage,
         }
     }
-    prompt = _act2(_state(identified_fallacies=loose))
+    prompt = _act2(_state(identified_fallacies=loose, raw_text=f"{passage} Fin."))
     assert f"raison du détecteur : {_REASON}" in prompt
     assert "[trace:" not in prompt
 
