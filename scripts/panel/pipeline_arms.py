@@ -85,7 +85,6 @@ def readers() -> Dict[str, Reader]:
         carrying_fallacies,
         opening_check,
         reference_reading,
-        writer_record,
     )
     from argumentation_analysis.utils import taxonomy_loader
 
@@ -105,7 +104,6 @@ def readers() -> Dict[str, Reader]:
         "ARGUMENTATION_SPEAKER_PARTY_CHECK": speaker_party_check.check_from_env,
         "ARGUMENTATION_UNIT_CUT": unit_cut.unit_cut_from_env,
         "ARGUMENTATION_WIDENET_OCCURRENCES": widenet_occurrences.widenet_occurrences_from_env,
-        "ARGUMENTATION_WRITERS_DOCUMENT_ONLY": writer_record.writers_document_only_enabled,
         "TAXONOMY_REGIME": taxonomy_loader.get_taxonomy_regime,
     }
 

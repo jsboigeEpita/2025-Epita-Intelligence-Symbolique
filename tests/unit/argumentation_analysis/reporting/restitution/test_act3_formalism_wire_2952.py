@@ -354,17 +354,24 @@ class TestAllFourSitesTogether:
         assert not caps & {"delp_reasoning", "eaf_reasoning", "adf_reasoning"}
 
     def test_each_site_phrase_reaches_the_prompt(self) -> None:
-        """End of the channel: each site's singular sentence reaches the
-        Acte III prompt (same channel as the #1667 axes — one witness for
-        the four, each named by its own marker)."""
+        """End of the channel: the sentence of the epistemic and of the
+        conditional frame reaches the Acte III prompt. The DeLP one counts
+        program lines and queries: it is the annex's (#4322)."""
         state = _writer_built_state(
             lambda real: _write_delp_to_state(_DELP_OUTPUT, real, {}),
             lambda real: _write_eaf_to_state(_EAF_OUTPUT, real, {}),
             lambda real: _write_adf_to_state(_ADF_OUTPUT, real, {}),
         )
-        prompt = build_act3_prompt(build_act3_evidence(state))
-        assert "selon un critère de spécificité" in prompt  # 1a — folded in
-        assert "generalized_specificity" not in prompt  # ... never the raw token
-        assert "garantie" in prompt  # 1b — the warranted verdict
+        evidence = build_act3_evidence(state)
+        prompt = build_act3_prompt(evidence)
+        (delp,) = [
+            f.statement
+            for f in evidence.structured_findings
+            if f.capability == "delp_reasoning"
+        ]
+        assert "selon un critère de spécificité" in delp  # 1a — folded in
+        assert "generalized_specificity" not in delp  # ... never the raw token
+        assert "garantie" in delp  # 1b — the warranted verdict
+        assert "la dialectique défaisable" not in prompt
         assert "pour acquis" in prompt  # 2 — the belief divergence
         assert "indécis" in prompt  # 3 — the three-valued undecided

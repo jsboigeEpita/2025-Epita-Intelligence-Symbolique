@@ -144,23 +144,6 @@ _PROMPTS = {
 }
 
 
-def _deliberation(prompt: str) -> str:
-    start = prompt.find("DÉLIBÉRATION COLLECTIVE")
-    assert start != -1, "the prompt carries no deliberation block"
-    return prompt[start:]
-
-
-def _gov_line(prompt: str) -> str:
-    """The GOUVERNANCE line only — lead + support band + divergence clause
-    are ONE string. Negative assertions stay scoped here: the Act III
-    template itself says « unanimité » elsewhere, and that is not the band
-    under test."""
-    text = _deliberation(prompt)
-    start = text.find("GOUVERNANCE")
-    assert start != -1, "the prompt carries no governance line"
-    return text[start : text.find("\n", start)]
-
-
 def _appendix(state: UnifiedAnalysisState) -> str:
     """The folded appendix for ``state`` through the production mapping.
 
@@ -408,9 +391,9 @@ class TestTheBandIsAVoteOnlyClause:
             }
         }
         state = _written_state(output)
-        text = _deliberation(_PROMPTS[act](state))
-        assert "unanimité des méthodes" not in text
-        assert "Le soutien de ce verdict" not in text
+        for text in (_appendix(state), _PROMPTS[act](state)):
+            assert "unanimité des scrutins" not in text
+            assert "Soutien de «" not in text
 
 
 class TestTheCliPrintsWhatTheRecordCarries:

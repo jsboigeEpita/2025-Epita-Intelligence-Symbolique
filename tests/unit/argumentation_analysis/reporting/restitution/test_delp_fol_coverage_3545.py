@@ -21,7 +21,7 @@ What the witness holds
   never a coverage of zero;
 * the mutation control: remove the FOL formula sources and the verdict moves
   from ``all`` to ``none``;
-* the prompt renders the statement in the presence block;
+* the annex holds the statement, and the writer's prompt does not (#4322);
 * its own LENS: the coverage and the FOL entailment verdict are two
   statements under two names, never one lens carrying the first label sorted
   (the cross-review of #3871 — measured on a synthetic state carrying both:
@@ -234,12 +234,18 @@ class TestWiring:
         assert [f.label for f in findings] == [_LABEL]
         assert findings[0].capability == _CAPABILITY
 
-    def test_the_prompt_renders_it_in_the_presence_block(self) -> None:
-        """Through the collector and the evidence: the block the writer reads."""
+    def test_the_annex_holds_it_and_the_writer_does_not(self) -> None:
+        """A coverage line counts our own formulas: it has no sentence for a
+        reader, so the finding goes to the annex alone (#4322)."""
         evidence = build_act3_evidence(SimpleNamespace(**_state()))
-        prompt = build_act3_prompt(evidence)
-        assert _LABEL in prompt
-        assert "« unjoined », ses sources ne rejoignent aucune unité" in prompt
+        (finding,) = [
+            f for f in evidence.structured_findings if f.capability == _CAPABILITY
+        ]
+        assert (
+            "« unjoined », ses sources ne rejoignent aucune unité" in finding.statement
+        )
+        assert finding.reader_statement == ""
+        assert _LABEL not in build_act3_prompt(evidence)
 
     def test_the_state_object_reads_the_same_leaves(self) -> None:
         """The orchestrator hands the state object; the reader takes four leaves."""

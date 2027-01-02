@@ -664,8 +664,12 @@ async def test_the_acts_print_the_retained_fallacy_under_the_generic_label():
 
     assert SLOGAN_GENERIC in prompt
     assert SLOGAN_INNER not in prompt
-    assert reading in prompt
-    assert "pas une lentille" in prompt
+    # #4322 — the writer receives the finding like any other procédé; why the
+    # passage was read again is the record's own story.
+    assert "pas une lentille" not in prompt
+    note = coverage_review_note(state)
+    assert reading in note
+    assert "pas une lentille" in note
 
 
 async def test_an_unwired_lens_still_carries_the_reviewers_reading():

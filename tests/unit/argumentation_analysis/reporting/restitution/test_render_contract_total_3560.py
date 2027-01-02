@@ -158,21 +158,16 @@ def test_a_line_with_the_right_total_and_count_stays_byte_identical():
     assert motif == ""
 
 
-def test_the_readers_act_carries_the_line_through_the_real_builder():
-    """End to end, on the issue's synthetic document: the writer treats one
-    movement of three and states the State's line. The act the reader
-    receives carries the true total in the writer's own sentence, the
-    auditor's motif the stated total against the handed one — counts only."""
-    draft = (
-        _TREAT_ONE
-        + "\n\n(2 mouvements non traités sur 9 ; 1 constat de couverture non repris sur 1.)"
-    )
+def test_a_count_nobody_asked_for_is_left_as_written_and_recorded():
+    """End to end: the writer is asked for no count any more (#4322). One that
+    states a wrong total all the same is not corrected in the act, and the
+    motif names both totals — counts only."""
+    draft = _TREAT_ONE + "\n\n(2 mouvements non traités sur 9.)"
 
     result = _run(build_act2_narrative(_state(), llm_callable=_llm(draft)))
 
     assert result.status == "woven"
-    assert "2 mouvements non traités sur 3" in result.narrative
-    assert "sur 9" not in result.narrative
+    assert result.narrative == draft
     motif = result.degraded["act2_render_contract"]
     assert "total du rédacteur : 9 pour 3 mouvements remis" in motif
     assert "mouvement absent" not in motif, "N is exact: no drop is missing"

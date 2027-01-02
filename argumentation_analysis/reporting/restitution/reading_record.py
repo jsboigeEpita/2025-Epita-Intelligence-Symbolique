@@ -1091,31 +1091,3 @@ def bound_removal_motif(removal: BoundRemoval) -> str:
             "— les bornes du lecteur sont celles de l'enregistrement."
         )
     return ""
-
-
-# The naming contract every grafting act carries, from this one constant.
-# Its absent case forbids invention: no recorded line → no bound to quote,
-# never a fabricated one. The reader receives woven bounds, never the table.
-# #3094 — the rule offers no template phrase: the R1101 render copied the
-# old example (« sur le début du document… ») verbatim into its sentence.
-# The sentence now comes from the record's own lines, which name what each
-# bound fed, and from the basis line, which says what the rest rests on.
-# #3134 — and it comes from the pipeline, not from the model: no character
-# or unit count is restated by the prose, the passage grafted after the
-# text says what the record measured (#4115: in two or three sentences).
-READING_BASIS_RULE = (
-    "- LES BORNES DE LECTURE SE DISENT PAR LES LIGNES LECTURES DE L'ANALYSE ci-dessus :\n"
-    "  une ligne « lecture de k des N caractères » dit que le spécialiste a lu\n"
-    "  k caractères, et dit CE QU'ELLE A ALIMENTÉ — la borne ne pèse que sur\n"
-    "  ces résultats-là, jamais sur les autres. La ligne BASE DE L'ANALYSE dit sur\n"
-    "  quoi repose le reste de l'analyse (unités du texte entier, ou seule\n"
-    "  l'ouverture). Le récit ne présente JAMAIS une lecture bornée comme\n"
-    "  celle du document entier. Aucune ligne → aucune borne à citer : n'en\n"
-    "  fabrique aucune.\n"
-    "- NE REFORMULE AUCUN CHIFFRE DE BORNE DANS TA PROSE : aucun compte de\n"
-    "  caractères ou d'unités ne sort de toi. Le passage « Ce qui a été lu et\n"
-    "  examiné », ajouté après ton texte, dit au lecteur ce qui a été lu et\n"
-    "  combien de passages ont été examinés. Ta prose peut NOMMER ce que\n"
-    "  chaque lecture a alimenté ; les nombres viennent du passage, jamais de\n"
-    "  toi."
-)

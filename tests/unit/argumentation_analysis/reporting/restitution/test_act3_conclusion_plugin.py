@@ -31,7 +31,6 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     _ABA_CONTRARY_PAIR_CAP,
     _COUNTER_LIST_CAP,
     _FORMALISM_NODE_CAP,
-    _FAIL_LOUD_INSTRUCTION,
     _SETAF_JOINT_ATTACK_CAP,
     _SUPPORT_NODE_CAP,
     _SUPPORT_PAIR_CAP,
@@ -51,13 +50,6 @@ from argumentation_analysis.reporting.restitution.pipeline_adapter import (
 from argumentation_analysis.reporting.restitution.readability_gate import (
     ReadabilityGate,
 )
-
-
-def test_missing_axes_are_facts_not_a_directive_to_the_writer():
-    assert "non triviaux de cette bande" in _FAIL_LOUD_INSTRUCTION
-    assert "n'ont pas fourni de résultat concluant" not in _FAIL_LOUD_INSTRUCTION
-    assert "DIS-LE explicitement" not in _FAIL_LOUD_INSTRUCTION
-
 
 # --- state stubs -------------------------------------------------------------
 
@@ -337,43 +329,27 @@ class TestBuildEvidence:
         assert ev.governance_verdict is None
         assert ev.debate_exchanges == []
 
-    def test_deliberation_block_in_prompt_sv(self):
-        """SV: the deliberation block reaches the conducted prompt."""
-        state = _state(
-            governance_decisions=[
-                {"method": "copeland", "winner": "opt_X", "scores": {"opt_X": 0.9}}
-            ],
-        )
-        ev = build_act3_evidence(state)
-        prompt = build_act3_prompt(ev)
-        assert "DÉLIBÉRATION COLLECTIVE" in prompt
-        assert "opt_X" in prompt
-
     def test_governance_jargon_leak_guarded(self):
         """Regression for po-2023 finding R487 (Acte III half) — the conclusion
         prose leaked raw internal identifiers (« agent_1 » / « social_choice »).
 
-        The Acte III prompt mirrors the Acte II guardrail: the governance data
-        line must flag its identifiers as INTERNAL and instruct a role-based
-        description, and the CONSIGNE must carry the general anti-jargon
-        guardrail. (Without this fix the Acte III leak survived the Acte II-only
-        fix — surfaced by the R488 validation re-run.) FB-34 source-opacity is
-        orthogonal — describing by role deanonymises nothing.
+        The governance line has left the prompt (#4322), and its identifiers
+        with it; the CONSIGNE keeps the general anti-jargon guardrail for what
+        is still handed over. FB-34 source-opacity is orthogonal — describing by
+        role deanonymises nothing.
         """
         state = _state(
             governance_decisions=[
                 {
                     "method": "social_choice",
-                    "winner": "agent_1",
-                    "scores": {"agent_1": 0.9},
+                    "winner": "agent_7",
+                    "scores": {"agent_7": 0.9},
                 }
             ],
         )
         ev = build_act3_evidence(state)
         prompt = build_act3_prompt(ev)
-        # Data line flags the id as internal and instructs role-based prose.
-        assert "identifiant interne" in prompt.lower()
-        assert "rôle" in prompt.lower()
+        assert "agent_7" not in prompt
         # CONSIGNE carries the general anti-jargon guardrail.
         assert "JARGON INTERNE INTERDIT" in prompt
         assert "snake_case" in prompt
@@ -568,10 +544,13 @@ class TestPrivacy:
         assert "HONNÊTETÉ" in prompt  # fail-loud instruction heading (always)
         assert "spec §4" in prompt
 
-    def test_prompt_carries_verdict_band(self):
+    def test_prompt_carries_no_band_and_no_beat(self):
+        # The band grades our axes, not the document (#4322): the gate reads it
+        # after the writer.
         ev = build_act3_evidence(_rich_state())
+        assert ev.verdict.band == "EXCEEDED"
         prompt = build_act3_prompt(ev)
-        assert "EXCEEDED" in prompt
+        assert "EXCEEDED" not in prompt
         assert "battement" not in prompt.lower()
 
     def test_prompt_carries_real_claim_excerpts(self):
@@ -1039,20 +1018,17 @@ class TestAbsentDimensionsCollected:
         assert "_" not in ev.absent_dimensions[0].label
 
 
-class TestAbsencePromptBlock:
-    """The prompt states the absence in BOTH directions (present / none)."""
+class TestAbsenceStaysOutOfThePrompt:
+    """#4322 — a lost axis is told by the code after the writer, never asked of it."""
 
-    def test_block_lists_the_lost_axes(self):
+    def test_a_lost_axis_leaves_the_prompt_as_it_is(self):
         state = _rich_state()
+        healthy = build_act3_prompt(build_act3_evidence(state))
         state.structured_arg_status = _ledger("aba_reasoning")
-        prompt = build_act3_prompt(build_act3_evidence(state))
-        assert "[DIMENSIONS NON ÉVALUÉES" in prompt
-        assert "hypothèses et contraires" in prompt
-
-    def test_block_says_explicitly_when_nothing_was_lost(self):
-        # An absent section would be ambiguous; the healthy run says so.
-        prompt = build_act3_prompt(build_act3_evidence(_rich_state()))
-        assert "aucune dimension perdue" in prompt
+        evidence = build_act3_evidence(state)
+        assert [d.capability for d in evidence.absent_dimensions] == ["aba_reasoning"]
+        assert build_act3_prompt(evidence) == healthy
+        assert "hypothèses et contraires" not in healthy
 
 
 class TestConclusionCarriesTheAbsence:
@@ -1689,6 +1665,21 @@ def _bipolar_state(
     return state
 
 
+#: Units the document carries: a finding about them can be told in its words.
+_PASSAGES = {
+    "identified_arguments": {
+        "arg_1": "Le pont de la vallée doit être refait avant l'hiver",
+        "arg_2": "La route de la montagne ferme chaque hiver",
+        "arg_3": "Le village du haut reste isolé depuis vingt ans",
+    },
+    "raw_text": (
+        "Le pont de la vallée doit être refait avant l'hiver. La route de la "
+        "montagne ferme chaque hiver. Le village du haut reste isolé depuis "
+        "vingt ans."
+    ),
+}
+
+
 def _aspic_state(extensions: object) -> SimpleNamespace:
     state = _rich_state()
     state.aspic_results = [
@@ -1738,10 +1729,8 @@ class TestStructuredArgPresenceChannel:
         state = _bipolar_state([])
         state.aspic_results = []
         prompt = build_act3_prompt(build_act3_evidence(state))
-        assert "aucun cadre d'argumentation structurée n'a établi" in prompt
-        # The support-sentence marker specifically — the bare word "appuie"
-        # already occurs in the static weaving rule ("le verdict formel appuie
-        # un battement narratif"), so asserting on it would pass vacuously.
+        # #4322 — an empty block leaves with its heading.
+        assert "CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT" not in prompt
         assert "» appuie «" not in prompt
 
     def test_bipolar_support_relation_becomes_a_finding(self) -> None:
@@ -1965,31 +1954,42 @@ class TestStructuredArgPresenceChannel:
         assert "undercut" in finding.statement
         assert "s'excluent mutuellement" not in finding.statement
 
-    @pytest.mark.parametrize(
-        "state_factory, payload",
-        [
-            (
-                lambda: _bipolar_state([["la reprise est réelle", "le cap est bon"]]),
-                "la reprise est réelle",
-            ),
-            (
-                lambda: _aspic_state(
-                    [["socle", "chaine_defaisable_7"], ["socle", "chaine_rivale_2"]]
-                ),
-                "chaine_defaisable_7",
-            ),
-        ],
-        ids=["bipolar", "aspic"],
-    )
-    def test_a_present_non_trivial_axis_reaches_the_prompt(
-        self, state_factory, payload
-    ) -> None:
+    def test_an_axis_that_speaks_of_the_document_reaches_the_prompt(self) -> None:
         """The contract this issue exists to pin: it FAILS if a non-trivial axis
         stops before the Acte III prompt — which is where all of them stopped.
         """
-        prompt = build_act3_prompt(build_act3_evidence(state_factory()))
-        assert payload in prompt
+        prompt = build_act3_prompt(
+            build_act3_evidence(
+                _bipolar_state([["arg_1", "arg_2"], ["arg_1", "arg_3"]], **_PASSAGES)
+            )
+        )
         assert "CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT" in prompt
+        assert (
+            "Le texte appuie au moins un autre argument sur le passage qui dit "
+            "« Le pont de la vallée doit être refait avant l'hiver »"
+        ) in prompt
+
+    def test_rival_sets_of_the_rule_lens_reach_the_prompt(self) -> None:
+        prompt = build_act3_prompt(
+            build_act3_evidence(
+                _aspic_state(
+                    [["socle", "chaine_defaisable_7"], ["socle", "chaine_rivale_2"]]
+                )
+            )
+        )
+        assert "CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT" in prompt
+        assert "chaine_defaisable_7" in prompt
+
+    def test_a_record_of_our_own_frame_is_kept_and_not_handed(self) -> None:
+        """#4322 — a bare support pair says nothing of the document: the evidence
+        keeps it for the annex, the writer does not receive it."""
+        evidence = build_act3_evidence(
+            _bipolar_state([["la reprise est réelle", "le cap est bon"]])
+        )
+        assert any(
+            "la reprise est réelle" in f.statement for f in evidence.structured_findings
+        )
+        assert "la reprise est réelle" not in build_act3_prompt(evidence)
 
     def test_presence_and_absence_are_additive_not_substitutive(self) -> None:
         """Anti-pendule: the absence ledger stays correct and useful. An axis
@@ -2002,9 +2002,6 @@ class TestStructuredArgPresenceChannel:
         assert [f.capability for f in ev.structured_findings] == [
             "bipolar_argumentation"
         ]
-        prompt = build_act3_prompt(ev)
-        assert "DIMENSIONS NON ÉVALUÉES" in prompt
-        assert "CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT" in prompt
 
 
 class TestBipolarSupportCycleInsight:
@@ -2084,12 +2081,17 @@ class TestBipolarSupportCycleInsight:
         prompt = build_act3_prompt(
             build_act3_evidence(
                 _bipolar_state(
-                    [["prop_alpha", "prop_beta"], ["prop_beta", "prop_alpha"]],
-                    support_cycles=[["prop_alpha", "prop_beta"]],
+                    [["arg_1", "arg_2"], ["arg_2", "arg_1"]],
+                    support_cycles=[["arg_1", "arg_2"]],
+                    **_PASSAGES,
                 )
             )
         )
-        assert "autorité circulaire" in prompt
+        assert (
+            "Deux passages s'appuient l'un sur l'autre : « Le pont de la vallée "
+            "doit être refait avant l'hiver » et « La route de la montagne ferme "
+            "chaque hiver »"
+        ) in prompt
 
 
 class TestBipolarMultiDependentInsight:
@@ -2210,10 +2212,10 @@ class TestBipolarMultiDependentInsight:
         """
         prompt = build_act3_prompt(
             build_act3_evidence(
-                _bipolar_state([["shared_backer", "dep_a"], ["shared_backer", "dep_b"]])
+                _bipolar_state([["arg_1", "arg_2"], ["arg_1", "arg_3"]], **_PASSAGES)
             )
         )
-        assert "au moins un argument parmi" in prompt
+        assert "au moins un autre argument sur le passage qui dit" in prompt
         assert "2 arguments s'appuient" not in prompt
         assert "point d'articulation" not in prompt
 

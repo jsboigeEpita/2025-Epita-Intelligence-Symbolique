@@ -22,13 +22,13 @@ import types
 from argumentation_analysis.agents.core.reading import ANCHOR_UNRELATED
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
+    build_act3_prompt,
 )
 
 ASIDE = "the last inspection report is a year old and found no fault"
 CLAIM_A = "the bridge needs no work this year"
 CLAIM_B = "the repair budget can fund the library"
 RESERVES = "the town's reserves are healthy"
-AUDIT = "the regional audit already cleared the schedule"
 FARES = "bus fares cover the maintenance fund"
 
 LABELS = {
@@ -207,27 +207,23 @@ class TestCycleText:
 
 
 class TestPromptHop:
-    def test_the_act3_prompt_carries_the_aside_text(self):
-        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
-            build_act3_prompt,
-        )
-
-        prompt = build_act3_prompt(
-            build_act3_evidence(_state(players=[GROUNDED_PLAYER]))
-        )
-        assert ASIDE in prompt
-        assert "la conseillère Ada" in prompt
-
-    def test_the_act3_prompt_carries_support_without_a_count(self):
-        # #4389: keep the dependent texts without claiming their exact count.
-        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
-            build_act3_prompt,
-        )
-
-        prompt = build_act3_prompt(
-            build_act3_evidence(_state(players=[GROUNDED_PLAYER]))
-        )
-        assert "au moins un argument parmi" in prompt
-        assert "2 arguments s'appuient sur ce passage" not in prompt
-        assert ", dans le cas de la conseillère Ada" in prompt
-        assert "point d'articulation" not in prompt
+    def test_the_writer_reads_the_sentence_kept_for_a_reader(self):
+        """#4322 — the writer receives the passage the others rest on, quoted
+        from the document, and neither a count (#4389) nor the annex's list."""
+        state = _state(players=[GROUNDED_PLAYER])
+        state.raw_text = f"{RESERVES}. {ASIDE}. {CLAIM_A}. {CLAIM_B}. {FARES}."
+        evidence = build_act3_evidence(state)
+        (finding,) = [
+            f
+            for f in evidence.structured_findings
+            if f.capability == "bipolar_argumentation"
+        ]
+        prompt = build_act3_prompt(evidence)
+        assert ASIDE in finding.reader_statement
+        assert finding.reader_statement in prompt
+        for words in (
+            "au moins un argument parmi",
+            "2 arguments s'appuient",
+            "point d'articulation",
+        ):
+            assert words not in prompt, words

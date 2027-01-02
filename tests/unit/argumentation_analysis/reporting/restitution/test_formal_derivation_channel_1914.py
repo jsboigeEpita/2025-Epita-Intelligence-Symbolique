@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+    Act2Evidence,
+    FormalFinding,
     _collect_formal_findings,
     build_act2_evidence,
     build_act2_prompt,
@@ -140,16 +142,33 @@ def test_verified_placeholder_finding_has_no_tested_content():
     assert finding.tested is None
 
 
-def test_prompt_carries_tested_fragment_and_absence_and_contract():
+def test_a_result_that_separates_nothing_stays_out_of_the_prompt():
+    """#4322 — consistent theories say nothing of one passage against another.
+    The record keeps what was tested, or that it has none; the writer receives
+    neither the line nor the order that governs it."""
     state = _state(
         [{"valid": True, "formulas": ["device_is_broken", "<>(device_is_broken)"]}]
     )
     state.fol_analysis_results = [
         {"formulas": ["DL: Knowledge base is consistent."], "consistent": True}
     ]
-    prompt = build_act2_prompt(build_act2_evidence(state))
-    assert "testé : « device is broken »" in prompt
-    assert "contenu testé non disponible dans l'état" in prompt
+    evidence = build_act2_evidence(state)
+    tested = {f.kind: f.tested for f in evidence.formal_findings}
+    assert "device is broken" in tested["modal"]
+    assert tested["fol"] is None
+    prompt = build_act2_prompt(evidence)
+    for words in ("testé", "TESTÉ", "TENUE FORMELLE", "device is broken"):
+        assert words not in prompt, words
+
+
+def test_a_result_that_separates_brings_the_derivation_contract():
+    evidence = Act2Evidence(
+        formal_findings=[
+            FormalFinding("dung", "un argument rejeté", "graphe témoin", separates=True)
+        ]
+    )
+    prompt = build_act2_prompt(evidence)
+    assert "TENUE FORMELLE" in prompt
     assert "CE QUI A ÉTÉ TESTÉ" in prompt
     assert "CE QUI A ÉTÉ ÉTABLI" in prompt
     assert "CE QUE ÇA CHANGE" in prompt

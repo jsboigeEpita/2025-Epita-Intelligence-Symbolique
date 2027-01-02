@@ -29,8 +29,8 @@ The repair, in three parts:
   instructions, that the passage is what makes the unit locatable.
 
 The witnesses go through a real ``Kernel``: the tool is called the way an
-agent calls it, and the reader's line is read from the production prompt
-(``build_act2_prompt(build_act2_evidence(state))``). No LLM, no network; the
+agent calls it, and the reader's line is read from the annex's ledger
+(``format_reading_ledger(build_reading_record(state))``). No LLM, no network; the
 document is synthetic (privacy HARD).
 """
 
@@ -46,6 +46,10 @@ from argumentation_analysis.core.state_manager_plugin import StateManagerPlugin
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
     build_act2_prompt,
+)
+from argumentation_analysis.reporting.restitution.reading_record import (
+    build_reading_record,
+    format_reading_ledger,
 )
 
 DOC = (
@@ -84,9 +88,10 @@ async def _add_through_the_kernel(plugin_class, **sent):
 
 
 def _basis(state) -> str:
-    """The line the reader reads, from the production prompt."""
-    prompt = build_act2_prompt(build_act2_evidence(state))
-    for line in prompt.splitlines():
+    """The line the reader reads, in the ledger of the folded annex. The
+    writers receive nothing of it (#4322)."""
+    assert "BASE DE L'ANALYSE" not in build_act2_prompt(build_act2_evidence(state))
+    for line in format_reading_ledger(build_reading_record(state)):
         if "BASE DE L'ANALYSE :" in line:
             return line.strip()
     return ""
@@ -182,7 +187,7 @@ async def test_the_mass_tool_carries_the_producer(plugin_class):
 
 @pytest.mark.asyncio
 async def test_the_basis_line_does_not_claim_the_opening_for_a_placed_unit():
-    """DoD 3, read on the production prompt."""
+    """DoD 3, read where the reader finds it."""
     state, _answer = await _add_through_the_kernel(
         StateManagerPlugin,
         description=DESCRIPTION,

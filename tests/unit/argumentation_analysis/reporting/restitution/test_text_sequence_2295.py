@@ -4,10 +4,10 @@
 ``collect_text_sequence`` reads the move-bearing anchored entries of
 ``analysis_trace`` and orders them by TEXT position (anchor offset), not
 by execution clock (append/timestamp order). ``build_act2_prompt``
-renders the ordered sequence with its honest verdict: when the anchor
-order differs from the analysis order, the narrative says so — that
-difference is the whole point of #2295 (the state currently flattens the
-argumentative construction; the sequence is what restores it).
+renders the ordered sequence, and the narrative follows it: the state
+flattens the argumentative construction, the sequence restores it. That the
+two orders differ is a fact about our run: the record keeps it, and the
+writer is not told (#4322).
 """
 
 import re
@@ -133,8 +133,8 @@ class TestPromptRendering:
         assert "l'argument α" in prompt and "l'argument β" in prompt
         _seq_part = prompt.split("SÉQUENCE DU TEXTE")[1].split("RÔLES DES")[0]
         assert not re.search(r"arg_\d+", _seq_part)
-        # the honest verdict: the reader is told the two orders differ
-        assert "diffère" in prompt
+        assert "Le récit suit l'ordre du texte." in prompt
+        assert "diffère" not in prompt
 
     def test_prompt_absent_without_sequence(self):
         prompt = build_act2_prompt(Act2Evidence())
