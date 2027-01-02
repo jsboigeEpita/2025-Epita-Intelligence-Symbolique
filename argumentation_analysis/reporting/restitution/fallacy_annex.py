@@ -100,8 +100,25 @@ def render_fallacy_annex(
         verdict = outcomes.get(finding.get("target_argument_id"))
         if isinstance(verdict, int) and not isinstance(verdict, bool) and verdict == 0:
             label += " Une autre lecture de ce passage n'a retenu aucun procédé."
+        # The map may place a finding from a different cue than this quotation.
+        # Label the quotation by its own position, not the map's inference.
+        passage_movement = -1
+        if position >= 0:
+            last_start = -1
+            for index, movement_record in enumerate(movements):
+                start = movement_record.get("start")
+                if (
+                    isinstance(start, int)
+                    and not isinstance(start, bool)
+                    and start > last_start
+                ):
+                    last_start = start
+                    if start <= position:
+                        passage_movement = index
+        elif movement >= 0:
+            passage_movement = movement
         # Unknown passages must not be joined merely because both lack a quote.
-        key = (position, passage, movement, 0 if passage else sequence)
+        key = (position, passage, passage_movement, 0 if passage else sequence)
         grouped.setdefault(key, []).append(label)
 
     if not grouped:

@@ -660,6 +660,11 @@ def reader_fallacy_reason(value: Any) -> str:
     text = reason_of(value)
     kept = []
     for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if re.search(r"sous.catégorie listée", sentence, re.I):
+            prefix = re.split(r",\s*non\s+d['’]", sentence, maxsplit=1, flags=re.I)[0]
+            if prefix != sentence:
+                kept.append(prefix.rstrip(" ,;") + ".")
+            continue
         child_navigation = _TREE_CHILD_CONTEXT.search(sentence) and re.search(
             r"décri|préci|s.appli|sous.cas|niveau|spécifi|instanci|confirm|"
             r"arrêt|en cause|mieux|non de|convi|évoqu",

@@ -49,6 +49,24 @@ def test_each_record_is_listed_and_only_selected_reason_points_to_map():
     )
 
 
+def test_quote_position_does_not_inherit_a_different_map_placement():
+    passage = "Voici un second passage inventé pour le test."
+    first = "Première partie du document. "
+    finding = {
+        "type": "Exemple",
+        "problematic_quote": passage,
+        "justification": "Raison.",
+    }
+    state = {"raw_text": first + passage, "identified_fallacies": {"one": finding}}
+    movements = [
+        {"start": 0, "fallacies": [dict(finding, id="one")]},
+        {"start": len(first), "fallacies": []},
+    ]
+    result = render_fallacy_annex(state, movements, {}, {("fal", 0, 0)})
+    assert "**Mouvement 2**" in result
+    assert "raison présentée dans la carte (mouvement 1)" in result
+
+
 def test_reason_removes_navigation_but_keeps_document_children_and_reason():
     from argumentation_analysis.reporting.restitution.reference_map import (
         reader_fallacy_reason,
@@ -68,6 +86,12 @@ def test_reason_removes_navigation_but_keeps_document_children_and_reason():
             "La preuve manque, sans que ses enfants ne décrivent mieux ce cas."
         )
         == "La preuve manque."
+    )
+    assert (
+        reader_fallacy_reason(
+            "Une conclusion s'impose, non d'une autre sous-catégorie listée."
+        )
+        == "Une conclusion s'impose."
     )
 
 
